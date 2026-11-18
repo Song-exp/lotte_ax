@@ -1,0 +1,212 @@
+<article data-id="C1" data-title="DR Staggered DiD (시변 공변량)" data-group="1">
+<section data-sec="meta">
+<h1>Doubly Robust Estimation of Treatment Effects in Staggered Difference-in-Differences with Time-Varying Covariates</h1>
+<p class="byline">Deng &amp; Kang · arXiv:2603.04080v3 [stat.ME] · 2026 (v3, 2026-09-29) · 학술논문(방법론, 통계)</p>
+<div class="gist"><p class="gist-label">한눈에 — 이 논문은</p>
+<p>C2의 DR 추정량은 기준 시점의 공변량에만 조건을 걸기 때문에, 처치가 없을 때의 추세가 날씨나 경쟁 흐름처럼 시간에 따라 변하는 공변량에 좌우되면 편향된다. 이 논문은 바로 이웃한 두 기간의 변화를 그 시점의 공변량에 조건부로 비교해, 반사실 추세를 한 칸씩 쌓아 올리는 AIPW 추정량을 제안한다. 시뮬레이션에서 TWFE·C2 DR 같은 기존 방법은 편향됐지만 이 방법은 비편향이었고, 모든 방법이 맞는 경우에도 C2 DR보다 분산이 작았다.</p></div>
+<dl class="meta-grid">
+<dt>원문</dt><dd><a href="papers/sota/C1_DR_Staggered_DiD_2603.04080.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2603.04080">arXiv</a></dd>
+<dt>우선순위</dt><dd>🔥 필독</dd>
+<dt>먼저 볼 것</dt><dd><a href="#C2">C2</a> (ATT(g,t), 공변량 조건부 평행추세) · <a href="#K3">K3 추정량</a> (DR·AIPW, nuisance, cross-fitting, 영향함수, 역분산 가중) · <a href="#K1">K1</a> (bad control)</dd>
+</dl>
+<details class="src-detail"><summary>원문 세부</summary>
+<p><b>확인 수준</b>: 부분 확인. 본문 §1–§6 전체(pp.1–30), Table 1, Fig 2–6 캡션을 읽었다. 보충자료는 B.1–B.2, C.2, C.3 도입부만 읽었다. 증명 A.1–A.5, B.3–B.5, C.1 DGP, Table S1–S7 수치는 읽지 않았다. pdftotext 추출이라 수식 일부 기호가 깨져 있다.</p>
+</details>
+</section>
+
+<section data-sec="problem">
+<h2>문제 — 기존 방법은 어디서 깨지나</h2>
+<p><b>시변 공변량(time-varying covariate)</b>은 기간마다 값이 바뀌는 특성이다. 예를 들어 그 주의 날씨, 그 주 같은 카테고리의 다른 품목 판매 흐름이 그렇다. 반대로 카테고리처럼 바뀌지 않는 특성은 시점 불변 공변량이다.</p>
+<p>이 논문이 다루는 상황은 처치 시작 시점이 단위마다 다르고(staggered, <a href="#K2">K2</a>), 처치가 없었을 때의 추세를 시변 공변량이 움직이는 경우다. 기존 방법 세 가지가 각각 이런 상황에서 깨진다.</p>
+<ul>
+<li><b><a href="#C2">C2</a>의 DR과 Chen et al.(2025)의 효율적 추정량(CSX)</b>: 기준 시점 공변량 <span class="tex" data-tex="X_0">X_0</span>에만 조건부다. 기준 시점에는 같았던 단위들이 그 뒤 서로 다른 공변량 경로를 걸으면 추세가 갈리는데, 이를 잡지 못해 편향된다 (§1 p.2, §4.2 Design 1).</li>
+<li><b>시변 공변량을 넣은 TWFE</b>: 효과가 이질적이면 편향된다 (§1 p.2 · TWFE 문제는 <a href="#K2">K2</a>).</li>
+<li><b>long-difference(LD, 긴 차분, Caetano &amp; Callaway 2024)</b>: 비교 구간의 <b>양 끝점</b> 공변량에만 조건부다. 중간 기간의 공변량 경로가 집단마다 다르면 깨진다 (§2.2 p.7–8).</li>
+</ul>
+<p>그래서 이 논문은 <b>기간별(period-by-period) 조건부 평행추세</b>를 가정한다. 바로 이웃한 두 기간 사이의 변화 <span class="tex" data-tex="\Delta Y_k">\Delta Y_k</span>를 그 시점의 공변량 <span class="tex" data-tex="X_k">X_k</span>에 조건부로 비교하고, 매 기간 아직 처치되지 않은(not-yet-treated) 집단을 모두 대조군으로 쓴다. 기준 시점 공변량만 쓰면 효과가 얼마나 틀리는지는 아래 "쉬운 예시"에서 계산한다.</p>
+</section>
+
+<section data-sec="data">
+<h2>데이터</h2>
+<p>정답을 아는 시뮬레이션과, 실제 정책 데이터 하나로 확인한다.</p>
+<ul>
+<li><b>시뮬레이션</b> (§4.1, Supp C): 5기간(t=0..4)에 채택 집단 G∈{1..4}와 never-treated가 있다. 추세와 공변량의 관계를 바꾼 설계 4개(Design 1–4)와 오차 구조 3개(독립 / 이분산 / 누적)를 조합하고, 표본 크기 n∈{100, 500}마다 설정당 1,000회 반복했다 (§4.1 p.20).</li>
+<li><b>실증</b> (§5): 중국 대학입시(가오카오, NCEE) 행정자료 2007–2011이다. 성(省)마다 다른 해에 지원 방식(parallel mechanism)을 바꾼 것이 시작 시점이 제각각인 처치다. 성×계열(STEM/비STEM)로 나눠 <b>n=54 단위</b>를 만들었다. 결과변수는 justified envy(정당한 시기심) 지표 4종(BS, BP, TE, BT)이다 (§5 p.25).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>실증 채택: 27개 성 중 3/10/6/2곳이 각각 2008/09/10/11년에 채택, 6곳은 끝까지 채택하지 않음 (§5 p.25).</li>
+<li>기준 공변량: 2007년 log GDP per capita, 인구, 계열. 시변 공변량: 지원 시점 지표 2개, 수험생 수 (§5 p.26).</li>
+<li>SE는 성 단위로 클러스터링(27 clusters) (Table 1).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="method">
+<h2>방법</h2>
+<h3>1. 설정과 목표 (§2.1, p.5)</h3>
+<p>기간은 0부터 T까지 T+1개다. G=g는 g기에 처치를 시작한 집단이고, 처치는 한 번 시작하면 계속되는 <b>흡수적(absorbing)</b> 처치다(<span class="tex" data-tex="D_t=I(G\le t)">D_t=I(G\le t)</span>, <a href="#K2">K2</a>). 목표는 <a href="#C2">C2</a>의 <span class="tex" data-tex="ATT(g,t)">ATT(g,t)</span>와 같은 집단-기간 효과다.</p>
+<div class="tex display" data-tex="\theta_{g,t}=E\{Y_t(g)-Y_t(\infty)\mid G=g\}">\theta_{g,t}=E\{Y_t(g)-Y_t(\infty)\mid G=g\}</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="Y_t(g)">Y_t(g)</span></td><td>g기에 시작했을 때 t기의 결과</td></tr>
+<tr><td><span class="tex" data-tex="Y_t(\infty)">Y_t(\infty)</span></td><td>끝까지 처치받지 않았다면 t기의 결과 (반사실)</td></tr>
+<tr><td><span class="tex" data-tex="\mid G=g">\mid G=g</span></td><td>g기 시작 집단만 놓고 평균</td></tr>
+</tbody>
+</table>
+<p>이 칸들을 집단별(groupwise), 기간별(periodwise), 경과 기간별(dynamic, event time), 전체(overall) 효과로 집계한다. 가중치는 집단 비율 P(G=g)다 (§2.1 p.5).</p>
+
+<h3>2. 가정 (§2.2)</h3>
+<ul>
+<li><b>A1 사전 반응 없음(no anticipation)</b>: 시작 전에는 결과가 움직이지 않는다.</li>
+<li><b>A2 공변량 외생성</b>: <span class="tex" data-tex="X_t(g)=X_t(\infty)">X_t(g)=X_t(\infty)</span>. 처치를 받든 안 받든 공변량 값은 같다. 즉 처치가 공변량을 움직이면 안 된다. 행사 중 판매가처럼 처치가 바꾸는 변수는 쓸 수 없다(bad control, <a href="#K1">K1</a>).</li>
+<li><b>A3 기간별 평행추세</b>: 아래에서 설명한다.</li>
+<li><b>A4 매 기간 positivity</b>: 기간마다, 처치군과 같은 공변량 값을 가진 비교용 대조 단위가 있어야 한다 (positivity는 <a href="#K1">K1</a>).</li>
+<li><b>A5 consistency(일관성)</b>: 관측 결과는 실제 받은 처치의 잠재결과다 (<a href="#K1">K1</a>).</li>
+</ul>
+<p><b>A3의 뜻</b>: 그 시점의 공변량 <span class="tex" data-tex="X_t">X_t</span>가 같은 단위끼리는, 처치가 없을 때 바로 앞 기간에서 이번 기간으로의 변화가 같다.</p>
+<div class="tex display" data-tex="E\{\Delta Y_t(\infty)\mid X_t,G=g\}=E\{\Delta Y_t(\infty)\mid X_t,G=\infty\}">E\{\Delta Y_t(\infty)\mid X_t,G=g\}=E\{\Delta Y_t(\infty)\mid X_t,G=\infty\}</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="\Delta Y_t(\infty)">\Delta Y_t(\infty)</span></td><td>처치가 없었다면 t−1기에서 t기로 변했을 양</td></tr>
+<tr><td><span class="tex" data-tex="X_t">X_t</span></td><td><b>t기 시점</b>의 공변량 값</td></tr>
+<tr><td><span class="tex" data-tex="G=g">G=g</span> / <span class="tex" data-tex="G=\infty">G=\infty</span></td><td>g기 시작 집단 / 끝까지 처치 없는 집단</td></tr>
+</tbody>
+</table>
+<p><b>C2와 다른 점</b>: C2의 조건부 평행추세는 X가 단위별 고정값이고, 기준점에서 t기까지의 긴 변화를 비교한다. 여기서는 X가 기간마다 바뀌고, 한 칸짜리 변화를 그 칸 시점의 X로 비교한다. 그래서 공변량 경로가 중간에 갈라져도 잡을 수 있다.</p>
+
+<h3>3. 식별 — 반사실 추세를 한 칸씩 쌓는다 (Theorem 1, 식 1, p.8)</h3>
+<p><b>뜻</b>: "처치가 없었다면 g−1기부터 t기까지 얼마나 변했을까"를 한 번에 빌려 오지 않는다. 한 칸(k−1→k)씩 나눠, 칸마다 X<sub>k</sub>가 같은 대조 단위의 변화를 빌려 와서 더한다(build-the-trend).</p>
+<div class="tex display" data-tex="\begin{aligned}\theta_{g,t}=\ &amp;E(Y_t-Y_{g-1}\mid G=g)\\&amp;-\sum_{k=g}^{t}E\{E(\Delta Y_k\mid X_k,G=\infty)\mid G=g\}\end{aligned}">\theta_{g,t}=...</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="E(Y_t-Y_{g-1}\mid G=g)">E(Y_t-Y_{g-1}\mid G=g)</span></td><td>처치 집단의 실제 변화 (시작 직전 g−1기 → t기)</td></tr>
+<tr><td><span class="tex" data-tex="E(\Delta Y_k\mid X_k,G=\infty)">E(\Delta Y_k\mid X_k,G=\infty)</span></td><td>k기 공변량이 X<sub>k</sub>인 대조 단위의 한 칸 변화</td></tr>
+<tr><td><span class="tex" data-tex="E\{\cdot\mid G=g\}">E\{\cdot\mid G=g\}</span></td><td>그 값을 처치 집단 g의 X<sub>k</sub> 분포에 맞춰 평균</td></tr>
+<tr><td><span class="tex" data-tex="\sum_{k=g}^{t}">\sum_{k=g}^{t}</span></td><td>g기부터 t기까지 한 칸씩 더함 → 반사실 추세 전체</td></tr>
+</tbody>
+</table>
+<p>읽는 법: <b>효과 = 처치 집단의 실제 변화 − (칸마다 같은 X<sub>k</sub>의 대조 변화를 빌려 와 쌓은 반사실 추세)</b>. 아래 쉬운 예시에서 이 합은 "20 + 20"이다. 식은 never-treated(G=∞)로 쓰여 있지만, 추정할 때는 매 기간 아직 처치되지 않은 집단을 모두 대조군으로 쓴다.</p>
+
+<h3>4. 추정량 — AIPW (§3.1, 식 3)</h3>
+<p><b>뜻</b>: 위 식의 각 칸을 이중강건(DR) 방식으로 추정한다. AIPW의 원리는 <a href="#K3">K3</a>에 있다. 두 항으로 이뤄진다.</p>
+<ul>
+<li><b>처치 집단 항</b>: 처치 집단 g의 한 칸 변화들 <span class="tex" data-tex="\Delta Y_k">\Delta Y_k</span>에서 결과회귀 예측 <span class="tex" data-tex="\hat\nu_{\infty,k}(X_k)">\hat\nu_{\infty,k}(X_k)</span>("X<sub>k</sub>이면 처치 없이 이만큼 변했을 것")를 뺀 잔차.</li>
+<li><b>대조 보정 항</b>: k기에 아직 처치되지 않은(G&gt;k) 단위들의 잔차를, 성향점수 비로 재가중한 것.</li>
+</ul>
+<p>재가중에 쓰는 성향점수 비는 <span class="tex" data-tex="\pi_{g,k}/\sum_{l&gt;k}\pi_{l,k}">\pi_{g,k}/\sum_{l&gt;k}\pi_{l,k}</span>다.</p>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="\pi_{g,k}">\pi_{g,k}</span></td><td>k기 공변량이 주어졌을 때 그 단위가 집단 g일 확률 (일반화 성향점수)</td></tr>
+<tr><td><span class="tex" data-tex="\sum_{l&gt;k}\pi_{l,k}">\sum_{l&gt;k}\pi_{l,k}</span></td><td>같은 조건에서 k기에 아직 처치 전인 집단들 중 하나일 확률</td></tr>
+</tbody>
+</table>
+<p>예(가상): 어떤 X<sub>k</sub> 값에서 집단 g일 확률이 0.2이고 아직 처치 전 집단일 확률이 0.5라면, 그 X<sub>k</sub>의 대조 단위는 0.2 / 0.5 = 0.4의 가중치를 받는다. 처치 집단에 흔한 X<sub>k</sub>일수록 대조 단위에 큰 가중치가 붙어, 대조군의 X<sub>k</sub> 분포가 처치 집단과 맞춰진다.</p>
+
+<h3>5. 이중강건성과 추론 (Theorem 2–3, p.11–12)</h3>
+<ul>
+<li><b>이중강건성</b>: 결과회귀(ΔY 모형)와 성향점수 모형 중 하나만 맞아도 일치추정이다 (Theorem 2, p.11).</li>
+<li><b>점근정규성</b>: nuisance(결과회귀·성향점수처럼 효과를 구하려고 곁들여 추정하는 모형)가 충분히 빨리(<span class="tex" data-tex="o_p(n^{-1/4})">o_p(n^{-1/4})</span>) 정답에 수렴하면, 추정치가 정규분포를 따른다 (Theorem 3, p.12 · 이 조건의 뜻은 <a href="#K3">K3</a>).</li>
+<li><b>ML nuisance</b>: 부스팅 같은 유연한 ML로 nuisance를 적합하려면 <b>cross-fitting(교차적합)</b>을 쓴다 (p.12, <a href="#K3">K3</a>).</li>
+<li><b>표준오차</b>: 영향함수로 계산한다 (<a href="#K3">K3</a>).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>이중강건성 조건은 "하나만 L1-일치"다 (Theorem 2). 분산 모형은 오지정되어도 일치성에 영향이 없다.</li>
+<li>cross-fitting은 Donsker 조건을 대체한다 (p.12).</li>
+<li>분산 추정: <span class="tex" data-tex="n^{-1}P_n\hat\psi^2">n^{-1}P_n\hat\psi^2</span>. 모형 오지정 시에는 Theorem 4와 bootstrap을 쓴다 (p.15).</li>
+</ul>
+</details>
+
+<h3>6. AIVW — 대조 집단을 분산의 역수로 가중 (§3.3, 식 2·5)</h3>
+<p><b>뜻</b>: 대조로 쓰는 여러 집단 가운데 결과가 덜 흔들리는(조건부 분산이 작은) 집단에 더 큰 가중치를 준다. 역분산 가중(GLS)의 원리는 <a href="#K3">K3</a>에 있다.</p>
+<p>예(가상): 대조 집단 두 개의 조건부 분산이 1과 4라면 가중치는 1/1 : 1/4 = 1 : 0.25, 정규화하면 0.8 : 0.2다. 잡음이 큰 집단의 영향을 줄여 분산을 낮추려는 것이다.</p>
+<p>분산이 집단 간에 같으면 AIVW는 AIPW와 같아진다.</p>
+
+<h3>7. 구현 레시피 (§3.4 p.16–18, Supp C.2)</h3>
+<p>결과회귀에는 <b>집단×기간 교호작용을 넣지 않는다</b>. 성향점수는 <b>기간마다 ordinal logit</b>(순서형 로짓)으로 적합한다. AIVW를 함께 쓸지는 집단효과가 같은지 F-검정으로 판단한다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>결과회귀: <span class="tex" data-tex="Y_t=\beta D_t+\sum\gamma_kI(t-G=k)+\alpha_t+\alpha_G+X\beta_1+X\cdot D\,\beta_2+X\cdot t\,\beta_3">Y_t=\beta D_t+\sum\gamma_kI(t-G=k)+\alpha_t+\alpha_G+X\beta_1+X\cdot D\,\beta_2+X\cdot t\,\beta_3</span>.</li>
+<li>분산 모형: 미처치 관측에서 <span class="tex" data-tex="\log\{(\varepsilon_t-\varepsilon_{t-1})^2\}=\alpha_t+\alpha_G+X\gamma">\log\{(\varepsilon_t-\varepsilon_{t-1})^2\}=\alpha_t+\alpha_G+X\gamma</span>를 적합한다. 가중치에는 집단효과 <span class="tex" data-tex="\alpha_G">\alpha_G</span>만 들어간다.</li>
+<li>성향점수: 기간별 ordinal logit P(G≤k|X_t). 시뮬레이션에서는 adjacent-category logit.</li>
+<li>시뮬레이션 Design 3–4에서는 not-yet-treated 단위에 대해 <span class="tex" data-tex="\Delta Y_k\sim X_k">\Delta Y_k\sim X_k</span> 선형회귀를 직접 적합한다 (C.2).</li>
+<li>AIVW 판단: 집단효과 <span class="tex" data-tex="\alpha_G">\alpha_G</span>가 같은지 F-test. 잔차 변화의 자기상관이 ≈ −0.5이면 수준 오차가 독립, ≈ 0이면 증분 오차가 독립이다 (§3.4 p.18, §6 p.29 · 이 진단의 원리는 <a href="#K3">K3</a>).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="example">
+<h2>쉬운 예시 (가상)</h2>
+<p>주 단위 4기간(0~3주)이다. 품목군 A는 2주차에 행사를 시작하므로 기준 시점은 직전인 1주차다. 공변량 <span class="tex" data-tex="X_k">X_k</span>는 "그 주 같은 중분류 비행사 품목의 판매 증가율(%)"이다. 행사가 없을 때 주간 판매 변화는 <span class="tex" data-tex="2\times X_k">2\times X_k</span>이고, 행사 효과는 매주 +30이다.</p>
+<table>
+<thead><tr><th></th><th>X (0·1·2·3주)</th><th>판매 (0·1·2·3주)</th><th>비고</th></tr></thead>
+<tbody>
+<tr><td>A (2주차 시작)</td><td>0, 0, 10, 10</td><td>50, 50, 100, 120</td><td>무행사였다면 50, 50, 70, 90</td></tr>
+<tr><td>B (아직 행사 전)</td><td>0, 0, 10, 10</td><td>50, 50, 70, 90</td><td>not-yet-treated</td></tr>
+<tr><td>C (행사 없음)</td><td>0, 0, 0, 0</td><td>50, 50, 50, 50</td><td>never-treated</td></tr>
+</tbody>
+</table>
+<p>A의 무행사 경로는 2주차에 2×10 = 20, 3주차에 2×10 = 20만큼 올라 70, 90이 된다. 실제 판매는 여기에 30씩 더한 100, 120이다. 따라서 3주차 진짜 효과는 120 − 90 = <b>30</b>이다. A의 1주차→3주차 실제 변화는 120 − 50 = 70이다.</p>
+<ul>
+<li><b>기준 시점 공변량만 쓰는 경우</b>: 1주차 X는 A·B·C 모두 0이라 셋이 똑같아 보인다. never-treated C를 대조로 쓰면 C의 변화는 0이므로 70 − 0 = <b>70</b>, 40 과대다. A의 공변량이 기준 시점 <b>이후에</b> 올라 생긴 추세(+40)를 행사 효과로 착각한 것이다. B와 C를 반반 섞어도 대조 변화가 (40 + 0) / 2 = 20이라 70 − 20 = 50으로 여전히 틀린다. 기준 시점 값만으로는 B가 더 맞는 대조라는 것을 알 수 없다.</li>
+<li><b>기간별로 쌓는 경우(이 논문)</b>: 2주차와 3주차 각각 <span class="tex" data-tex="X_k=10">X_k=10</span>인 대조 단위(B)의 한 칸 변화를 빌려 온다. 2주차 +20, 3주차 +20이다. 70 − (20 + 20) = <b>30</b>, 정답이다. 식 1의 합이 이 "20 + 20"이다.</li>
+</ul>
+<p class="note">C2의 DR도 공변량별 추세를 허용한다. 추세가 카테고리 같은 고정 속성으로 결정되면 그 속성을 공변량으로 넣어 해결된다. 문제는 이 예시처럼 <b>기준 시점 값은 같은데 이후 경로가 갈리는</b> 경우다(해석).</p>
+</section>
+
+<section data-sec="findings">
+<h2>핵심 발견</h2>
+<ul>
+<li><b>기준 시점 공변량만 쓰면 편향된다.</b> 추세가 시변 공변량에 좌우되는 Design 1에서 TWFE, C2의 DR(never-treated 대조 DRnt, not-yet-treated 대조 DRny), CSX는 모두 편향됐다. 시변 공변량에 조건부인 AIPW, AIVW, LD만 비편향이었다. CSX의 효율적 가중도 조건부로 삼는 공변량이 잘못되면 편향을 없애지 못한다 (§4.2 p.20, Fig 2).</li>
+<li><b>정밀도 이득은 가중 방식이 아니라 시변 공변량 조건화에서 나온다.</b> 모든 방법이 일치하는 Design 2에서도 DRny와 CSX의 분산은 전체 효과(overall ATT) 기준 AIPW의 <b>1.47–2.95배</b>였다. 반면 기간별로 묶는 것(pooling) 자체는 분산을 줄이지 않았다 (§4.2 p.20–22).</li>
+<li><b>AIVW의 이득은 조건부다.</b> 이분산 오차에서만 AIPW보다 분산이 <b>16–17% 줄었고</b>, 독립·누적 오차에서는 차이가 ±2% 이내였다 (§4.2 p.22). 저자 권고는 <b>AIPW를 기본으로 쓰고, AIVW는 강건성 점검용</b>으로 두는 것이다 (§6 p.29).</li>
+<li><b>LD와 비교</b>: 두 가정이 모두 성립하는 Design 3에서는 LD도 맞지만 분산이 더 컸다. 공변량 변화(drift)의 부호가 중간에 바뀌어 LD 가정이 깨지는 Design 4에서는 LD가 편향됐고, 처치 노출이 길수록 편향이 커졌다 (§4.2 p.22–23, Fig 5).</li>
+<li><b>실증에서는 추정량 선택이 결론을 뒤집을 수 있었다.</b> BS 지표의 전체 효과는 AIPW에서만 유의했고(P=0.045), 다른 추정량은 대부분 유의하지 않았다. 나머지 세 지표(BP/TE/BT)는 모든 방법에서 P&lt;0.001로 일치했다 (Table 1 p.27).</li>
+<li><b>사전추세 진단 방식</b>: 미처치 관측(아직 처치받지 않은 관측)의 결과회귀 잔차를 연도×채택 집단별로 그리고, 집단별 선형추세가 있는지 F-검정했다. 저자도 이 검정으로는 처치 후의 반사실을 검증할 수 없다고 명시한다 (Supp B.1, Fig S1).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>Design 2의 셀 수준 분산비: DRny·CSX가 AIPW의 1.37–3.57배 (§4.2 p.20–22).</li>
+<li>오차 구조 표기: (i) 독립, (ii) 이분산, (iii) 누적. AIVW 이득은 (ii)에서만 (§4.2 p.22).</li>
+<li>Design 3: LD의 분산이 AIPW의 1.11–1.40배 (overall, (i)(iii)) (§4.2 p.22–23).</li>
+<li>실증 BS overall ATT: AIPW −0.605 (SE 0.302, P=0.045, ×1000), AIVW P=0.085, CSX P=0.279 (Table 1 p.27).</li>
+<li>수험생 수 변화가 미처치 변화 분산의 83%(BP), 81%(TE)를 설명했다 (§5 p.27).</li>
+<li>집단별 선형추세 F-test의 P값 0.25–0.99 (Supp B.1, Fig S1).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="limits">
+<h2>한계</h2>
+<h3>저자 인정</h3>
+<ul>
+<li>기간별 평행추세 가정이 LD 가정보다 맞는지는 데이터로 검정할 수 없다. 공변량 외생성(A2)도 검정할 수 없다. 실증에서도 두 성은 채택 연도에 지원 시점 규칙을 바꿨다 (§6 p.29, §5 p.26).</li>
+<li>매 기간 positivity가 필요하다. 아직 처치되지 않은 집단이 줄어드는 후반부에는 이 조건을 맞추기 어렵다 (§6 p.29–30).</li>
+<li>클러스터가 적으면(실증은 27개) 정규근사 추론이 anticonservative할 수 있다. 즉 신뢰구간을 실제보다 좁게 잡을 수 있다 (§6 p.30 · <a href="#K3">K3</a>).</li>
+<li>AIPW와 AIVW 모두 일반적으로는 효율적이지 않다. A3 아래에서 가능한 가장 작은 분산(효율적 영향함수, EIF)은 아직 유도되지 않았다 (Remark 2, §6).</li>
+<li>결과회귀를 적합할 때 n(T+1)개 관측을 서로 독립인 것처럼 "가정(pretend)"한다 (§3.4 p.17).</li>
+</ul>
+<h3>논문 자체에 대한 지적</h3>
+<ul>
+<li>처치는 흡수적·이진이다(<span class="tex" data-tex="D_t=I(G\le t)">D_t=I(G\le t)</span>). 켜졌다 꺼지는 처치, 연속 강도, 여러 범주의 처치는 직접 다루지 않는다.</li>
+<li>단위 간 i.i.d. 가정이 있어, 한 단위의 처치가 다른 단위에 영향을 주는 간섭(SUTVA 위반, <a href="#K1">K1</a>)은 다루지 않는다.</li>
+<li>검증 규모가 시뮬레이션 n≤500, 실증 n=54뿐이다. 대규모 패널에서 cross-fitting ML nuisance의 성능은 검증되지 않았다.</li>
+<li>실증 결론이 추정량에 민감하다(BS는 AIPW에서만 유의, Table 1). 한 추정량 결과만 보고하면 위험하다.</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>원문: <a href="papers/sota/C1_DR_Staggered_DiD_2603.04080.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2603.04080">arXiv:2603.04080</a></li>
+<li>원본 노트: <a href="papers/notes/C1_DR_Staggered_DiD.md">정독 카드</a> · <a href="papers/notes/explain/C1.md">해설</a></li>
+<li>프로젝트 사용처: <a href="방법론_확정.md">방법론_확정.md</a> D3 · D9 · D10 · D12</li>
+<li>함께 볼 논문: <a href="#C2">C2 Callaway &amp; Sant'Anna</a> · Caetano &amp; Callaway (2024) long-difference · Chen et al. (2025) 효율적 추정량(CSX)</li>
+</ul>
+</section>
+</article>

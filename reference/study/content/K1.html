@@ -1,0 +1,85 @@
+<article data-id="K1" data-title="인과추론의 뼈대" data-group="0">
+<section data-sec="meta">
+<h1>K1. 인과추론의 뼈대 — 잠재결과와 식별 가정</h1>
+<p class="byline">⓪ 기본지식 · 모든 논문의 공통 바닥</p>
+<dl class="meta-grid">
+<dt>다루는 개념</dt><dd>잠재결과·반사실 · ATE/ATT/CATE · 식별 가정(consistency, SUTVA, 무교란, positivity) · 교란과 선택편향 · 처치 후 변수(bad control) · 식별 vs 추정</dd>
+<dt>나오는 논문</dt><dd>전부. 특히 <a href="#C1">C1</a> · <a href="#C2">C2</a> · <a href="#C3">C3</a> · <a href="#D1">D1</a> · <a href="#P2">P2</a></dd>
+</dl>
+</section>
+
+<section data-sec="summary">
+<h2>한 줄로</h2>
+<p>인과효과는 "처치를 받았을 때의 결과"와 "받지 않았을 때의 결과"의 차이인데, 한 단위에서 둘 중 하나는 절대 관측되지 않는다. 그래서 <b>가정</b>을 세워 관측 가능한 양으로 바꿔 쓰고(식별), 그 양을 데이터로 계산한다(추정).</p>
+</section>
+
+<section data-sec="c-po">
+<h2>잠재결과와 반사실</h2>
+<h3>잠재결과 (potential outcome)</h3>
+<p>단위 i가 처치 d를 받았다면 나왔을 결과를 <span class="tex" data-tex="Y_i(d)">Y_i(d)</span>로 쓴다. 이진 처치면 <span class="tex" data-tex="Y_i(1)">Y_i(1)</span>(행사함)과 <span class="tex" data-tex="Y_i(0)">Y_i(0)</span>(행사 안 함) 두 개다. 처치 시점이 여러 개인 DiD 논문에서는 <span class="tex" data-tex="Y_t(g)">Y_t(g)</span> = "g기에 시작했다면 t기의 결과", <span class="tex" data-tex="Y_t(\infty)">Y_t(\infty)</span> 또는 <span class="tex" data-tex="Y_t(0)">Y_t(0)</span> = "끝까지 안 받았다면"으로 쓴다.</p>
+<h3>반사실 (counterfactual)</h3>
+<p>실제로 받은 처치의 잠재결과만 관측되고, 나머지는 반사실이다. 행사한 품목의 "행사 안 했다면 팔렸을 양"이 대표적 반사실이다. <b>인과추론의 근본 문제</b>는 이것을 직접 볼 수 없다는 것이다.</p>
+<p class="note">예: 품목 A가 행사 주에 240개 팔렸다. <span class="tex" data-tex="Y_A(1)=240">Y_A(1)=240</span>은 관측됐지만 <span class="tex" data-tex="Y_A(0)">Y_A(0)</span>은 모른다. 효과 <span class="tex" data-tex="Y_A(1)-Y_A(0)">Y_A(1)-Y_A(0)</span>을 구하려면 <span class="tex" data-tex="Y_A(0)">Y_A(0)</span>을 어딘가에서 빌려 와야 한다 — 다른 품목(대조군)이나 과거 추세에서.</p>
+<p>나오는 곳: <a href="#C1">C1</a> §2.1 · <a href="#C2">C2</a> §2.2 · <a href="#C6">C6</a> p.9(처치 경로 전체의 함수) · <a href="#P4">P4</a> §3.2</p>
+</section>
+
+<section data-sec="c-estimand">
+<h2>무엇을 추정하나 — 추정 대상(estimand)</h2>
+<ul>
+<li><b>ITE</b> (개별 효과) <span class="tex" data-tex="Y_i(1)-Y_i(0)">Y_i(1)-Y_i(0)</span> — 한 단위의 효과. 직접 관측 불가.</li>
+<li><b>ATE</b> (평균 처치효과) <span class="tex" data-tex="E[Y(1)-Y(0)]">E[Y(1)-Y(0)]</span> — 전체 모집단 평균. "모든 품목에 행사를 했다면 평균 얼마 늘까".</li>
+<li><b>ATT</b> (처치군 평균 효과) <span class="tex" data-tex="E[Y(1)-Y(0)\mid D=1]">E[Y(1)-Y(0)\mid D=1]</span> — 실제로 처치받은 단위들의 평균. DiD가 주로 추정하는 대상. "실제로 행사한 품목들에서 행사가 얼마나 늘렸나".</li>
+<li><b>CATE</b> (조건부 평균 효과) <span class="tex" data-tex="\tau(x)=E[Y(1)-Y(0)\mid X=x]">\tau(x)=E[Y(1)-Y(0)\mid X=x]</span> — 특성 x를 가진 단위들의 평균. 이질적 효과·타게팅의 기초 (<a href="#K4">K4</a>).</li>
+</ul>
+<p class="note">ATE ≠ ATT일 수 있다. 행사를 잘 반응할 품목에 골라 걸었다면, 행사한 품목의 평균 효과(ATT)가 모든 품목 평균(ATE)보다 크다. 그래서 "ATT를 다른 품목에 그대로 외삽하면 안 된다"는 경고가 논문마다 나온다.</p>
+<p>나오는 곳: <a href="#C2">C2</a> ATT(g,t) · <a href="#C7">C7</a> trimmed aggregate ATT · <a href="#D1">D1</a> arm별 CATE · <a href="#C3">C3</a> 상수 θ(효과 동질 가정)</p>
+</section>
+
+<section data-sec="c-assume">
+<h2>식별 가정 네 가지</h2>
+<h3>1. Consistency (일관성)</h3>
+<p>관측값은 실제로 받은 처치의 잠재결과와 같다: D=d이면 <span class="tex" data-tex="Y=Y(d)">Y=Y(d)</span>. 당연해 보이지만 "처치가 무엇인지 잘 정의돼 있어야 한다"는 뜻이다. 의도한 할인과 실제 받은 할인이 다르면 깨진다 (<a href="#D1">D1</a> 함정 (c)).</p>
+<h3>2. SUTVA (단위 간 간섭 없음)</h3>
+<p>한 단위의 결과가 다른 단위의 처치에 영향받지 않는다. 같은 카테고리 품목 A의 행사가 B의 판매를 뺏어 가면(잠식) 위배된다. 대조군 B의 판매가 행사 때문에 줄면 효과가 부풀려진다 (<a href="#P2">P2</a> 전체, <a href="#K5">K5</a> 잠식).</p>
+<h3>3. 무교란 (unconfoundedness, ignorability)</h3>
+<p>관측된 특성 X가 같다면 처치 배정은 잠재결과와 독립이다: <span class="tex" data-tex="\{Y(0),Y(1)\}\perp D \mid X">\{Y(0),Y(1)\}\perp D \mid X</span>. "처치를 고른 이유가 모두 X에 들어 있다"는 뜻. 검정할 수 없다. DML(<a href="#C3">C3</a>, <a href="#D1">D1</a>)과 성향점수 방법은 이 가정에 기댄다. DiD는 대신 평행추세(<a href="#K2">K2</a>)에 기댄다.</p>
+<h3>4. Positivity / Overlap (공통지지)</h3>
+<p>어떤 X 값에서든 처치·통제 둘 다 받을 확률이 0보다 크다: <span class="tex" data-tex="0 < P(D=1\mid X) < 1">0 &lt; P(D=1\mid X) &lt; 1</span>. 특정 카테고리는 항상 행사한다면 그 카테고리에선 비교 대상이 없다. 확률이 0·1에 가까우면 IPW 가중치가 폭발한다 (<a href="#K3">K3</a>). <a href="#C1">C1</a>은 "매 기간" positivity, <a href="#C2">C2</a> A6은 최소 그룹 크기, <a href="#C3">C3</a>은 처치 조합 셀 크기로 나타난다.</p>
+</section>
+
+<section data-sec="c-bias">
+<h2>교란과 선택편향</h2>
+<p><b>교란변수(confounder)</b>는 처치 배정과 결과에 동시에 영향을 주는 변수다. 교란이 있으면 단순 비교(처치군 평균 − 통제군 평균)가 효과가 아니다.</p>
+<div class="tex display" data-tex="\underbrace{E[Y\mid D=1]-E[Y\mid D=0]}_{\text{단순 비교}}=\underbrace{ATT}_{\text{효과}}+\underbrace{E[Y(0)\mid D=1]-E[Y(0)\mid D=0]}_{\text{선택편향}}">...</div>
+<p class="note">예: 원래 잘 팔리는 품목(무행사 시 200개)을 골라 행사(+40)했고, 비행사 품목은 120개. 단순 비교 240 − 120 = 120 = 효과 40 + 선택편향 80 (<a href="#D1">D1</a> 예시 1).</p>
+<p><b>무작위화(RCT)</b>는 배정을 동전 던지기로 해서 선택편향 항을 0으로 만든다. 관측자료(행사를 사람이 고름)에서는 가정으로 대신해야 한다 — 무교란(K1), 평행추세(K2). D1·P1·P2가 "RCT holdout에 기댄다"는 지적은 이 차이 때문이다.</p>
+</section>
+
+<section data-sec="c-badcontrol">
+<h2>처치 후 변수 (bad control)</h2>
+<p>처치의 영향을 받는 변수를 공변량으로 넣으면, 효과의 일부를 그 변수가 흡수해 효과가 왜곡된다. 공변량은 <b>처치 이전 값</b>만 써야 한다.</p>
+<ul>
+<li>행사 중 판매가·실현 할인율·진열을 공변량으로 넣으면 안 된다 — 행사가 직접 바꾸는 값이다.</li>
+<li>"전환한 사람 중 객단가"처럼 처치 후 사건으로 표본을 고른 값도 인과효과가 아니다 (<a href="#P1">P1</a> τ_val 경고).</li>
+</ul>
+<p>나오는 곳: <a href="#C1">C1</a> A2 공변량 외생성 · <a href="#C2">C2</a> Remark 7 · <a href="#P1">P1</a> · <a href="#P2">P2</a> (redemption은 처치 후 변수)</p>
+</section>
+
+<section data-sec="c-id-est">
+<h2>식별 vs 추정</h2>
+<ul>
+<li><b>식별(identification)</b>: 데이터가 무한하다면, 관측 불가능한 인과량을 관측 가능한 분포의 함수로 쓸 수 있는가. <b>가정</b>의 문제다. 예: <a href="#C1">C1</a> Theorem 1, <a href="#C2">C2</a> Theorem 1.</li>
+<li><b>추정(estimation)</b>: 식별된 식을 유한 표본으로 어떻게 계산하나. <b>모형·알고리즘</b>의 문제다. 예: OR·IPW·DR·DML (<a href="#K3">K3</a>).</li>
+<li><b>추론(inference)</b>: 추정치가 얼마나 불확실한가 — 표준오차, 신뢰구간 (<a href="#K3">K3</a>).</li>
+</ul>
+<p class="note">ML을 쓰면 추정이 좋아질 수는 있지만 식별 문제(교란)는 해결되지 않는다. <a href="#F1">F1</a>의 "예측 ≠ 인과", <a href="#P4">P4</a>의 "추정기를 off-the-shelf로 둔다"는 지적이 이 구분에서 나온다.</p>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>다음: <a href="#K2">K2 DiD와 패널</a> · <a href="#K3">K3 추정량과 추론</a></li>
+<li>더 읽기: <a href="https://mixtape.scunning.com/">Cunningham, Causal Inference: The Mixtape</a> · <a href="https://matheusfacure.github.io/python-causality-handbook/">Facure, Causal Inference for the Brave and True</a></li>
+</ul>
+</section>
+</article>

@@ -1,0 +1,311 @@
+<article data-id="C2" data-title="Callaway &amp; Sant'Anna 다기간 DiD" data-group="1">
+<section data-sec="meta">
+<h1>Difference-in-Differences with Multiple Time Periods</h1>
+<p class="byline">Callaway &amp; Sant'Anna · arXiv:1803.09015v4 (2020-12-01) · <i>Journal of Econometrics</i> 225(2), 2021 · 계량경제 방법론 + 실증 예시</p>
+<div class="gist"><p class="gist-label">한눈에 — 이 논문은</p>
+<p>처치 시작 시점이 단위마다 다를 때 TWFE 회귀 한 번으로 효과를 내면, 이미 처치 중인 단위가 대조군으로 섞여서 모든 효과가 양수인데도 결과가 음수로 나올 수 있다. 이 논문은 효과를 "언제 시작한 그룹(g)이 어느 시점(t)에 얼마나 늘었나"인 ATT(g,t) 칸으로 쪼개고, 칸마다 끝까지 처치 안 된(또는 아직 안 된) 깨끗한 대조군과만 2×2 DiD를 한 뒤, 목적에 맞는 가중치로 다시 합친다. 여기에 특성 X가 같은 단위끼리만 평행추세를 가정하는 조건부 평행추세를 DR 추정으로 다룰 수 있게 했고, 최저임금 실증에서 TWFE로는 거의 0(−0.008)이던 효과가 이 방법으로는 −0.03 수준으로 나왔다.</p></div>
+<dl class="meta-grid">
+<dt>원문</dt><dd><a href="papers/sota/C2_Callaway_SantAnna_1803.09015.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/1803.09015">arXiv</a></dd>
+<dt>연도</dt><dd>2018 초고 / 2020 v4 / 2021 게재</dd>
+<dt>우선순위</dt><dd>🔥 필독</dd>
+<dt>먼저 볼 것</dt><dd><a href="#K2">K2 DiD·패널</a> (TWFE 문제, 코호트, never/not-yet-treated, event study) · <a href="#K3">K3 추정량</a> (OR·IPW·DR, multiplier bootstrap)</dd>
+</dl>
+<details class="src-detail"><summary>원문 세부</summary>
+<p><b>확인 수준</b>: 부분 확인. §1–6과 Appendix A–B를 추출 텍스트로 정독했다. Figure 1은 그림을 못 보고 축 텍스트만 확인했다. 수식은 추출 텍스트에서 재구성했다. Supplementary Appendix(not-yet-treated·anticipation 결과, Monte Carlo)는 열람하지 않았다.</p>
+</details>
+</section>
+
+<section data-sec="problem">
+<h2>문제 — 기존 방법은 왜 문제인가</h2>
+<h3>문제 1. TWFE 회귀는 "모든 효과가 양(+)인데 β가 음수"가 될 수 있다</h3>
+<p>관행은 아래 TWFE(two-way fixed effects, 이원 고정효과) 회귀의 β를 효과로 읽는다 (식 3.2, p.13). TWFE 자체는 <a href="#K2">K2</a>에서 다뤘다.</p>
+<div class="tex display" data-tex="Y_{i,t}=\alpha_t+\alpha_g+\beta D_{i,t}+\epsilon_{i,t}">Y_{i,t}=\alpha_t+\alpha_g+\beta D_{i,t}+\epsilon_{i,t}</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="Y_{i,t}">Y_{i,t}</span></td><td>단위 i의 t기 결과 (예: 품목 i의 t주 판매량)</td></tr>
+<tr><td><span class="tex" data-tex="\alpha_t">\alpha_t</span></td><td>시점 고정효과 — 그 시점에 모두가 함께 겪은 변화</td></tr>
+<tr><td><span class="tex" data-tex="\alpha_g">\alpha_g</span></td><td>그룹 고정효과 — 그룹마다 원래 다른 수준</td></tr>
+<tr><td><span class="tex" data-tex="D_{i,t}">D_{i,t}</span></td><td>t기에 처치 중이면 1, 아니면 0</td></tr>
+<tr><td><span class="tex" data-tex="\beta">\beta</span></td><td>"효과"로 읽히는 계수</td></tr>
+</tbody>
+</table>
+<p>β는 여러 칸의 효과를 가중평균한 값인데, 가중치 일부가 <b>음수</b>일 수 있다. 그래서 모든 단위의 효과가 양수여도 β가 음수로 나올 수 있다 (§3, p.14). 원인은 β 안에 <b>이미 처치 중인 단위를 대조군처럼 쓰는 비교</b>가 섞이기 때문이다. 이 문제는 효과가 그룹·시간에 따라 다를 때(이질적·동적일 때) 생긴다. 기간별 계수를 따로 넣은 event study 회귀(식 3.3)도 마찬가지다 (p.13–14, Goodman-Bacon·Sun &amp; Abraham 인용). 부호가 실제로 뒤집히는 숫자는 아래 "쉬운 예시"의 예시 1에서 계산한다.</p>
+
+<h3>문제 2. 시작 시점이 다른 다기간 DiD에는 공변량을 다루는 방법이 없었다</h3>
+<p><b>공변량 조건부 평행추세</b>란 "특성 X가 같은 단위끼리는, 처치가 없었다면 같은 추세를 보였을 것"이라는 가정이다. 처치군과 대조군의 구성이 다르면(예: 처치 품목은 음료가 많고 대조 품목은 과자가 많음) 그냥 평행추세는 깨져도, X 안에서 비교하면 성립할 수 있다.</p>
+<p>2기간·2그룹 DiD에는 이런 방법이 이미 있었다. 결과회귀(Heckman et al.), IPW(Abadie 2005), 이중강건 DR(Sant'Anna &amp; Zhao 2020)이다 (§1, p.2–3 · 세 추정량은 <a href="#K3">K3</a>). 그러나 처치 시점이 다른 다기간 설정에서 그룹 간 공변량별 추세를 허용한 것은 이 논문이 처음이라고 저자들은 밝힌다 (§1, p.3).</p>
+<p>그렇다면 TWFE에 공변량 X를 선형으로 더하면 어떨까. 그 계수가 <span class="tex" data-tex="ATT(g,t)">ATT(g,t)</span>의 의미를 가지려면 두 조건이 필요하다. (i) 효과가 X에 따라 같아야 하고, (ii) X별로 다른 시간추세가 없어야 한다 (Remark 4, p.12). 예시 2가 (ii)가 깨지는 경우를 숫자로 보여 준다.</p>
+
+<h3>저자의 처방 — 세 단계로 나눈다</h3>
+<ol>
+<li><b>식별</b>: 잘게 쪼갠 인과모수 <span class="tex" data-tex="ATT(g,t)">ATT(g,t)</span>를 칸마다 식별한다.</li>
+<li><b>집계</b>: 질문에 맞는 가중치로 칸들을 합친다.</li>
+<li><b>추정·추론</b>: DR로 추정하고 bootstrap으로 신뢰대를 만든다.</li>
+</ol>
+<p>세 단계를 섞지 않고 분리하는 것이 이 논문의 틀이다 (§1, p.2).</p>
+</section>
+
+<section data-sec="data">
+<h2>데이터</h2>
+<p>방법론 논문이고, 실증 예시가 하나 있다. 미국 주(state)들의 최저임금 인상이 10대 고용에 준 효과를 2001–2007년 연간 카운티 패널로 본다. 이 기간에는 연방 최저임금이 $5.15로 고정돼 있어서, 주마다 다른 해에 올린 것이 시작 시점이 제각각인 처치가 된다 (§5, p.27).</p>
+<ul>
+<li><b>그룹</b>: 처음 최저임금을 올린 연도(2004 / 2006 / 2007)로 묶는다. 인상하지 않은 주의 카운티가 never-treated 대조군이다.</li>
+<li><b>공변량</b>: 모두 <b>처리 이전 시점의 고정값</b>이다 (§5, p.27).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>자료: QWI 카운티 패널, 29개 주 2,284개 카운티 (§5, p.27; Table 2 주석).</li>
+<li>공변량: 2000 County Data Book의 인구, 백인 비율, 1990 학력, 1997 중위소득·빈곤율, 지역 (§5, p.27).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="method">
+<h2>방법</h2>
+<h3>1. 표기 — 그룹은 "처음 시작한 시점"으로 정한다 (§2.1, p.5–6)</h3>
+<p>단위마다 처음 처치받은 시점을 G라 하고, 같은 G끼리 한 그룹(코호트)으로 묶는다. 끝까지 처치받지 않은 단위는 G=∞로 둔다 (코호트 개념은 <a href="#K2">K2</a>).</p>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="D_t\in\{0,1\}">D_t\in\{0,1\}</span></td><td>t기에 처치 중이면 1</td></tr>
+<tr><td><span class="tex" data-tex="G">G</span></td><td>처음 처치받은 시점 (예: 3월에 첫 행사면 G=3월). 끝까지 없으면 G=∞</td></tr>
+<tr><td><span class="tex" data-tex="G_g=1\{G=g\}">G_g=1\{G=g\}</span></td><td>단위가 그룹 g(g기 시작)에 속하면 1</td></tr>
+<tr><td><span class="tex" data-tex="C=1\{G=\infty\}">C=1\{G=\infty\}</span></td><td>never-treated(끝까지 처치 없음)면 1</td></tr>
+<tr><td><span class="tex" data-tex="\bar g">\bar g</span></td><td>데이터에서 가장 늦은 시작 시점</td></tr>
+<tr><td><span class="tex" data-tex="e=t-g">e=t-g</span></td><td>시작 후 경과 기간(event time). e=0이 시작 기간</td></tr>
+</tbody>
+</table>
+
+<h3>2. 목표 — 칸별 효과 ATT(g,t) (§2.2, p.7)</h3>
+<p><b>뜻</b>: "g기에 처음 처치된 그룹이 t기에 얻은 평균 효과"다.</p>
+<p><b>왜 필요한가</b>: 효과 하나(β)로 요약하면 서로 다른 그룹·시점의 효과가 어떤 비율로 섞였는지 알 수 없다. 칸별로 먼저 구해 두면 섞는 방식을 연구자가 정할 수 있다. 이 모수는 그룹·시점·경과 기간 <span class="tex" data-tex="e=t-g">e=t-g</span>에 따라 효과가 다른 것을 전혀 제한하지 않는다.</p>
+<p>예(가상): 3월에 행사를 시작한 품목들(g=3월)의 5월(t=5월) 효과가 <span class="tex" data-tex="ATT(3\text{월},5\text{월})">ATT(3월,5월)</span>이다. 시작 후 2개월째이므로 e=2다. 이 품목들이 5월에 평균 140개 팔렸고, 행사가 없었다면 평균 110개 팔렸을 것이라면 이 칸의 값은 30이다.</p>
+<div class="tex display" data-tex="ATT(g,t)=\mathbb{E}\left[Y_t(g)-Y_t(0)\mid G_g=1\right]">ATT(g,t)=\mathbb{E}\left[Y_t(g)-Y_t(0)\mid G_g=1\right]</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="Y_t(g)">Y_t(g)</span></td><td>g기에 시작했을 때 t기의 결과 (잠재결과, <a href="#K1">K1</a>)</td></tr>
+<tr><td><span class="tex" data-tex="Y_t(0)">Y_t(0)</span></td><td>끝까지 처치받지 않았다면 t기의 결과 (반사실)</td></tr>
+<tr><td><span class="tex" data-tex="\mid G_g=1">\mid G_g=1</span></td><td>그룹 g에 속한 단위들만 놓고 평균</td></tr>
+</tbody>
+</table>
+<p>읽는 법: <b>그룹 g 단위들의 "실제 결과 − 처치가 없었다면의 결과"를 평균한 것</b>이다. 처치받은 단위 기준 평균이라 ATT다.</p>
+
+<h3>3. 가정 (§2.1–2.3, p.5–9)</h3>
+<ul>
+<li><b>비가역성(A1)</b>: 한 번 처치가 시작되면 끝까지 계속된다. 즉 흡수적(absorbing) 처치다 (<a href="#K2">K2</a>). 켜졌다 꺼지는 처치는 이 논문의 범위 밖이다 (각주 4, p.6). 첫 기간에 이미 처치 중인 단위는 분석에서 뺀다 (각주 3, p.5).</li>
+<li><b>제한적 예상(A3, limited anticipation)</b>: 시작 δ기 전부터는 미리 반응해도 되지만, 그보다 앞에서는 반응이 없다는 가정이다. δ는 연구자가 미리 정한다. δ=0이면 "사전 반응 없음(no anticipation)"이다 (p.8). 예(가상): 행사를 1주 전에 공지해서 손님이 구매를 미룬다면 δ=1로 둔다. 그러면 비교 기준 시점이 시작 직전 주가 아니라 2주 전으로 당겨진다.</li>
+<li><b>평행추세</b>: 대조군을 무엇으로 잡느냐에 따라 두 가지다. 아래 4에서 설명한다.</li>
+<li><b>Overlap(A6, 공통지지)</b>: 그룹 g가 실제로 있어야 하고(그룹 비율 <span class="tex" data-tex="P(G_g=1)&gt;\varepsilon">P(G_g=1)&gt;\varepsilon</span>), 어떤 X 값에서도 "반드시 그룹 g"인 단위가 없어야 한다(<span class="tex" data-tex="p_{g,t}(X)&lt;1-\varepsilon">p_{g,t}(X)&lt;1-\varepsilon</span>) (p.9). 앞쪽 조건이 "그룹 크기가 0보다 커야 한다"는 최소 그룹 크기 조건의 형식적 형태다 (positivity는 <a href="#K1">K1</a>).</li>
+</ul>
+<p>δ를 키우면 평행추세가 처리 전 구간까지 성립해야 하므로 가정이 오히려 <b>더 강해진다</b> (Remark 1, p.9–10; 각주 9, p.11).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>A1 형식: <span class="tex" data-tex="D_1=0,\ D_{t-1}=1\Rightarrow D_t=1">D_1=0,\ D_{t-1}=1\Rightarrow D_t=1</span>.</li>
+<li>A2 랜덤 샘플링(패널 iid). 반복횡단면(repeated cross-section)은 App. B에서 다루며, 시점마다 표본 구성이 변하지 않는다는 가정(Assumption B.1, p.40)이 붙는다.</li>
+<li>A3 형식: 알려진 δ ≥ 0에 대해 t &lt; g−δ이면 <span class="tex" data-tex="E[Y_t(g)\mid X,G_g=1]=E[Y_t(0)\mid X,G_g=1]">E[Y_t(g)\mid X,G_g=1]=E[Y_t(0)\mid X,G_g=1]</span> (p.8).</li>
+<li>일반화 성향점수: <span class="tex" data-tex="p_{g,s}(X)=P(G_g=1\mid X,\ G_g+(1-D_s)(1-G_g)=1)">p_{g,s}(X)=P(G_g=1\mid X,\ G_g+(1-D_s)(1-G_g)=1)</span> (그룹 g와 s기까지 미처치 단위만 놓고 본 그룹 g 확률), <span class="tex" data-tex="p_g(X)=P(G_g=1\mid X,\ G_g+C=1)">p_g(X)=P(G_g=1\mid X,\ G_g+C=1)</span> (그룹 g와 never-treated만 놓고 본 그룹 g 확률) (§2.1, p.5–6).</li>
+</ul>
+</details>
+
+<h3>4. 대조군 — never-treated 또는 not-yet-treated (p.8)</h3>
+<p><b>뜻</b>: 칸 (g,t)를 계산할 때 비교 상대는 두 종류 중 하나다. 끝까지 처치받지 않는 단위(never-treated)이거나, t기 시점에 <b>실제로 아직 처치되지 않은</b> 단위(not-yet-treated)다. <b>이미 처치된 단위는 대조군이 될 수 없다.</b> TWFE의 문제(문제 1)를 여기서 막는다.</p>
+<p>둘 중 무엇을 쓰느냐는 서로 다른 평행추세 가정을 고르는 일이다 (<a href="#K2">K2</a>). never-treated 대조(A4)의 식은 아래와 같다.</p>
+<div class="tex display" data-tex="E[\Delta Y_t(0)\mid X,G_g=1]=E[\Delta Y_t(0)\mid X,C=1]">E[\Delta Y_t(0)\mid X,G_g=1]=E[\Delta Y_t(0)\mid X,C=1]</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="\Delta Y_t(0)">\Delta Y_t(0)</span></td><td>처치가 없었다면 t−1기에서 t기로 결과가 변했을 양 (원래 추세)</td></tr>
+<tr><td><span class="tex" data-tex="\mid X,G_g=1">\mid X,G_g=1</span></td><td>특성 X가 같은 그룹 g 단위들</td></tr>
+<tr><td><span class="tex" data-tex="\mid X,C=1">\mid X,C=1</span></td><td>특성 X가 같은 never-treated 단위들</td></tr>
+</tbody>
+</table>
+<p>읽는 법: <b>X가 같다면, 그룹 g의 원래 추세 = never-treated의 원래 추세</b>. not-yet-treated 대조(A5)는 오른쪽의 <span class="tex" data-tex="C=1">C=1</span>을 "그 시점까지 아직 처치 전이고 그룹 g가 아닌 단위"로 바꾼 것이다. 이 식은 시작 이후 기간(t ≥ g−δ)에만 요구된다.</p>
+<p>모든 단위가 결국 처치되는(never-treated가 없는) 데이터라면, not-yet-treated가 남아 있는 시점까지만 계산할 수 있고 <b>마지막에 시작한 그룹은 식별할 수 없다</b> (p.11).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>A4는 t ≥ g−δ에 대해 성립을 요구한다 (p.8).</li>
+<li>A5: t ≥ g−δ, t+δ ≤ s &lt; ḡ에 대해 <span class="tex" data-tex="E[\Delta Y_t(0)\mid X,G_g=1]=E[\Delta Y_t(0)\mid X,D_s=0,G_g=0]">E[\Delta Y_t(0)\mid X,G_g=1]=E[\Delta Y_t(0)\mid X,D_s=0,G_g=0]</span> (p.8). 대조군은 "t+δ 시점까지 미처치"인 단위다.</li>
+<li>모두 결국 처리되면 t &lt; ḡ−δ까지만 식별된다 (p.11).</li>
+</ul>
+</details>
+
+<h3>5. 식별 — 칸마다 작은 2×2 DiD (Theorem 1, p.11; 식 2.8, Remark 3, p.12)</h3>
+<p><b>뜻</b>: 공변량을 쓰지 않고 사전 반응도 없다면(δ=0), <span class="tex" data-tex="ATT(g,t)">ATT(g,t)</span>는 "그룹 g와 대조군만 남긴 2×2 DiD"를 칸마다 따로 돌린 것과 같다 (2×2 DiD는 <a href="#K2">K2</a>).</p>
+<div class="tex display" data-tex="ATT(g,t)=\mathbb{E}\left[Y_t-Y_{g-1}\mid G_g=1\right]-\mathbb{E}\left[Y_t-Y_{g-1}\mid C=1\right]">ATT(g,t)=\mathbb{E}\left[Y_t-Y_{g-1}\mid G_g=1\right]-\mathbb{E}\left[Y_t-Y_{g-1}\mid C=1\right]</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="Y_{g-1}">Y_{g-1}</span></td><td>그룹 g가 시작하기 직전 기간의 결과 — 기준점</td></tr>
+<tr><td><span class="tex" data-tex="Y_t-Y_{g-1}">Y_t-Y_{g-1}</span></td><td>기준점에서 t기까지의 변화 (long difference, 긴 차분)</td></tr>
+<tr><td>앞 항</td><td>그룹 g의 평균 변화</td></tr>
+<tr><td>뒤 항</td><td>never-treated의 같은 구간 평균 변화</td></tr>
+</tbody>
+</table>
+<p>예(가상): 3월 시작 품목들은 2월 평균 100개에서 5월 150개가 됐다(+50). 같은 기간 never-treated 품목은 80개에서 100개가 됐다(+20). 그러면 <span class="tex" data-tex="ATT(3\text{월},5\text{월})=50-20=30">ATT(3월,5월)=50−20=30</span>이다.</p>
+<p>기준점은 늘 <b>시작 직전 기간 g−1</b>에 고정된다. t가 멀어져도 기준점이 움직이지 않으므로 "긴 차분"이라 부른다. 사전 반응 δ를 허용하면 기준점은 g−δ−1로 당겨진다. 그룹 g의 처치 없는 결과가 관측되는 가장 최근 기간이기 때문이다.</p>
+<p><b>공변량이 있을 때</b>는 같은 식을 X 안에서 계산해야 하고, 방법은 세 가지다. 셋 다 같은 값을 식별한다 (식 2.2–2.7, p.10).</p>
+<ul>
+<li><b>OR(결과회귀)</b>: 대조군에서 "X이면 원래 얼마나 변하나"를 회귀로 학습해 처치군 변화에서 뺀다.</li>
+<li><b>IPW(역확률 가중)</b>: 대조군 단위에 성향점수로 가중치를 줘서 처치군과 X 분포를 맞춘다. 가중치 합이 1이 되도록 정규화한다(Hájek).</li>
+<li><b>DR(이중강건)</b>: 둘을 결합한다. 성향점수 모형 <b>또는</b> 결과회귀 모형 중 하나만 맞으면 일치추정이 된다 (Remark 5).</li>
+</ul>
+<p>세 추정량의 원리는 <a href="#K3">K3</a>에 있다. 여기서 다른 점은 Y 대신 변화량 <span class="tex" data-tex="Y_t-Y_{g-1}">Y_t-Y_{g-1}</span>에 적용한다는 것뿐이다.</p>
+<p><b>공변량은 처리 이전 값만</b> 쓴다. 처리 후 변수는 명시적으로 배제한다 (Remark 7, p.12–13 · bad control은 <a href="#K1">K1</a>). 이론에서 X에는 시간 첨자가 없다. 즉 단위별 고정값이다 (§2.1).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>OR estimand: <span class="tex" data-tex="E\left[\frac{G_g}{E[G_g]}\left(Y_t-Y_{g-\delta-1}-m_{g,t,\delta}(X)\right)\right]">E\left[\frac{G_g}{E[G_g]}\left(Y_t-Y_{g-\delta-1}-m_{g,t,\delta}(X)\right)\right]</span>, m은 대조군의 조건부 결과 변화 회귀 (식 2.3, 2.6).</li>
+<li>IPW: 처리군 가중 <span class="tex" data-tex="G_g/E[G_g]">G_g/E[G_g]</span> − 대조군 가중 <span class="tex" data-tex="p(X)C/(1-p(X))">p(X)C/(1-p(X))</span>를 정규화(Hájek) (식 2.2, 2.5).</li>
+<li>DR: 식 2.4, 2.7; Remark 5.</li>
+<li>반복횡단면에서는 X 분포가 시점 불변이어야 한다 (Assumption B.1, p.40).</li>
+</ul>
+</details>
+
+<h3>6. 집계 — 연구자가 가중치를 정한다 (§3, 식 3.1, Table 1 p.15)</h3>
+<p><b>뜻</b>: 칸별 효과를 가중평균해 질문에 맞는 요약값 하나로 만든다.</p>
+<div class="tex display" data-tex="\theta=\sum_{g}\sum_{t} w(g,t)\,ATT(g,t)">\theta=\sum_{g}\sum_{t} w(g,t)\,ATT(g,t)</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="\theta">\theta</span></td><td>최종 요약 효과</td></tr>
+<tr><td><span class="tex" data-tex="w(g,t)">w(g,t)</span></td><td>칸 (g,t)에 주는 가중치. 연구자가 질문에 맞게 정한다</td></tr>
+</tbody>
+</table>
+<p><b>왜 TWFE와 다른가</b>: TWFE의 가중치는 회귀가 정하고 음수가 될 수 있었다. 여기서는 가중치가 그룹 크기 비율 같은 <b>확률</b>이라 음수가 될 수 없다. 이 표는 δ=0이고 never-treated가 있다는 가정 아래 정리돼 있다.</p>
+<table>
+<thead><tr><th>이름</th><th>무엇을 평균하나</th><th>식</th></tr></thead>
+<tbody>
+<tr><td>event study (동적 효과) <span class="tex" data-tex="\theta_{es}(e)">\theta_{es}(e)</span></td><td>시작 후 e기째 칸들을 그룹 크기 비율로 평균</td><td>(3.4)</td></tr>
+<tr><td>균형 event study <span class="tex" data-tex="\theta^{bal}_{es}(e;e')">\theta^{bal}_{es}(e;e')</span></td><td>e′기 이상 관측되는 그룹만으로 같은 평균</td><td>(3.6)</td></tr>
+<tr><td>그룹별 <span class="tex" data-tex="\theta_{sel}(\tilde g)">\theta_{sel}(\tilde g)</span></td><td>한 그룹의 시작 이후 칸들을 단순평균</td><td>(3.7)</td></tr>
+<tr><td>달력 시점별 <span class="tex" data-tex="\theta_c(\tilde t)">\theta_c(\tilde t)</span></td><td>한 시점에 처치 중인 그룹들의 칸을 그룹 크기 비율로 평균</td><td>(3.8)</td></tr>
+<tr><td>전체 — 권장 <span class="tex" data-tex="\theta^O_{sel}">\theta^O_{sel}</span></td><td>그룹별 효과를 다시 그룹 크기 비율로 평균</td><td>(3.11)</td></tr>
+<tr><td>전체 — "simple" <span class="tex" data-tex="\theta^O_W">\theta^O_W</span></td><td>시작 이후 모든 칸을 그룹 크기로 가중평균</td><td>(3.10)</td></tr>
+</tbody>
+</table>
+<p>가장 많이 쓰는 event study의 식은 아래와 같다 (식 3.4).</p>
+<div class="tex display" data-tex="\theta_{es}(e)=\sum_g 1\{g+e\le T\}\,P(G=g\mid G+e\le T)\,ATT(g,g+e)">\theta_{es}(e)=\sum_g 1\{g+e\le T\}\,P(G=g\mid G+e\le T)\,ATT(g,g+e)</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="1\{g+e\le T\}">1\{g+e\le T\}</span></td><td>그룹 g의 시작 후 e기째가 데이터 끝 T 안에 있으면 1 (관측되는 그룹만 넣음)</td></tr>
+<tr><td><span class="tex" data-tex="P(G=g\mid G+e\le T)">P(G=g\mid G+e\le T)</span></td><td>e기째가 관측되는 그룹들 가운데 그룹 g가 차지하는 비율</td></tr>
+<tr><td><span class="tex" data-tex="ATT(g,g+e)">ATT(g,g+e)</span></td><td>그룹 g의 시작 후 e기째 효과</td></tr>
+</tbody>
+</table>
+<p>예(가상): 데이터가 7월에 끝난다. 3월 시작 그룹은 품목 60개, 5월 시작 그룹은 40개다. 시작 달(e=0) 효과가 각각 +20, +10이면 <span class="tex" data-tex="\theta_{es}(0)=0.6\times20+0.4\times10=16">\theta_{es}(0)=0.6×20+0.4×10=16</span>이다. 그런데 e=4(시작 후 4개월째)는 3월 그룹만 관측된다(3월+4=7월, 5월+4=9월은 데이터 밖). 그래서 <span class="tex" data-tex="\theta_{es}(4)=ATT(3\text{월},7\text{월})">\theta_{es}(4)=ATT(3월,7월)</span>로, 평균에 들어가는 그룹이 바뀐다.</p>
+<p>이처럼 e가 커질수록 오래 관측된 일부 그룹만 남아, 곡선의 꼬리가 소수 그룹에 좌우된다(구성 변화, <a href="#K2">K2</a>). 그래서 <b>균형 event study</b>를 둔다. 위 예에서 e′=2로 정하면 두 그룹 모두 시작 후 2개월째까지 관측되므로(5월+2=7월), e=0·1·2를 두 그룹으로만 계산한다. 구성 변화는 사라지지만 쓰는 칸이 줄어 효율을 잃는다 (§3.1.1, p.16–17; 분해식 3.5).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>균형 event study 가중치: <span class="tex" data-tex="1\{g+e'\le T\}\,P(G=g\mid G+e'\le T)\,ATT(g,g+e)">1\{g+e'\le T\}\,P(G=g\mid G+e'\le T)\,ATT(g,g+e)</span> (3.6).</li>
+<li>그룹별: <span class="tex" data-tex="\theta_{sel}(\tilde g)=\frac{1}{T-\tilde g+1}\sum_{t\ge\tilde g}ATT(\tilde g,t)">\theta_{sel}(\tilde g)=\frac{1}{T-\tilde g+1}\sum_{t\ge\tilde g}ATT(\tilde g,t)</span> (3.7).</li>
+<li>달력 시점별: <span class="tex" data-tex="\theta_c(\tilde t)=\sum_g 1\{\tilde t\ge g\}\,P(G=g\mid G\le\tilde t)\,ATT(g,\tilde t)">\theta_c(\tilde t)=\sum_g 1\{\tilde t\ge g\}\,P(G=g\mid G\le\tilde t)\,ATT(g,\tilde t)</span> (3.8).</li>
+<li>누적 달력: <span class="tex" data-tex="\theta^{cumu}_c(\tilde t)=\sum_{t\le\tilde t}\theta_c(t)">\theta^{cumu}_c(\tilde t)=\sum_{t\le\tilde t}\theta_c(t)</span> (가중치 합 = t̃−1) (3.9).</li>
+<li>"simple": 가중치 <span class="tex" data-tex="1\{t\ge g\}P(G=g\mid G\le T)/\kappa">1\{t\ge g\}P(G=g\mid G\le T)/\kappa</span> — 모든 사후 (g,t)의 그룹 크기 가중 평균 (3.10).</li>
+<li>권장 overall: <span class="tex" data-tex="\theta^O_{sel}=\sum_g\theta_{sel}(g)P(G=g\mid G\le T)">\theta^O_{sel}=\sum_g\theta_{sel}(g)P(G=g\mid G\le T)</span> (3.11).</li>
+<li><span class="tex" data-tex="\theta^O_{es},\ \theta^O_c,\ \theta^{O,bal}_{es}(e')">\theta^O_{es},\ \theta^O_c,\ \theta^{O,bal}_{es}(e')</span>: event-time·달력 평균의 전체 요약 (3.12–3.13).</li>
+</ul>
+</details>
+
+<h3>7. 추정 (§4, p.19–21)</h3>
+<p>두 단계로 계산한다. 먼저 (g,t)마다 성향점수(로짓 등)와 결과회귀를 모수적으로 적합한다. 그다음 그 예측값을 DR 식에 넣어 표본 평균으로 계산한다 (식 4.1–4.2). Hájek형이라 가중치 합이 유한표본에서도 1이다 (p.20).</p>
+<p>성향점수가 0이나 1에 가까워 overlap이 부족하면 IPW·DR 가중치가 커져 불안정해진다. 이때는 OR을 쓰거나 극단 단위를 잘라 낸다(trimming). 단 trimming은 <b>추정 대상 자체를 바꾼다</b> (Remark 9, p.21). 이론은 단위 수 n이 크고 기간 수 T는 고정된 상황(large n, fixed T)을 전제한다 (p.21).</p>
+
+<h3>8. 추론 — 곡선 전체를 한 번에 덮는 신뢰대 (§4.1–4.2, p.23–26)</h3>
+<ul>
+<li><b>Multiplier bootstrap</b>: 데이터를 다시 뽑아 매번 재추정하는 대신, 각 단위의 영향함수(그 단위가 추정치에 기여한 몫)에 평균 0·분산 1 난수를 곱해 분포를 만든다. 성향점수를 다시 추정할 필요가 없고, 재표본에서 그룹이 비어 버리는 문제도 없다 (p.23–24, Theorem 3 · 원리는 <a href="#K3">K3</a>).</li>
+<li><b>동시 신뢰대(simultaneous band)</b>: event study처럼 칸이 여러 개면, 모든 칸을 한꺼번에 95%로 덮는 띠를 만든다 (Algorithm 1, Corollary 1, p.24). 개별 구간보다 넓다.</li>
+<li><b>군집(cluster)</b>: 같은 카테고리의 품목들처럼 서로 상관된 단위는 단위별 대신 군집별로 난수를 뽑으면 된다. 단 <b>군집 수가 많을 때만</b> 유효하다 (Remark 10, p.25). 이 조건은 개별 칸보다 집계모수에서 충족되기 쉽다 (Remark 13, p.26).</li>
+<li><b>사전추세 진단</b>: 시작 전 칸은 바로 앞 기간과의 차이(short difference, <span class="tex" data-tex="Y_t-Y_{t-1}">Y_t-Y_{t-1}</span>)로 계산해 0 근처인지 본다 (Remark 12, p.25).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>영향함수는 Theorem 2. 난수 V는 Mammen 2점분포, 평균 0·분산 1 iid (식 4.6, p.23–24).</li>
+<li>Algorithm 1: IQR 기반 표준편차 추정 + sup-t 임계값 (p.24).</li>
+<li>집계모수는 가중치 추정오차 <span class="tex" data-tex="\xi^w">\xi^w</span>를 포함한 영향함수로 추론한다 (Corollary 2, p.26).</li>
+<li>군집 수가 적으면 Conley–Taber, Ferman–Pinto 등 다른 방법을 쓴다 (Remark 10, p.25, 각주 16).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="example">
+<h2>쉬운 예시 (가상)</h2>
+<h3>예시 1 — TWFE의 부호 뒤집힘</h3>
+<p>품목 A는 1월, B는 3월에 행사를 시작한다. 행사가 없으면 둘 다 매월 100개 팔린다. 두 품목의 효과는 같은 동적 패턴을 따른다(시작월 e=0, 2개월째 e=1, 3개월째 e=2). 효과가 커지는 경우 ①과 줄어드는 경우 ②를 비교한다.</p>
+<table>
+<thead><tr><th></th><th>12월</th><th>1월</th><th>2월</th><th>3월</th></tr></thead>
+<tbody>
+<tr><td>① 효과가 커짐 (+50 → +100 → +150): A</td><td>100</td><td>150</td><td>200</td><td>250</td></tr>
+<tr><td>① B</td><td>100</td><td>100</td><td>100</td><td>150</td></tr>
+<tr><td>② 효과가 줄어듦 (+150 → +100 → +50): A</td><td>100</td><td>250</td><td>200</td><td>150</td></tr>
+<tr><td>② B</td><td>100</td><td>100</td><td>100</td><td>250</td></tr>
+</tbody>
+</table>
+<p>TWFE 안에는 "1월→3월 B의 변화 − 같은 기간 A의 변화" 같은 비교가 섞인다. B는 1월에 행사 전이라 처치군으로는 정상이지만, 대조군 역할을 하는 A는 내내 행사 중이다. 이 분해는 논문 밖 배경이다(관련 링크의 Goodman-Bacon 참고).</p>
+<ul>
+<li>① 커지는 경우: B의 변화는 150 − 100 = +50, A의 변화는 250 − 150 = +100이다. 비교값은 50 − 100 = <b>−50</b>이다. B의 진짜 효과 +50의 부호가 뒤집혔다. A의 효과가 커진 몫이 B의 "대조 추세"로 빠졌기 때문이다.</li>
+<li>② 줄어드는 경우: B의 변화는 250 − 100 = +150, A의 변화는 150 − 250 = −100이다. 비교값은 150 − (−100) = <b>+250</b>이다. 진짜 효과 +150보다 100 <b>과대</b>다. A의 효과가 식는 몫이 B 효과에 더해졌다.</li>
+</ul>
+<p>반면 12월→1월에 A를 아직 행사 전인 B와 비교하면 진짜 효과(①이면 +50, ②이면 +150)가 그대로 나온다. 이것이 not-yet-treated 대조다. ②에 행사가 전혀 없는 품목 C(매월 100개)를 더해 never-treated 대조로 칸별 2×2 DiD를 하면, <span class="tex" data-tex="ATT(B,3\text{월})=(250-100)-0=150">ATT(B,3월)=(250−100)−0=150</span>, <span class="tex" data-tex="ATT(A,3\text{월})=(150-100)-0=50">ATT(A,3월)=(150−100)−0=50</span>으로 진짜 효과가 나온다. 각 품목의 기준점은 시작 직전 달(B는 2월, A는 12월)이다.</p>
+
+<h3>예시 2 — 공변량 조건부 평행추세</h3>
+<p>6월에 행사한 품목 100개는 음료 80개·과자 20개다. 대조 품목 100개는 음료 20개·과자 80개다. 행사가 없을 때 6월의 판매 변화는 음료 +30(성수기), 과자 0이다. 행사 효과는 모두 +40이다.</p>
+<ul>
+<li>처치군의 평균 변화는 0.8 × 70 + 0.2 × 40 = 64다(음료 30 + 40 = 70, 과자 0 + 40 = 40). 대조군의 평균 변화는 0.2 × 30 + 0.8 × 0 = 6이다.</li>
+<li>그냥 DiD는 64 − 6 = 58이다. 18만큼 과대다. 18은 음료 비중 차이 0.6(=0.8 − 0.2)에 음료 추세 30을 곱한 값이다.</li>
+<li>중분류 안에서 비교하면 음료 70 − 30 = 40, 과자 40 − 0 = 40으로 정답이 나온다. 이것이 X(중분류) 조건부 평행추세다.</li>
+<li>TWFE 회귀식에 중분류 더미를 선형으로 더해도 계수는 그대로 58이다. 더미 항은 음료와 과자의 <b>수준</b> 차이만 흡수하고, 음료만 오르는 <b>추세</b>는 흡수하지 못한다. Remark 4의 조건 (ii)가 깨진 경우다.</li>
+</ul>
+</section>
+
+<section data-sec="findings">
+<h2>핵심 발견</h2>
+<ul>
+<li><b>TWFE와 결론이 질적으로 달랐다.</b> 공변량 조건부 평행추세를 쓰면 TWFE는 −0.008로 유의하지 않았지만, 이 논문의 집계값은 simple 가중평균 −0.033, 권장 전체값 <span class="tex" data-tex="\theta^O_{sel}">\theta^O_{sel}</span> −0.031이었다 (Table 3(b), p.30; §5.1, p.31–32). 공변량 없이(무조건부) 하면 TWFE와 비슷했다.</li>
+<li><b>효과는 인상 후 시간이 지날수록 커졌다.</b> event study 값이 e=0, 1, 2, 3에서 −0.027, −0.071, −0.125, −0.136이었다(무조건부). 단 e=2, 3은 2004 그룹, 즉 일리노이 1개 주만으로 계산됐다. 비균형 event study의 꼬리가 소수 그룹에 좌우된다는 실례다 (p.29; Table 3(a)).</li>
+<li><b>균형 event study</b>(e′=1, 2004·2006 그룹만)도 e=0, 1에서 같은 값이 나왔다. 저자는 이것이 우연과 구성상의 이유라고 설명한다 (각주 17, p.30).</li>
+<li><b>never-treated와 not-yet-treated 중 무엇을 대조군으로 쓸지는 가정의 선택이다.</b> δ=0일 때 never-treated 대조(A4)는 처리 전 추세를 제한하지 않지만, not-yet-treated 대조(A5)는 제한한다. never-treated가 많고 처치군과 비슷하면 A4, 적거나 이질적이면 A5가 낫다 (p.9; Remark 2). 사전추세 검정 결과를 보고 고르면 안 된다(Roth 2020) (각주 8, p.9).</li>
+<li><b>계산이 가볍다.</b> 모든 (g,t) 칸과 bootstrap을 노트북에서 몇 초 만에 계산했다. 구현은 R <code>did</code> 패키지다 (p.31; p.1 각주, §6 p.32).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>조건부 PT의 TWFE −0.008의 SE는 0.006 (Table 3(b)).</li>
+<li>무조건부 PT: TWFE −0.037 vs 이 논문의 집계 −0.052 / −0.039 (Table 3(a)).</li>
+<li>균형 event study e=0, 1 = −0.027, −0.071 (각주 17, p.30). 균형화는 구성 변화 제거와 효율 손실의 trade-off다 (§3.1.1, p.16–17; 분해식 3.5).</li>
+<li>계산 시간: 전 (g,t) + bootstrap 1,000회에 3.0초(노트북) (p.31).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="limits">
+<h2>한계</h2>
+<h3>저자 인정</h3>
+<ul>
+<li>시작 시점이 다르고 한 번 시작하면 계속되는(비가역) 처치만 다룬다 (각주 4, p.6). 켜졌다 꺼지는 처치는 범위 밖이다.</li>
+<li>이론은 단위 수가 크고 기간 수가 고정된(large n, fixed T) 상황이다 (p.21).</li>
+<li>군집 수가 적으면 bootstrap이 무효다 (Remark 10).</li>
+<li>overlap이 부족하면 IPW·DR이 부정확하고, trimming은 추정 대상을 바꾼다 (Remark 9).</li>
+<li>실증에서 처리 전 가짜 효과(pseudo-ATT) 일부가 유의해 평행추세 위반이 의심됐다. 인상폭(처리 강도)도 주마다 달랐다 (§5.1, p.32).</li>
+<li>처치는 이진(<span class="tex" data-tex="D_t">D_t</span>)뿐이다. 연속형이나 여러 수준의 처치는 지원하지 않는다.</li>
+</ul>
+<h3>논문 자체에 대한 지적</h3>
+<ul>
+<li>최소 그룹 크기의 구체적 기준은 논문에 없다. A6의 ε만 있다.</li>
+<li>공변량이 시점 불변이어야 한다는 요구는 "처리 이전(pre-treatment)"이라는 표현으로만 적혀 있다 (Remark 7).</li>
+<li>논문 예시는 T=7, 그룹 3개뿐이다. T가 크고 (g,t) 칸이 많으면 fixed-T 근사가 덜 맞고 동시 신뢰대 폭이 커질 수 있다.</li>
+<li>Figure 1을 직접 보지 못해, 사전추세 유의 여부는 본문 서술(p.32)에만 의존한다.</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>원문: <a href="papers/sota/C2_Callaway_SantAnna_1803.09015.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/1803.09015">arXiv:1803.09015</a></li>
+<li>원본 노트: <a href="papers/notes/C2_Callaway_SantAnna.md">정독 카드</a> · <a href="papers/notes/explain/C2.md">해설</a></li>
+<li>프로젝트 사용처: <a href="방법론_확정.md">방법론_확정.md</a> D2 · D3 · D5 · D6 · D7 · D9 · D10 · D12</li>
+<li>구현: <a href="https://bcallaway11.github.io/did/">R did 패키지</a></li>
+<li>함께 볼 논문: <a href="#C1">C1 DR Staggered DiD</a> · <a href="#C6">C6 dCDH</a> · <a href="#C7">C7 Stacked DiD</a> · <a href="https://doi.org/10.1016/j.jeconom.2021.03.014">Goodman-Bacon (2021) TWFE 분해</a> · Sun &amp; Abraham (2021) · Sant'Anna &amp; Zhao (2020) DR-DiD · Roth (2020) pre-test</li>
+</ul>
+</section>
+</article>

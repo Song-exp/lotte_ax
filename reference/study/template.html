@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="study-saved" content="0">
+<title>선행연구 스터디</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+<script>/*KATEX*/</script>
+<style>
+:root {
+  --bg: #f7f7f5; --panel: #ffffff; --text: #1f2328; --muted: #656d76; --border: #d8dee4;
+  --accent: #2f6fdd; --accent-soft: #e8f0fd; --code: #f0f2f4; --note: #f6f8fa;
+  --memo-bg: #fff8d6; --memo-border: #e8c84a; --mark: #fff1a8; --warn-bg: #fde8e8; --warn: #b42318;
+  --ok: #1a7f37;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15171a; --panel: #1d2024; --text: #e6e8eb; --muted: #9aa3ad; --border: #343a40;
+    --accent: #6ea4ff; --accent-soft: #1f2d45; --code: #262a2f; --note: #22262b;
+    --memo-bg: #3a3420; --memo-border: #8f7a2c; --mark: #5c5020; --warn-bg: #3d1f1f; --warn: #ff8f8f;
+    --ok: #57c776;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15171a; --panel: #1d2024; --text: #e6e8eb; --muted: #9aa3ad; --border: #343a40;
+  --accent: #6ea4ff; --accent-soft: #1f2d45; --code: #262a2f; --note: #22262b;
+  --memo-bg: #3a3420; --memo-border: #8f7a2c; --mark: #5c5020; --warn-bg: #3d1f1f; --warn: #ff8f8f;
+  --ok: #57c776;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  font-size: 15.5px; line-height: 1.7;
+}
+.layout { display: grid; grid-template-columns: 272px minmax(0, 1fr); min-height: 100vh; }
+nav.sidebar {
+  position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+  border-right: 1px solid var(--border); background: var(--panel); padding: 20px 14px 40px;
+}
+.brand { font-weight: 700; font-size: 17px; margin: 0 6px 4px; }
+.brand-sub { color: var(--muted); font-size: 12.5px; margin: 0 6px 18px; line-height: 1.5; }
+.nav-group { margin-bottom: 16px; }
+.nav-group-title { font-size: 12px; font-weight: 700; color: var(--muted); margin: 0 6px 6px; letter-spacing: .02em; }
+.nav-item {
+  display: flex; gap: 8px; align-items: baseline; padding: 7px 8px; border-radius: 7px;
+  color: var(--text); text-decoration: none; font-size: 14px; line-height: 1.4;
+}
+.nav-item:hover { background: var(--note); }
+.nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav-id { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; min-width: 22px; color: var(--muted); }
+.nav-item.active .nav-id { color: var(--accent); }
+
+main { min-width: 0; }
+.toolbar {
+  position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  padding: 10px 28px; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(6px); border-bottom: 1px solid var(--border);
+}
+.toolbar button, .toolbar label.btn {
+  font: inherit; font-size: 13.5px; padding: 5px 11px; border-radius: 7px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text); line-height: 1.4;
+}
+.toolbar button:hover, .toolbar label.btn:hover { border-color: var(--accent); }
+.toolbar button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.toolbar .sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+.toolbar .edit-only { display: none; }
+body.editing .toolbar .edit-only { display: inline-block; }
+.toolbar .spacer { flex: 1; }
+#status { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+#status.ok { color: var(--ok); }
+#status.err { color: var(--warn); }
+#banner { display: none; margin: 12px 28px 0; padding: 10px 14px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-size: 14px; }
+#banner.show { display: block; }
+
+.content { padding: 28px 28px 120px; max-width: 900px; }
+article { display: none; }
+article.active { display: block; }
+article[contenteditable="true"] { outline: 2px dashed var(--accent); outline-offset: 10px; border-radius: 2px; }
+article h1 { font-size: 26px; line-height: 1.35; margin: 4px 0 6px; }
+.byline { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+.meta-grid { display: grid; grid-template-columns: 92px 1fr; gap: 6px 14px; margin: 0; padding: 14px 16px; background: var(--note); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; }
+.meta-grid dt { font-weight: 600; color: var(--muted); }
+.meta-grid dd { margin: 0; }
+section { margin-top: 30px; }
+section[data-sec="summary"] { padding: 14px 18px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; }
+section[data-sec="summary"] h2 { margin-top: 0; border: 0; padding: 0; }
+.gist { margin: 4px 0 18px; padding: 12px 18px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; font-size: 15.5px; }
+.gist p { margin: 4px 0; }
+.gist .gist-label { font-size: 13px; font-weight: 700; color: var(--accent); margin: 0 0 4px; }
+article h2 { font-size: 19px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+article h3 { font-size: 16px; margin: 20px 0 6px; }
+article p { margin: 8px 0; }
+article ul, article ol { padding-left: 22px; margin: 6px 0; }
+article li { margin: 4px 0; }
+article a { color: var(--accent); }
+article code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--code); padding: 1px 5px; border-radius: 4px; }
+article table { border-collapse: collapse; margin: 10px 0; font-size: 14px; display: block; overflow-x: auto; max-width: 100%; }
+article th, article td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+article th { background: var(--note); font-weight: 600; }
+.note { color: var(--muted); font-size: 14px; background: var(--note); padding: 8px 12px; border-radius: 8px; }
+details.src-detail { margin: 14px 0 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--note); font-size: 14px; }
+details.src-detail > summary { cursor: pointer; padding: 6px 12px; color: var(--muted); font-weight: 600; font-size: 13px; user-select: none; }
+details.src-detail > summary:hover { color: var(--accent); }
+details.src-detail[open] > summary { border-bottom: 1px solid var(--border); }
+details.src-detail > :not(summary) { margin-left: 12px; margin-right: 12px; }
+details.src-detail > :last-child { margin-bottom: 10px; }
+.sym td:first-child { white-space: nowrap; }
+.tex.display { margin: 10px 0; overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.tex-fallback, .tex-src { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background: var(--code); padding: 1px 5px; border-radius: 4px; white-space: pre-wrap; }
+.tex.display.tex-src, .tex.display.tex-fallback { display: block; padding: 8px 10px; }
+.tex-src { outline: 1px solid var(--accent); }
+body.editing article .tex { cursor: pointer; outline: 1px dashed var(--accent); outline-offset: 2px; border-radius: 3px; }
+body.editing article .tex:hover { background: var(--accent-soft); }
+.tex-err { color: var(--warn); }
+.tex math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", math; font-size: 1.08em; }
+mark, .hl { background: var(--mark); color: inherit; padding: 0 2px; border-radius: 3px; }
+.memo { background: var(--memo-bg); border: 1px solid var(--memo-border); border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
+.memo::before { content: "📝 메모"; display: block; font-size: 12px; font-weight: 700; opacity: .75; margin-bottom: 2px; }
+figure.study-img { margin: 14px 0; }
+figure.study-img img { max-width: 100%; height: auto; display: block; border: 1px solid var(--border); border-radius: 6px; }
+figure.study-img figcaption { color: var(--muted); font-size: 13px; margin-top: 4px; }
+mark.anno { background: color-mix(in srgb, var(--accent) 16%, transparent); color: inherit; border-bottom: 2px solid var(--accent); padding: 0 1px; border-radius: 2px; cursor: pointer; }
+mark.anno::after { content: "✎"; font-size: 10px; vertical-align: super; color: var(--accent); margin-left: 1px; }
+mark.anno.anno-active { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+#anno-add { position: absolute; z-index: 40; display: none; font: inherit; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 0; background: var(--accent); color: #fff; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.2); }
+#anno-add.show { display: block; }
+#anno-pop { position: absolute; z-index: 45; display: none; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.22); padding: 10px 12px; }
+#anno-pop.show { display: block; }
+.anno-pop-head { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; margin-bottom: 6px; }
+#anno-pop-quote { font-size: 13px; color: var(--muted); font-weight: 600; line-height: 1.4; }
+#anno-pop button, #anno-pop label.btn { font: inherit; font-size: 12.5px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; white-space: nowrap; }
+#anno-pop button.danger { color: var(--warn); }
+#anno-pop-body .anno-note { min-height: 64px; max-height: 50vh; overflow-y: auto; padding: 8px 10px; border-radius: 8px; background: var(--memo-bg); border: 1px solid var(--memo-border); outline: none; font-size: 14px; line-height: 1.6; }
+#anno-pop-body .anno-note:empty::before { content: "메모를 적으세요"; color: var(--muted); }
+#anno-pop-body .anno-note figure.study-img { margin: 8px 0; }
+.anno-pop-foot { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.anno-hint { flex: 1; font-size: 12px; color: var(--muted); }
+.anno-store { display: none !important; }
+.nav-badge { margin-left: auto; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; align-self: center; }
+body.editing figure.study-img img { cursor: pointer; }
+img.img-selected { outline: 3px solid var(--accent); }
+#imgbar { position: absolute; z-index: 30; display: none; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+#imgbar.show { display: flex; }
+#imgbar button { font: inherit; font-size: 12.5px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
+#imgbar button.danger { color: var(--warn); }
+#update-bar { display: none; margin: 10px 28px 0; padding: 10px 14px; border-radius: 8px; background: var(--accent-soft); border: 1px solid var(--accent); font-size: 14px; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
+#update-bar.show { display: flex; }
+#update-msg { flex: 1 1 260px; }
+.update-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+#update-bar button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
+#update-bar button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+#update-bar button[hidden] { display: none; }
+.nav-new { margin-left: auto; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); white-space: nowrap; align-self: center; }
+.nav-new + .nav-badge { margin-left: 4px; }
+section.moved-notes { border-top: 2px dashed var(--border); padding-top: 14px; }
+.help { color: var(--muted); font-size: 12.5px; margin: 10px 28px 0; display: none; }
+body.editing .help { display: block; }
+
+@media (max-width: 820px) {
+  .layout { grid-template-columns: 1fr; }
+  nav.sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 12px 16px; }
+  .nav-group { margin-bottom: 8px; }
+  .brand-sub { display: none; }
+  .toolbar { padding: 8px 16px; }
+  .content { padding: 20px 16px 100px; }
+  #banner, .help, #update-bar { margin-left: 16px; margin-right: 16px; }
+  article h1 { font-size: 22px; }
+  .meta-grid { grid-template-columns: 1fr; }
+}
+@media print {
+  nav.sidebar, .toolbar, #banner, .help, #update-bar { display: none !important; }
+  .layout { display: block; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar" aria-label="논문 목록">
+<div class="brand">선행연구 스터디</div>
+<div class="brand-sub">기본지식 8쪽 + 필독 11편 · 카드 + 해설 통합본<br>논문을 고르면 그 논문 페이지가 열립니다.<br>단어를 드래그하면 [＋ 메모]로 메모를 달 수 있습니다.</div>
+<!--NAV-->
+</nav>
+<main>
+<div class="toolbar" role="toolbar">
+  <button id="btn-edit" type="button" class="primary">편집 시작</button>
+  <span class="sep edit-only"></span>
+  <button class="edit-only" type="button" data-cmd="bold" title="굵게 (Ctrl+B)"><b>B</b></button>
+  <button class="edit-only" type="button" data-cmd="mark" title="형광펜">형광펜</button>
+  <button class="edit-only" type="button" data-cmd="memo" title="메모 상자 넣기">메모</button>
+  <button class="edit-only" type="button" data-cmd="tex" title="수식 넣기 (TeX)">수식</button>
+  <label class="btn edit-only" title="이미지 파일 넣기">이미지<input id="img-input" type="file" accept="image/*" multiple hidden></label>
+  <span class="spacer"></span>
+  <span id="status"></span>
+  <button id="btn-save" type="button" title="편집 내용을 HTML 파일 자체에 저장">파일에 저장</button>
+  <button id="btn-reset" type="button" title="이 논문만 처음 내용으로">원래대로</button>
+</div>
+<div id="banner" role="alert"></div>
+<div id="update-bar" role="status">
+  <span id="update-msg"></span>
+  <span class="update-btns">
+    <button id="update-apply" type="button" class="primary">새 원본으로 바꾸고 메모 옮기기</button>
+    <button id="update-keep" type="button">지금 편집본 유지</button>
+    <button id="update-undo" type="button">되돌리기</button>
+    <button id="update-close" type="button">닫기</button>
+  </span>
+</div>
+<p class="help">편집 모드: 글을 바로 고치세요. 이미지는 붙여넣기(Ctrl+V)·끌어다 놓기·[이미지] 버튼으로 넣고, 이미지를 클릭하면 크기를 바꿀 수 있습니다. 수식은 클릭하면 TeX 원문을 고칠 수 있습니다(비우면 삭제). 변경은 브라우저에 자동 저장되고, [파일에 저장]을 누르면 이 HTML 파일에 반영됩니다.</p>
+<div class="content" id="content">
+<!--ARTICLES-->
+</div>
+</main>
+</div>
+<button id="anno-add" type="button" title="선택한 단어에 메모 달기">＋ 메모</button>
+<div id="anno-pop" role="dialog" aria-label="단어 메모">
+  <div class="anno-pop-head"><span id="anno-pop-quote"></span><button id="anno-close" type="button" title="닫기 (Esc)">닫기</button></div>
+  <div id="anno-pop-body"></div>
+  <div class="anno-pop-foot">
+    <label class="btn">이미지<input id="anno-img" type="file" accept="image/*" multiple hidden></label>
+    <span class="anno-hint">붙여넣기·끌어다 놓기도 됩니다</span>
+    <button id="anno-del" type="button" class="danger">메모 삭제</button>
+  </div>
+</div>
+<div id="imgbar" role="toolbar" aria-label="이미지 크기">
+  <button type="button" data-w="25%">25%</button><button type="button" data-w="50%">50%</button>
+  <button type="button" data-w="75%">75%</button><button type="button" data-w="">100%</button>
+  <button type="button" data-act="del" class="danger">삭제</button>
+</div>
+<script type="application/json" id="originals">/*ORIGINALS*/</script>
+<script>
+(function () {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const content = $("#content");
+  const statusEl = $("#status");
+  const banner = $("#banner");
+  const metaSaved = $('meta[name="study-saved"]');
+  const DB_NAME = "study-notes:" + location.pathname;
+  let editing = false, db = null, fileHandle = null, lastRange = null, selImg = null;
+  let saveTimer = null;
+  const dirty = new Set();   // 아직 IndexedDB에 저장 안 된 논문 ID
+  const failed = new Set();  // 자동 저장에 실패한 논문 ID
+
+  // ---------- 원본과 원본 버전 ----------
+  // 자동 저장본에 "어느 원본을 바탕으로 고쳤나(base)"를 함께 적어 두고,
+  // 페이지를 다시 만들어 원본이 바뀌었으면 저장본을 그냥 덮어씌우지 않고 알린다.
+  let ORIG = {};
+  try { ORIG = JSON.parse($("#originals").textContent); } catch (e) {}
+  function hashStr(s) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(36) + "-" + s.length.toString(36);
+  }
+  const BASE = {};
+  Object.keys(ORIG).forEach((id) => { BASE[id] = hashStr(ORIG[id]); });
+  const pending = new Map();   // 원본이 바뀐 논문 ID → 예전 원본 기반 저장본
+  const undoRec = new Map();   // 메모 옮기기 직전 저장본 (되돌리기용)
+
+  // ---------- 상태 표시 ----------
+  function hhmm() { const d = new Date(); return d.toTimeString().slice(0, 5); }
+  function setStatus(msg, cls) { statusEl.textContent = msg; statusEl.className = cls || ""; }
+  function showBanner(msg) { banner.textContent = msg; banner.classList.add("show"); }
+  function hideBanner() { banner.classList.remove("show"); }
+
+  // ---------- IndexedDB ----------
+  function openDB() {
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("articles");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+  }
+  function dbAll() {
+    return new Promise((resolve) => {
+      if (!db) return resolve({});
+      try {
+        const out = {}, tx = db.transaction("articles", "readonly"), st = tx.objectStore("articles");
+        const cur = st.openCursor();
+        cur.onsuccess = () => { const c = cur.result; if (c) { out[c.key] = c.value; c.continue(); } else resolve(out); };
+        cur.onerror = () => resolve({});
+      } catch (e) { resolve({}); }
+    });
+  }
+  function dbPut(id, value) {
+    return new Promise((resolve, reject) => {
+      if (!db) return reject(new Error("no-db"));
+      try {
+        const tx = db.transaction("articles", "readwrite");
+        tx.objectStore("articles").put(value, id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error("tx-error"));
+        tx.onabort = () => reject(tx.error || new Error("tx-abort"));
+      } catch (e) { reject(e); }
+    });
+  }
+
+  // ---------- 수식 ----------
+  // KaTeX JS는 파일에 들어 있다. 스타일시트(글꼴)는 CDN에서 오므로, 못 받으면 브라우저 자체 MathML로 그린다.
+  let texOutput = "mathml";
+  function katexCssReady() {
+    const outer = document.createElement("span"); outer.className = "katex";
+    const probe = document.createElement("span"); probe.className = "katex-mathml";
+    outer.appendChild(probe); document.body.appendChild(outer);
+    const ok = getComputedStyle(probe).position === "absolute";
+    outer.remove();
+    return ok;
+  }
+  function renderTex(el) {
+    const tex = el.dataset.tex || "";
+    el.classList.remove("tex-src", "tex-err", "tex-fallback");
+    el.removeAttribute("contenteditable");
+    if (window.katex) {
+      try {
+        katex.render(tex, el, { displayMode: el.classList.contains("display"), throwOnError: true, output: texOutput });
+      } catch (e) {
+        el.textContent = tex; el.classList.add("tex-fallback", "tex-err"); el.title = "수식 오류: " + e.message;
+      }
+    } else {
+      el.textContent = tex; el.classList.add("tex-fallback");
+    }
+  }
+  function renderAllTex(root) { $$(".tex", root).forEach(renderTex); }
+  // 편집 모드에서 수식은 통째로 하나의 블록(편집 불가)으로 두고, 클릭하면 TeX 원문을 고친다.
+  // 수식 안에 캐럿이 들어가면 Enter·입력으로 TeX가 깨지기 때문.
+  function lockTex(root) { $$(".tex", root).forEach((el) => el.setAttribute("contenteditable", "false")); }
+  function editTex(el) {
+    const cur = el.dataset.tex || "";
+    const next = prompt("수식 TeX 원문을 고치세요 (비우면 수식 삭제)", cur);
+    if (next === null || next === cur) return;
+    const art = el.closest("article");
+    if (next.trim() === "") el.remove();
+    else { el.dataset.tex = next; renderTex(el); el.setAttribute("contenteditable", "false"); }
+    if (art) markDirty(art.dataset.id);
+  }
+
+  // ---------- 직렬화 ----------
+  function cleanClone(art) {
+    const c = art.cloneNode(true);
+    c.removeAttribute("contenteditable");
+    c.classList.remove("active");
+    if (!c.getAttribute("class")) c.removeAttribute("class");
+    $$("[contenteditable]", c).forEach((e) => e.removeAttribute("contenteditable"));
+    $$(".tex", c).forEach((e) => { e.textContent = e.dataset.tex || ""; e.classList.remove("tex-src", "tex-err", "tex-fallback"); e.removeAttribute("title"); });
+    $$(".img-selected", c).forEach((e) => e.classList.remove("img-selected"));
+    $$(".anno-active", c).forEach((e) => e.classList.remove("anno-active"));
+    // 팝업에 열려 있는 메모 내용은 article 밖에 있으므로 복사본에 되돌려 넣는다
+    if (openNote && openMark && art.contains(openMark)) {
+      let store = c.querySelector(":scope > .anno-store");
+      if (!store) { store = document.createElement("div"); store.className = "anno-store"; store.hidden = true; c.appendChild(store); }
+      const n = openNote.cloneNode(true); n.removeAttribute("contenteditable");
+      $$(".img-selected", n).forEach((e) => e.classList.remove("img-selected"));
+      store.appendChild(n);
+    }
+    return c;
+  }
+  function articleHTML(art) { return cleanClone(art).outerHTML; }
+
+  function replaceArticle(id, html) {
+    const old = content.querySelector('article[data-id="' + id + '"]');
+    if (!old) return null;
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    const fresh = tmp.querySelector("article");
+    if (!fresh || fresh.dataset.id !== id) return null;
+    if (old.classList.contains("active")) fresh.classList.add("active");
+    old.replaceWith(fresh);
+    return fresh;
+  }
+
+  // ---------- 저장 ----------
+  function markDirty(id) {
+    if (!id) return;
+    dirty.add(id);
+    setStatus("저장 대기…");
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushSave, 800);
+  }
+  function scheduleSave() { const a = activeArticle(); if (a) markDirty(a.dataset.id); }
+  // 바뀐 논문만, 각자 자기 ID로 저장한다 (전환 직후 타이머가 다른 논문을 저장하지 않도록)
+  async function flushSave() {
+    clearTimeout(saveTimer); saveTimer = null;
+    const ids = Array.from(dirty);
+    let lastErr = null;
+    for (const id of ids) {
+      const art = content.querySelector('article[data-id="' + id + '"]');
+      if (!art) { dirty.delete(id); continue; }
+      try {
+        // 원본이 바뀐 걸 아직 처리하지 않은 논문은 예전 base를 유지해야 다음에도 알림이 뜬다
+        const base = pending.has(id) ? (pending.get(id).base || "") : (BASE[id] || "");
+        await dbPut(id, { html: articleHTML(art), ts: Date.now(), base: base });
+        dirty.delete(id); failed.delete(id);
+      } catch (e) { failed.add(id); dirty.delete(id); lastErr = e; }
+    }
+    if (failed.size) {
+      setStatus("자동 저장 실패", "err");
+      showBanner("브라우저 자동 저장에 실패했습니다(" + Array.from(failed).join(", ") + (lastErr && lastErr.name ? " · " + lastErr.name : "") + "). 화면의 편집 내용은 그대로 있으니 [파일에 저장]을 눌러 보관하세요. 이미지가 너무 크면 이 문제가 생길 수 있습니다.");
+    } else if (ids.length) {
+      hideBanner(); setStatus("자동 저장됨 " + hhmm(), "ok");
+    }
+  }
+
+  async function saveToFile() {
+    await flushSave();
+    const ts = Date.now();
+    const docClone = document.documentElement.cloneNode(true);
+    $$("#content > article", document).forEach((art) => {
+      const target = docClone.querySelector('#content > article[data-id="' + art.dataset.id + '"]');
+      if (target) target.replaceWith(cleanClone(art));
+    });
+    const b = docClone.querySelector("body"); b.classList.remove("editing"); if (!b.getAttribute("class")) b.removeAttribute("class");
+    docClone.querySelector("#status").textContent = "";
+    docClone.querySelector("#status").className = "";
+    const bn = docClone.querySelector("#banner"); bn.textContent = ""; bn.className = "";
+    docClone.querySelector("#update-bar").className = "";
+    docClone.querySelector("#update-msg").textContent = "";
+    docClone.querySelectorAll(".nav-new").forEach((n) => n.remove());
+    docClone.querySelector("#imgbar").className = "";
+    docClone.querySelector("#anno-add").className = "";
+    docClone.querySelector("#anno-pop").className = "";
+    docClone.querySelector("#anno-pop-body").innerHTML = "";
+    docClone.querySelector("#anno-pop-quote").textContent = "";
+    const eb = docClone.querySelector("#btn-edit"); eb.textContent = "편집 시작";
+    docClone.querySelector("title").textContent = "선행연구 스터디";
+    docClone.querySelectorAll(".nav-item.active").forEach((n) => n.classList.remove("active"));
+    docClone.querySelectorAll("input[type=file]").forEach((i) => { i.value = ""; });
+    docClone.querySelector('meta[name="study-saved"]').setAttribute("content", String(ts));
+    const html = "<!doctype html>\n" + docClone.outerHTML;
+    const name = decodeURIComponent(location.pathname.split("/").pop() || "선행연구_스터디.html");
+    try {
+      if (window.showSaveFilePicker) {
+        if (!fileHandle) {
+          fileHandle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "HTML", accept: { "text/html": [".html"] } }] });
+        }
+        const w = await fileHandle.createWritable();
+        await w.write(new Blob([html], { type: "text/html" }));
+        await w.close();
+        setStatus("파일 저장됨 " + hhmm() + " (" + fileHandle.name + ")", "ok");
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+        a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        setStatus("다운로드로 저장됨 " + hhmm() + " — 원래 파일을 이 파일로 바꿔 두세요", "ok");
+      }
+      metaSaved.setAttribute("content", String(ts));
+      failed.clear(); hideBanner();
+    } catch (e) {
+      if (e && e.name === "AbortError") { setStatus("파일 저장 취소됨"); return; }
+      fileHandle = null;
+      setStatus("파일 저장 실패", "err");
+      showBanner("파일 저장에 실패했습니다: " + (e && e.message ? e.message : e));
+    }
+  }
+
+  // ---------- 탐색 ----------
+  function activeArticle() { return content.querySelector("article.active"); }
+  function show(id) {
+    const arts = $$("#content > article");
+    let target = arts.find((a) => a.dataset.id === id) || arts[0];
+    if (!target) return;
+    closePop(); annoAdd.classList.remove("show");
+    if (editing) { const cur = activeArticle(); if (cur && cur !== target) leaveEdit(cur); }
+    arts.forEach((a) => a.classList.toggle("active", a === target));
+    $$(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.target === target.dataset.id));
+    document.title = target.dataset.id + " · 선행연구 스터디";
+    if (editing) enterEdit(target);
+    hideImgBar();
+    updateBar();
+    try { localStorage.setItem("study-last", target.dataset.id); } catch (e) {}
+  }
+  function route() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id) { show(id); window.scrollTo(0, 0); return; }
+    let last = null; try { last = localStorage.getItem("study-last"); } catch (e) {}
+    show(last || "");
+  }
+
+  // ---------- 편집 ----------
+  // 접는 상자 제목(summary)은 편집 대상에서 뺀다: 스페이스·엔터가 상자 열고 닫기로 먹히기 때문
+  function lockSummary(root, on) {
+    $$("summary", root).forEach((el) => on ? el.setAttribute("contenteditable", "false") : el.removeAttribute("contenteditable"));
+  }
+  function enterEdit(art) {
+    art.setAttribute("contenteditable", "true");
+    lockTex(art);
+    lockSummary(art, true);
+  }
+  function leaveEdit(art) {
+    art.removeAttribute("contenteditable");
+    $$(".tex", art).forEach((el) => el.removeAttribute("contenteditable"));
+    lockSummary(art, false);
+    flushSave();
+  }
+  function toggleEdit() {
+    const art = activeArticle();
+    if (!art) return;
+    editing = !editing;
+    document.body.classList.toggle("editing", editing);
+    $("#btn-edit").textContent = editing ? "편집 끝내기" : "편집 시작";
+    if (editing) { enterEdit(art); art.focus(); }
+    else { leaveEdit(art); hideImgBar(); }
+  }
+
+  function insertNodeAtCaret(node) {
+    const art = activeArticle();
+    const sel = getSelection();
+    let range = (sel.rangeCount && art.contains(sel.getRangeAt(0).commonAncestorContainer)) ? sel.getRangeAt(0) : lastRange;
+    if (!range || !art.contains(range.commonAncestorContainer)) {
+      range = document.createRange(); range.selectNodeContents(art); range.collapse(false);
+    }
+    // 블록 요소는 현재 블록 뒤에 넣는다
+    if (node.nodeName === "FIGURE" || node.nodeName === "DIV") {
+      let block = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentNode;
+      while (block && block.parentNode !== art && !(block.parentNode && block.parentNode.matches && block.parentNode.matches("section"))) block = block.parentNode;
+      if (block && block !== art && block.parentNode) { block.parentNode.insertBefore(node, block.nextSibling); }
+      else { range.insertNode(node); }
+    } else {
+      range.deleteContents(); range.insertNode(node);
+    }
+    const r = document.createRange(); r.setStartAfter(node); r.collapse(true);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r); lastRange = r;
+    scheduleSave();
+  }
+
+  function fileToDataURL(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(fr.result); fr.onerror = () => reject(fr.error);
+      fr.readAsDataURL(file);
+    });
+  }
+  async function shrink(dataURL, type) {
+    // 가로 1800px 초과 이미지만 줄인다
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataURL; });
+    const MAX = 1800;
+    if (img.naturalWidth <= MAX) return dataURL;
+    const c = document.createElement("canvas");
+    c.width = MAX; c.height = Math.round(img.naturalHeight * MAX / img.naturalWidth);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return type === "image/png" ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.9);
+  }
+  async function makeFigure(file) {
+    let url = await fileToDataURL(file);
+    if (file.type !== "image/svg+xml" && file.type !== "image/gif") url = await shrink(url, file.type);
+    const fig = document.createElement("figure"); fig.className = "study-img";
+    const img = document.createElement("img"); img.src = url; img.alt = file.name || "이미지";
+    const cap = document.createElement("figcaption"); cap.textContent = "설명을 적으세요";
+    fig.append(img, cap);
+    return fig;
+  }
+  async function insertImageFile(file) {
+    if (!file || !/^image\//.test(file.type)) return;
+    try { insertNodeAtCaret(await makeFigure(file)); }
+    catch (e) { showBanner("이미지를 넣지 못했습니다: " + (e && e.message ? e.message : e)); }
+  }
+
+  // ---------- 단어 메모 (드래그 → 메모) ----------
+  // 표시: 본문의 <mark class="anno" data-anno="ID">단어</mark>
+  // 내용: 같은 article 끝의 숨은 <div class="anno-store"> 안 <div class="anno-note" data-anno="ID">
+  // → article HTML에 함께 들어가므로 자동 저장·파일 저장·원래대로가 그대로 적용된다.
+  const annoAdd = $("#anno-add");
+  const pop = $("#anno-pop");
+  const popBody = $("#anno-pop-body");
+  const popQuote = $("#anno-pop-quote");
+  let openNote = null, openMark = null;
+  const BLOCK = "p, li, td, th, h1, h2, h3, dd, dt, figcaption, .memo, .note";
+
+  function getStore(art) {
+    let s = art.querySelector(":scope > .anno-store");
+    if (!s) { s = document.createElement("div"); s.className = "anno-store"; s.hidden = true; art.appendChild(s); }
+    return s;
+  }
+  function noteFor(art, id) { return art.querySelector('.anno-store > .anno-note[data-anno="' + id + '"]'); }
+  function blockOf(n) { const e = n.nodeType === 1 ? n : n.parentElement; return e && e.closest(BLOCK); }
+  function validRange() {
+    const s = getSelection(); const art = activeArticle();
+    if (!s.rangeCount || s.isCollapsed || !art) return null;
+    const r = s.getRangeAt(0);
+    if (!art.contains(r.commonAncestorContainer)) return null;
+    if (!r.toString().trim()) return null;
+    const inBad = (n) => { const e = n.nodeType === 1 ? n : n.parentElement; return e && e.closest(".tex, mark.anno, .anno-store"); };
+    if (inBad(r.startContainer) || inBad(r.endContainer)) return null;
+    const b1 = blockOf(r.startContainer), b2 = blockOf(r.endContainer);
+    if (!b1 || b1 !== b2) return null;           // 한 문단(항목) 안에서만
+    const frag = r.cloneContents();
+    if (frag.querySelector && frag.querySelector(".tex, mark.anno, figure, " + BLOCK)) return null;
+    return r;
+  }
+  function showAnnoAdd() {
+    const r = validRange();
+    if (!r) { annoAdd.classList.remove("show"); return; }
+    const rect = r.getBoundingClientRect();
+    annoAdd.style.left = Math.max(8, window.scrollX + rect.left + rect.width / 2 - 34) + "px";
+    annoAdd.style.top = (window.scrollY + rect.top - 38) + "px";
+    annoAdd.classList.add("show");
+  }
+  function newId() { return "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  function createAnno() {
+    const r = validRange(); annoAdd.classList.remove("show");
+    if (!r) return;
+    const art = activeArticle(); const id = newId();
+    const mark = document.createElement("mark"); mark.className = "anno"; mark.dataset.anno = id;
+    try { r.surroundContents(mark); } catch (e) { mark.appendChild(r.extractContents()); r.insertNode(mark); }
+    const note = document.createElement("div"); note.className = "anno-note"; note.dataset.anno = id;
+    getStore(art).appendChild(note);
+    getSelection().removeAllRanges();
+    openPop(mark, true);
+    markDirty(art.dataset.id); updateBadge(art);
+  }
+
+  function openPop(mark, focus) {
+    if (openMark === mark) return;
+    closePop();
+    const art = mark.closest("article"); if (!art) return;
+    let note = noteFor(art, mark.dataset.anno);
+    if (!note) { note = document.createElement("div"); note.className = "anno-note"; note.dataset.anno = mark.dataset.anno; getStore(art).appendChild(note); }
+    openMark = mark; openNote = note;
+    mark.classList.add("anno-active");
+    popQuote.textContent = "“" + mark.textContent.trim().slice(0, 80) + "”";
+    note.setAttribute("contenteditable", "true");
+    popBody.appendChild(note);                    // 원본 노드를 잠시 팝업으로 옮겨 직접 편집
+    pop.classList.add("show");
+    placePop();
+    if (focus || !note.textContent.trim()) {
+      note.focus();
+      const rr = document.createRange(); rr.selectNodeContents(note); rr.collapse(false);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(rr);
+    }
+  }
+  function placePop() {
+    if (!openMark) return;
+    const rect = openMark.getBoundingClientRect();
+    const w = Math.min(380, document.documentElement.clientWidth - 32);
+    pop.style.width = w + "px";
+    let left = window.scrollX + rect.left;
+    left = Math.min(left, window.scrollX + document.documentElement.clientWidth - w - 16);
+    pop.style.left = Math.max(window.scrollX + 16, left) + "px";
+    pop.style.top = (window.scrollY + rect.bottom + 8) + "px";
+  }
+  function noteIsEmpty(note) { return !note.textContent.trim() && !note.querySelector("img"); }
+  function unwrap(mark) {
+    const parent = mark.parentNode; if (!parent) return;
+    while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+    mark.remove(); parent.normalize();
+  }
+  function closePop() {
+    if (!openNote) return;
+    const mark = openMark, note = openNote; openMark = openNote = null;
+    pop.classList.remove("show");
+    mark.classList.remove("anno-active");
+    note.removeAttribute("contenteditable");
+    const art = mark.closest("article");
+    if (!art) { note.remove(); return; }
+    if (noteIsEmpty(note)) { note.remove(); unwrap(mark); }   // 아무것도 안 적은 메모는 지운다
+    else getStore(art).appendChild(note);
+    markDirty(art.dataset.id); updateBadge(art);
+  }
+  function deleteAnno() {
+    if (!openNote) return;
+    if (!noteIsEmpty(openNote) && !confirm("이 메모를 지울까요? 적은 내용과 이미지가 사라집니다.")) return;
+    const mark = openMark, note = openNote; openMark = openNote = null;
+    pop.classList.remove("show");
+    const art = mark.closest("article");
+    note.remove(); unwrap(mark);
+    if (art) { markDirty(art.dataset.id); updateBadge(art); }
+  }
+  async function addImageToNote(file) {
+    if (!openNote || !file || !/^image\//.test(file.type)) return;
+    const note = openNote;
+    try {
+      const fig = await makeFigure(file);
+      const s = getSelection();
+      if (s.rangeCount && note.contains(s.getRangeAt(0).commonAncestorContainer)) {
+        const r = s.getRangeAt(0); r.collapse(false); r.insertNode(fig);
+      } else note.appendChild(fig);
+      placePop();
+      const art = openMark && openMark.closest("article"); if (art) markDirty(art.dataset.id);
+    } catch (e) { showBanner("이미지를 넣지 못했습니다: " + (e && e.message ? e.message : e)); }
+  }
+  function updateBadge(art) {
+    const id = art.dataset.id;
+    const n = art.querySelectorAll("mark.anno").length;
+    const item = document.querySelector('.nav-item[data-target="' + id + '"]'); if (!item) return;
+    let b = item.querySelector(".nav-badge");
+    if (!n) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("span"); b.className = "nav-badge"; item.appendChild(b); }
+    b.textContent = "메모 " + n;
+  }
+
+  // ---------- 원본이 바뀌었을 때: 메모 옮기기 ----------
+  const updBar = $("#update-bar"), updateMsg = $("#update-msg");
+  // 사용자가 더한 것(메모·형광펜·메모 상자·이미지)을 걷어 낸 본문 글자. 원본과 같으면 "글은 안 고쳤다"는 뜻.
+  function plainText(html) {
+    const t = document.createElement("div"); t.innerHTML = html;
+    const art = t.querySelector("article"); if (!art) return "";
+    $$(".anno-store, figure.study-img, .memo, section.moved-notes", art).forEach((e) => e.remove());
+    return art.textContent.replace(/\s+/g, " ").trim();
+  }
+  // 한 블록(문단·항목·칸) 안의 글자 노드만, 수식·기존 메모·접는 상자 제목은 빼고
+  function blockNodes(blk) {
+    const out = [];
+    const tw = document.createTreeWalker(blk, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => {
+        const e = n.parentElement;
+        if (!e || e.closest(".tex, mark, summary, .anno-store") || blockOf(n) !== blk) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    for (let n; (n = tw.nextNode());) out.push(n);
+    return out;
+  }
+  function textBefore(m) {
+    const blk = blockOf(m); if (!blk) return "";
+    let s = "";
+    for (const n of blockNodes(blk)) {
+      if (m.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) break;
+      s += n.data;
+    }
+    return s.slice(-40);
+  }
+  function suffixScore(a, b) { let k = 0; while (k < a.length && k < b.length && a[a.length - 1 - k] === b[b.length - 1 - k]) k++; return k; }
+  // 새 본문에서 같은 글자를 찾아(앞 문맥이 가장 비슷한 곳) mark로 감싼다. 못 찾으면 null.
+  function placeMark(art, text, before, make) {
+    if (!text.trim()) return null;
+    const cands = [];
+    for (const blk of $$(BLOCK, art)) {
+      if (blk.closest(".anno-store, section.moved-notes, details > summary")) continue;
+      const nodes = blockNodes(blk); if (!nodes.length) continue;
+      const starts = []; let s = "";
+      nodes.forEach((n) => { starts.push(s.length); s += n.data; });
+      for (let i = s.indexOf(text); i >= 0; i = s.indexOf(text, i + 1)) {
+        cands.push({ nodes, starts, i, score: suffixScore(s.slice(0, i), before) });
+      }
+    }
+    cands.sort((a, b) => b.score - a.score);
+    for (const c of cands) {
+      const at = (pos, end) => {
+        for (let k = c.nodes.length - 1; k >= 0; k--) {
+          const st = c.starts[k];
+          if (end ? pos > st : pos >= st) return [c.nodes[k], pos - st];
+        }
+        return null;
+      };
+      const a = at(c.i, false), b = at(c.i + text.length, true);
+      if (!a || !b) continue;
+      const r = document.createRange();
+      r.setStart(a[0], a[1]); r.setEnd(b[0], b[1]);
+      const frag = r.cloneContents();
+      if (frag.querySelector && frag.querySelector(".tex, mark, figure, " + BLOCK)) continue;
+      if (r.toString() !== text) continue;
+      const m = make();
+      try { r.surroundContents(m); } catch (e) { continue; }
+      return m;
+    }
+    return null;
+  }
+  function setNavNew(id, on) {
+    const item = document.querySelector('.nav-item[data-target="' + id + '"]'); if (!item) return;
+    let b = item.querySelector(".nav-new");
+    if (!on) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("span"); b.className = "nav-new"; b.textContent = "새 버전"; item.insertBefore(b, item.querySelector(".nav-badge")); }
+  }
+  let barDone = null;   // 옮기기 직후 결과 문구 {id, msg}
+  function updateBar() {
+    const art = activeArticle(); const id = art && art.dataset.id;
+    const btn = (s, on) => { $(s).hidden = !on; };
+    if (id && pending.has(id)) {
+      updateMsg.textContent = id + " 원본이 새로 바뀌었습니다. 지금 보이는 것은 예전 원본에 고치거나 메모를 단 버전입니다.";
+      btn("#update-apply", true); btn("#update-keep", true); btn("#update-undo", false); btn("#update-close", false);
+      updBar.classList.add("show");
+    } else if (id && barDone && barDone.id === id) {
+      updateMsg.textContent = barDone.msg;
+      btn("#update-apply", false); btn("#update-keep", false); btn("#update-undo", undoRec.has(id)); btn("#update-close", true);
+      updBar.classList.add("show");
+    } else updBar.classList.remove("show");
+  }
+  async function migrateArticle(id) {
+    const old = content.querySelector('article[data-id="' + id + '"]');
+    if (!old || !ORIG[id]) return;
+    if (!confirm(id + "를 새 원본으로 바꿉니다.\n\n· 단어 메모·형광펜: 새 글에서 같은 단어를 찾아 다시 붙입니다.\n· 못 찾은 메모, 메모 상자, 넣은 이미지: 페이지 끝 '옮겨 온 메모'에 모읍니다.\n· 본문 글을 직접 고친 부분은 새 원본 글로 바뀝니다.\n\n바꾼 뒤 [되돌리기]로 지금 상태로 돌아올 수 있습니다.")) return;
+    closePop(); hideImgBar();
+    await flushSave();
+    const before = { html: articleHTML(old), ts: Date.now(), base: (pending.get(id) || {}).base || "" };
+    // 1) 예전 버전에서 사용자가 더한 것 모으기
+    const memos = $$("mark.anno", old).map((m) => {
+      const note = noteFor(old, m.dataset.anno);
+      return note && !noteIsEmpty(note) ? { text: m.textContent, before: textBefore(m), note: note.cloneNode(true) } : null;
+    }).filter(Boolean);
+    const hls = $$("mark:not(.anno)", old).filter((m) => !m.closest(".anno-store")).map((m) => ({ text: m.textContent, before: textBefore(m) }));
+    const extras = $$(".memo, figure.study-img", old)
+      .filter((e) => !e.closest(".anno-store, section.moved-notes") && !(e.matches("figure") && e.closest(".memo")))
+      .map((e) => e.cloneNode(true));
+    $$("section.moved-notes > :not(h2):not(p.note)", old).forEach((e) => extras.push(e.cloneNode(true)));
+    // 2) 새 원본으로 바꾸고 다시 붙이기
+    const fresh = replaceArticle(id, ORIG[id]); if (!fresh) return;
+    let placed = 0, hlPlaced = 0; const left = [];
+    memos.forEach((it) => {
+      const m = placeMark(fresh, it.text, it.before, () => { const e = document.createElement("mark"); e.className = "anno"; e.dataset.anno = it.note.dataset.anno; return e; });
+      if (m) { getStore(fresh).appendChild(it.note); placed++; } else left.push(it);
+    });
+    hls.forEach((it) => { if (placeMark(fresh, it.text, it.before, () => document.createElement("mark"))) hlPlaced++; });
+    if (left.length || extras.length) {
+      const sec = document.createElement("section"); sec.className = "moved-notes";
+      sec.innerHTML = '<h2>옮겨 온 메모</h2><p class="note">원본이 바뀌면서 원래 단어를 찾지 못한 메모와, 직접 넣었던 메모 상자·이미지입니다. 필요한 곳으로 옮기거나 편집 모드에서 지우세요.</p>';
+      left.forEach((it) => {
+        const box = document.createElement("div"); box.className = "memo";
+        const q = document.createElement("p"); const b = document.createElement("b"); b.textContent = "“" + it.text.trim().slice(0, 80) + "”"; q.appendChild(b);
+        box.appendChild(q);
+        while (it.note.firstChild) box.appendChild(it.note.firstChild);
+        sec.appendChild(box);
+      });
+      extras.forEach((e) => sec.appendChild(e));
+      const store = fresh.querySelector(":scope > .anno-store");
+      fresh.insertBefore(sec, store || null);
+    }
+    renderAllTex(fresh); externalLinks(fresh);
+    if (editing) enterEdit(fresh);
+    updateBadge(fresh);
+    pending.delete(id); setNavNew(id, false);
+    undoRec.set(id, before);
+    const parts = ["단어 메모 " + memos.length + "개 중 " + placed + "개를 같은 단어에 다시 붙였습니다."];
+    if (left.length) parts.push("단어를 못 찾은 " + left.length + "개는 페이지 끝 '옮겨 온 메모'에 모았습니다.");
+    if (hls.length) parts.push("형광펜은 " + hls.length + "개 중 " + hlPlaced + "개를 복원했습니다.");
+    if (extras.length) parts.push("메모 상자·이미지 " + extras.length + "개는 페이지 끝으로 옮겼습니다.");
+    barDone = { id, msg: id + " 새 원본으로 바꿈 — " + parts.join(" ") };
+    dirty.add(id); await flushSave();
+    updateBar();
+  }
+  async function undoMigrate(id) {
+    const rec = undoRec.get(id); if (!rec) return;
+    closePop();
+    const fresh = replaceArticle(id, rec.html); if (!fresh) return;
+    renderAllTex(fresh); externalLinks(fresh);
+    if (editing) enterEdit(fresh);
+    updateBadge(fresh);
+    undoRec.delete(id); barDone = null;
+    pending.set(id, rec); setNavNew(id, true);
+    dirty.add(id); await flushSave();
+    updateBar();
+  }
+  $("#update-apply").addEventListener("click", () => { const a = activeArticle(); if (a) migrateArticle(a.dataset.id); });
+  $("#update-keep").addEventListener("click", async () => {
+    const a = activeArticle(); if (!a) return;
+    const id = a.dataset.id;
+    pending.delete(id); setNavNew(id, false);   // 지금 편집본을 새 원본 기준으로 표시 → 다시 묻지 않음
+    barDone = null; dirty.add(id); await flushSave(); updateBar();
+    setStatus(id + " 지금 편집본 유지 " + hhmm(), "ok");
+  });
+  $("#update-undo").addEventListener("click", () => { const a = activeArticle(); if (a) undoMigrate(a.dataset.id); });
+  $("#update-close").addEventListener("click", () => { barDone = null; updateBar(); });
+
+  annoAdd.addEventListener("mousedown", (e) => e.preventDefault());
+  annoAdd.addEventListener("click", createAnno);
+  $("#anno-close").addEventListener("click", closePop);
+  $("#anno-del").addEventListener("click", deleteAnno);
+  $("#anno-img").addEventListener("change", async (e) => {
+    for (const f of Array.from(e.target.files || [])) await addImageToNote(f);
+    e.target.value = "";
+  });
+  pop.addEventListener("input", () => { const art = openMark && openMark.closest("article"); if (art) markDirty(art.dataset.id); });
+  pop.addEventListener("paste", (e) => {
+    const cd = e.clipboardData; if (!cd || !openNote) return;
+    const files = Array.from(cd.items || []).filter((i) => i.kind === "file" && /^image\//.test(i.type)).map((i) => i.getAsFile());
+    const text = cd.getData("text/plain");
+    e.preventDefault();
+    if (text) { document.execCommand("insertText", false, text); return; }
+    files.forEach(addImageToNote);
+  });
+  pop.addEventListener("dragover", (e) => e.preventDefault());
+  pop.addEventListener("drop", (e) => {
+    const all = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+    if (!all.length) return;
+    e.preventDefault();
+    all.filter((f) => /^image\//.test(f.type)).forEach(addImageToNote);
+  });
+  document.addEventListener("mousedown", (e) => {
+    if (!openNote) return;
+    if (pop.contains(e.target) || e.target.closest("mark.anno")) return;
+    closePop();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && openNote) closePop(); });
+  let selTimer = null;
+  document.addEventListener("selectionchange", () => { clearTimeout(selTimer); selTimer = setTimeout(showAnnoAdd, 120); });
+  window.addEventListener("resize", () => { placePop(); annoAdd.classList.remove("show"); });
+
+  // ---------- 이미지 크기 막대 ----------
+  const imgbar = $("#imgbar");
+  function showImgBar(img) {
+    if (selImg) selImg.classList.remove("img-selected");
+    selImg = img; img.classList.add("img-selected");
+    const r = img.getBoundingClientRect();
+    imgbar.style.left = (window.scrollX + r.left) + "px";
+    imgbar.style.top = (window.scrollY + r.top - 40) + "px";
+    imgbar.classList.add("show");
+  }
+  function hideImgBar() {
+    if (selImg) selImg.classList.remove("img-selected");
+    selImg = null; imgbar.classList.remove("show");
+  }
+  imgbar.addEventListener("mousedown", (e) => e.preventDefault());
+  imgbar.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b || !selImg) return;
+    if (b.dataset.act === "del") { const fig = selImg.closest("figure") || selImg; fig.remove(); hideImgBar(); }
+    else { selImg.style.width = b.dataset.w; showImgBar(selImg); }
+    scheduleSave();
+  });
+
+  // ---------- 이벤트 ----------
+  $("#btn-edit").addEventListener("click", toggleEdit);
+  $("#btn-save").addEventListener("click", saveToFile);
+  $("#btn-reset").addEventListener("click", async () => {
+    const art = activeArticle(); if (!art) return;
+    const id = art.dataset.id;
+    if (!confirm(id + " 페이지를 처음 내용으로 되돌릴까요? 이 논문에서 고친 글, 넣은 이미지, 단어 메모가 모두 사라집니다.")) return;
+    closePop();
+    if (!ORIG[id]) { showBanner("원본 내용을 찾지 못했습니다."); return; }
+    const fresh = replaceArticle(id, ORIG[id]);
+    if (!fresh) return;
+    pending.delete(id); undoRec.delete(id); updateBar(); updateBadge(fresh);
+    renderAllTex(fresh);
+    externalLinks(fresh);
+    if (editing) enterEdit(fresh);
+    hideImgBar();
+    dirty.add(id);
+    await flushSave();
+    if (!failed.has(id)) setStatus(id + " 원래대로 됨 " + hhmm(), "ok");
+  });
+  $$(".toolbar [data-cmd]").forEach((b) => b.addEventListener("mousedown", (e) => e.preventDefault()));
+  $(".toolbar").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-cmd]"); if (!b || !editing) return;
+    const cmd = b.dataset.cmd;
+    if (cmd === "bold") { document.execCommand("bold"); }
+    else if (cmd === "mark") {
+      const s = getSelection(); const art = activeArticle();
+      if (s.rangeCount && !s.isCollapsed) {
+        const r = s.getRangeAt(0);
+        const inTex = (n) => { const e = n.nodeType === 1 ? n : n.parentElement; return e && e.closest(".tex"); };
+        if (art.contains(r.commonAncestorContainer) && !inTex(r.startContainer) && !inTex(r.endContainer)) {
+          const m = document.createElement("mark");
+          try { r.surroundContents(m); } catch (err) { m.appendChild(r.extractContents()); r.insertNode(m); }
+        }
+      }
+    } else if (cmd === "memo") {
+      const d = document.createElement("div"); d.className = "memo"; d.textContent = "메모를 적으세요";
+      insertNodeAtCaret(d);
+      const r = document.createRange(); r.selectNodeContents(d); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    } else if (cmd === "tex") {
+      const tex = prompt("넣을 수식의 TeX 원문 (예: \\hat\\tau(x))", "");
+      if (!tex || !tex.trim()) return;
+      const sp = document.createElement("span"); sp.className = "tex"; sp.dataset.tex = tex;
+      renderTex(sp); sp.setAttribute("contenteditable", "false");
+      insertNodeAtCaret(sp);
+      const after = document.createTextNode(" "); sp.after(after);
+      const r = document.createRange(); r.setStart(after, 1); r.collapse(true);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r); lastRange = r;
+    }
+    scheduleSave();
+  });
+  $("#img-input").addEventListener("change", async (e) => {
+    for (const f of Array.from(e.target.files || [])) await insertImageFile(f);
+    e.target.value = "";
+  });
+
+  content.addEventListener("input", () => { if (editing) scheduleSave(); });
+  content.addEventListener("paste", (e) => {
+    if (!editing) return;
+    const cd = e.clipboardData; if (!cd) return;
+    e.preventDefault();
+    // 텍스트가 있으면 텍스트 우선 (엑셀·워드는 텍스트와 함께 그림도 넣어 둔다). 서식은 버린다.
+    let text = cd.getData("text/plain");
+    if (!text) {
+      const html = cd.getData("text/html");
+      if (html) text = new DOMParser().parseFromString(html, "text/html").body.textContent || "";
+    }
+    if (text) { document.execCommand("insertText", false, text); return; }
+    const files = Array.from(cd.items || []).filter((i) => i.kind === "file" && /^image\//.test(i.type)).map((i) => i.getAsFile());
+    files.forEach(insertImageFile);
+  });
+  content.addEventListener("dragover", (e) => { if (editing) e.preventDefault(); });
+  content.addEventListener("drop", (e) => {
+    if (!editing) return;
+    const all = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+    if (all.length) e.preventDefault(); // 이미지가 아닌 파일을 떨어뜨려도 페이지를 떠나지 않게
+    const files = all.filter((f) => /^image\//.test(f.type));
+    if (!files.length) return;
+    if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(e.clientX, e.clientY); if (r) lastRange = r; }
+    files.forEach(insertImageFile);
+  });
+  content.addEventListener("click", (e) => {
+    const mk = e.target.closest("mark.anno");
+    if (mk && getSelection().isCollapsed) { hideImgBar(); openPop(mk); return; }
+    const tex = e.target.closest(".tex");
+    if (editing && tex && activeArticle().contains(tex)) { e.preventDefault(); hideImgBar(); editTex(tex); return; }
+    const img = e.target.closest("figure.study-img img, article img");
+    if (editing && img) { showImgBar(img); return; }
+    hideImgBar();
+    const a = e.target.closest("a[href]");
+    if (a && editing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); return; } // 편집 중엔 링크 이동 막기 (Ctrl+클릭은 허용)
+  });
+  document.addEventListener("selectionchange", () => {
+    const s = getSelection(); const art = activeArticle();
+    if (s.rangeCount && art && art.contains(s.anchorNode)) lastRange = s.getRangeAt(0).cloneRange();
+  });
+  window.addEventListener("hashchange", route);
+  window.addEventListener("resize", () => { if (selImg) showImgBar(selImg); });
+  window.addEventListener("beforeunload", (e) => {
+    if (dirty.size) flushSave();
+    if (failed.size || dirty.size) { e.preventDefault(); e.returnValue = ""; }
+  });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && dirty.size) flushSave(); });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveToFile(); }
+  });
+
+  // ---------- 시작 ----------
+  function externalLinks(root) {
+    $$('a[href]', root).forEach((a) => { const h = a.getAttribute("href"); if (h && h[0] !== "#") { a.target = "_blank"; a.rel = "noopener"; } });
+  }
+  async function init() {
+    db = await openDB();
+    if (!db) showBanner("이 브라우저에서는 자동 저장(IndexedDB)을 쓸 수 없습니다. 편집했다면 [파일에 저장]으로 보관하세요.");
+    const fileTs = Number(metaSaved.getAttribute("content")) || 0;
+    const saved = await dbAll();
+    Object.keys(saved).forEach((id) => {
+      const rec = saved[id];
+      if (!rec || !rec.html || !(rec.ts > fileTs)) return;
+      if (!replaceArticle(id, rec.html)) return;
+      if (!BASE[id] || rec.base === BASE[id]) return;              // 같은 원본 기반: 그대로
+      if (plainText(rec.html) === plainText(ORIG[id])) {           // 메모만 달고 글은 같음: 기준만 새로 적기
+        dirty.add(id); return;
+      }
+      pending.set(id, rec); setNavNew(id, true);                   // 원본이 바뀜: 알림
+    });
+    externalLinks(content);
+    $$("#content > article").forEach(updateBadge);
+    route();
+    if (dirty.size) flushSave();
+    const startRender = () => {
+      texOutput = katexCssReady() ? "htmlAndMathml" : "mathml";
+      renderAllTex(content);
+      if (editing && activeArticle()) lockTex(activeArticle());
+    };
+    startRender();
+    // 스타일시트가 늦게 도착하면 KaTeX 글꼴로 다시 그린다
+    if (texOutput === "mathml" && document.readyState !== "complete") {
+      window.addEventListener("load", () => { if (katexCssReady()) startRender(); }, { once: true });
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<article data-id="F1" data-title="Chronos-2 기준 수요 예측" data-group="4">
+<section data-sec="meta">
+<h1>Chronos-2: From Univariate to Universal Forecasting</h1>
+<p class="byline">Amazon / AWS · arXiv:2510.15821v1 (2025-10-17) · Technical Report (동료심사 전)</p>
+<div class="gist"><p class="gist-label">한눈에 — 이 논문은</p>
+<p>Chronos-2는 행사 일정·휴일처럼 미래 값을 미리 아는 공변량을 넣어, 추가 학습 없이(zero-shot) 모델 하나로 단변량·다변량·공변량 예측을 하는 시계열 사전학습 모델이다. 벤치마크 1위였고, 이득은 주로 이런 공변량을 활용하는 데서 나왔다(소매 과제에서 공변량 사용 시 skill score 44.3→48.6). 다만 "행사 없음"으로 바꿔 넣은 예측과의 차이는 인과효과가 아니므로, 행사 효과가 아니라 기준 수요를 만드는 도구로만 쓸 수 있다.</p></div>
+<dl class="meta-grid">
+<dt>원문</dt><dd><a href="papers/sota/F1_Chronos-2_2510.15821.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2510.15821">arXiv</a> · <a href="https://github.com/amazon-science/chronos-forecasting">코드</a> (p.1)</dd>
+<dt>확인 수준</dt><dd>부분 확인 — 본문 §1–6(pp.1–14) 정독, App. A Table 6, App. B Table 7–8·Fig 9·Fig 11, Table 10–11(p.31) 확인. Fig 12–19 pairwise plot(pp.23–30)·Table 9 미확인. PDF 렌더 불가로 텍스트 추출본으로 읽음, 막대그래프 수치는 텍스트 좌표로 판독.</dd>
+<dt>우선순위</dt><dd>🔥 필독</dd>
+</dl>
+</section>
+
+<section data-sec="problem">
+<h2>문제 — 기존 방법은 왜 문제인가</h2>
+<ul>
+<li>기존 사전학습 시계열 모델(Chronos-Bolt, TimesFM-2.5, TiRex, Sundial, Moirai-2.0 등)은 대부분 <b>단변량만</b> 처리하고 공변량을 무시한다 (Table 1, §2 p.4).</li>
+<li>소매 수요는 프로모션, 에너지 수요는 날씨에 좌우된다 (§1 p.1–2).</li>
+<li>공변량 지원 모델(Moirai-1, Toto, COSMIC, TabPFN-TS)도 known covariate·categorical covariate·다변량 target 중 일부만 지원하거나 O(V²) 메모리로 확장성이 낮다 (Table 1, §2 p.4).</li>
+<li>선행 실증 분석에서도 다변량/공변량 모델링 이득이 미미했다고 지적 (§2 p.4).</li>
+</ul>
+<p>→ 단변량·다변량·공변량(과거전용/미래기지, 실수/범주형) 예측을 <b>zero-shot 단일 모델</b>로 처리하는 것이 목표.</p>
+</section>
+
+<section data-sec="data">
+<h2>데이터</h2>
+<ul>
+<li><b>학습</b>: 실데이터 단변량 23종(M4, Electricity, Wiki, Buildings 900K, Cloud Ops trace 등; Table 6 p.20) + 합성 TSI·TCM 단변량 (§4.1). <b>다변량·공변량 능력은 전부 합성데이터</b>에서 학습 — AR/ETS/TSI/KernelSynth 생성기에 "multivariatizer"(동시점 변환, lead-lag·cointegration)로 의존성 주입, 일부 변량을 무작위로 known covariate로 지정 (§4.2 p.7–8). 소매 판매 실데이터는 학습셋에 없음 (Table 6).</li>
+<li><b>평가</b>: fev-bench 100 task(단변량 32 / 다변량 26 / 공변량 42; §5.2 p.11), GIFT-Eval 97 task·55 dataset (p.10), Chronos Benchmark II 27 task, 평균 이력 &lt;300 step (p.10).</li>
+<li><b>소매 사례 17 task</b> (Table 11 p.31): Favorita Store Sales(1,579 series), Favorita Transactions, M5(30,490 series, known cov 8개), Rohlik Orders/Sales, Rossmann(1,115 series, W: H=13, known cov 4 / D: H=48, known cov 5), Walmart(2,936), Hermes(10,000). 일/주/월 빈도, 롤링 윈도 W=1–10.</li>
+<li>분할: 각 벤치마크의 시계열 끝 구간 holdout (fev-bench 프로토콜, p.9). fev-bench 데이터는 학습에 미사용 (p.9). GIFT-Eval은 <b>학습 구간 일부 중복</b> 인정 (p.10).</li>
+</ul>
+</section>
+
+<section data-sec="method">
+<h2>방법</h2>
+<h3>1. 입력 구성 (§3.1 p.4, Table 2 p.7)</h3>
+<p>과거 V=[target, covariate] (T step) + 미래 W (H step). W에서 known covariate만 실제 값, target·past-only covariate는 결측 처리. 범주형 공변량은 단일 target이면 <b>target encoding</b>, 다변량 target이면 ordinal encoding.</p>
+
+<h3>2. Robust scaling (Eq.1–2, p.4–5)</h3>
+<div class="tex display" data-tex="\tilde{x} = \sinh^{-1}\left(\frac{x-\mu}{\sigma}\right)">\tilde{x} = \sinh^{-1}((x-\mu)/\sigma)</div>
+<p>과거 구간 평균·표준편차로 표준화 후 sinh⁻¹ 변환 — 이상치·분산 안정화. 예측 후 역변환 (Eq.5 p.6).</p>
+
+<h3>3. Tokenization (§3.1 p.5, Eq.3)</h3>
+<p>각 차원마다 time index(−T/C … (H−1)/C)·mask(관측=1) 메타피처 추가 → 비중첩 patch → residual net으로 임베딩. context와 future 사이 REG 토큰.</p>
+
+<h3>4. 아키텍처 (§3.2 p.5–6, Fig 1)</h3>
+<ul>
+<li>T5 encoder 기반 encoder-only.</li>
+<li>블록마다 <b>time attention</b>(시계열 내부, RoPE) ↔ <b>group attention</b>(같은 group ID 시계열 간, 같은 patch index에서, 위치임베딩 없음) 교대.</li>
+<li>group = 단일 시계열 / 메타데이터 공유 시계열 묶음(cross learning) / 다변량의 변량들 / target+공변량 (p.5).</li>
+</ul>
+
+<h3>5. 출력과 학습</h3>
+<ul>
+<li>21개 quantile {0.01, 0.05, 0.1, …, 0.9, 0.95, 0.99} direct multi-step (§3.2 p.6). 학습 손실 = quantile loss, target 차원에만 계산 (Eq.4 p.6).</li>
+<li>1단계 context 2,048 → 2단계 context <b>8,192</b>로 확장 + 출력 patch 수 증가 (§3.3 p.6). 기본 모델 120M 파라미터, small 28M (§5.1 p.8, §5.4 p.14).</li>
+</ul>
+
+<h3>6. 추론 모드 (§3.4 p.6–7)</h3>
+<p>univariate(그룹 개별) / multivariate / covariate / <b>full cross learning</b>(배치 전체를 한 그룹). 본 벤치마크 결과는 full cross learning 모드 (§5.2 p.11).</p>
+</section>
+
+<section data-sec="example">
+<h2>쉬운 예시 (가상) — 예측차가 효과가 아닌 이유</h2>
+<p>어떤 음료의 평소 주 판매가 100개다. 행사 없이도 130개 팔릴 성수기 주를 골라 행사를 걸었고, 200개가 팔렸다. 진짜 행사 효과는 200 − 130 = <b>70개</b>다.</p>
+<p>모델은 과거 문맥에서 "행사 주 200, 평소 100"이라는 연관만 보므로, promo=0으로 바꾼 예측과 실측의 차이 <b>100개</b>를 행사 효과처럼 보여준다. 30개는 행사 시기를 고른 선택효과다. 합성 학습데이터는 known covariate를 무작위로 지정했으므로(§4.2 p.8) 모델은 이런 교란 구조를 배운 적이 없다.</p>
+<p>행사 종료 후 구매 앞당김으로 판매가 꺼진 구간이 context에 섞이면 기준선이 낮아지고, 그만큼 lift가 부풀려진다.</p>
+</section>
+
+<section data-sec="findings">
+<h2>핵심 발견</h2>
+<ul>
+<li><b>fev-bench SQL 기준 1위</b>: 평균 win rate 90.7%, skill score 47.3% (vs TiRex 80.8/42.6, TimesFM-2.5 75.9/42.3), 실패 0건 (Table 3 p.8). 상위 모델 대비 pairwise 95% CI가 50%·0%를 포함하지 않음 (Fig 2 p.9). MASE·WQL 기준도 1위 (Table 7–8 p.21).</li>
+<li><b>공변량 이득이 가장 큼</b>: fev-bench 공변량 subset(42 task)에서 univariate 모드 40.0 → ICL 47.0 skill score, 2위 TabPFN-TS 39.9 (Fig 4b p.11). 다변량 subset은 ICL 이득이 미미 (Fig 4a, §5.2 p.11–12) → <b>이득의 원천은 다변량 구조가 아니라 known covariate 활용</b>.</li>
+<li><b>소매 17 task</b>: WQL skill score univariate 44.3 → ICL 48.6, TabPFN-TS 42.1, TiRex 39.8 (Fig 5b p.12; 막대 수치 텍스트 판독). WAPE 기준 31.6 → 37.0, TabPFN-TS 27.4 (Fig 11b p.22).</li>
+<li><b>Rossmann 사례</b>: promo·holiday·open을 known covariate로 넣으면, 단변량 예측은 거의 평탄+넓은 불확실성인 반면 ICL 예측은 프로모션 기간 매출 급등을 따라감 (Fig 7 p.13, §5.3) — 단, ICL 이득이 <b>가장 큰 task를 골라 보여준 것</b> (p.12 마지막 문단).</li>
+<li><b>짧은 이력에서 cross learning 효과</b>: 이력 짧은 Chronos Benchmark II에서 univariate 44.0 → ICL 46.6 (Fig 3c p.11).</li>
+<li><b>Ablation</b>: 28M small 모델은 GIFT-Eval에서 약 1%p만 낮고 추론 ~2배 빠름 (§5.4 p.14, Fig 8a); 합성데이터만으로 학습해도 소폭 하락 (Fig 8b); 8K context 후학습은 고빈도·장주기 데이터에서 이득 (Fig 8c).</li>
+<li><b>비용</b>: A10G 1장에서 ~300 series/s (batch 1,024, context 2,048, H=64; p.3 각주). fev-bench median runtime 3.6s (Table 3). 메모리 O(V), V=target+공변량 수 (Table 1).</li>
+</ul>
+</section>
+
+<section data-sec="limits">
+<h2>한계</h2>
+<h3>저자 인정</h3>
+<ul>
+<li>공변량은 수치·범주형만 지원, 텍스트 등 멀티모달은 미지원 (§6 p.14).</li>
+<li>GIFT-Eval은 학습 구간 일부 중복 — 엄밀 zero-shot이 아님 (p.10). 합성 전용 모델은 fev-bench에서 격차가 더 큼 (§5.4 p.14).</li>
+<li>다변량 ICL 이득은 제한적 (§5.2 p.11–12).</li>
+</ul>
+<h3>논문 자체에 대한 지적</h3>
+<ul>
+<li><b>예측 ≠ 인과효과</b>: 모델은 문맥 내 promo 공변량과 매출의 <b>연관</b>을 이용할 뿐, 개입(do(promo=0)) 하의 반사실 정확도를 검증한 실험이 없다. 평가는 전부 관측된 미래와의 오차다 (§5, Table 3–5).</li>
+<li><b>교란</b>: 행사가 잘 팔릴 품목·시기에 몰리면 context 내 promo 기간 매출 상승에 선택효과가 섞이고, 모델은 이를 그대로 promo 효과로 흡수한다.</li>
+<li><b>사전·사후 효과</b>: 행사 전 구매 보류, 종료 후 pull-forward 하락이 context에 섞이면 baseline이 왜곡된다. 논문은 이 문제를 다루지 않는다.</li>
+<li><b>사례 선택 편향</b>: Rossmann·EPF-DE 그림은 "ICL 이득이 가장 큰 task" 선택 (p.12). 소매 17 task 평균 이득(Fig 5b)이 더 정직한 수치다.</li>
+<li><b>비교 대상 범위</b>: task-specific 모델(LightGBM, TFT 등)은 비교에서 제외 (p.8–9). 소매 경연에서 강한 GBDT 대비 우위는 이 논문으로 확인할 수 없다.</li>
+<li>학습 seed 변동은 미보고 — bootstrap CI는 task 재표본 기준 (Fig 2).</li>
+<li>full cross learning의 실제 그룹 크기 상한은 논문에 명시 없음.</li>
+<li>라이선스·가중치 공개 조건은 논문에 명시 없음 → 저장소에서 확인 필요.</li>
+<li>막대그래프 수치는 텍스트 좌표로 판독한 값 — 인용 전 원본 그림으로 재확인 권장.</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>원문: <a href="papers/sota/F1_Chronos-2_2510.15821.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2510.15821">arXiv:2510.15821</a> · <a href="https://github.com/amazon-science/chronos-forecasting">chronos-forecasting</a></li>
+<li>원본 노트: <a href="papers/notes/F1_Chronos-2.md">정독 카드</a> · <a href="papers/notes/explain/F1.md">해설</a></li>
+<li>프로젝트 사용처: <a href="방법론_확정.md">방법론_확정.md</a> D14 · D18 · D19</li>
+<li>함께 볼 논문: <a href="#C7">C7 Stacked DiD</a> (효과 추정 담당) · TabPFN-TS · TiRex · TimesFM-2.5</li>
+</ul>
+</section>
+</article>

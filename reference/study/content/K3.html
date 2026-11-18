@@ -1,0 +1,95 @@
+<article data-id="K3" data-title="추정량과 추론 (OR·IPW·DR·DML)" data-group="0">
+<section data-sec="meta">
+<h1>K3. 추정량과 추론 — OR, IPW, DR, DML, 표준오차</h1>
+<p class="byline">⓪ 기본지식 · C1·C2·C3·D1을 읽을 때 필요</p>
+<dl class="meta-grid">
+<dt>다루는 개념</dt><dd>결과회귀(OR) · 성향점수·IPW·Hájek · 이중강건(DR/AIPW) · nuisance·cross-fitting·수렴 속도 · DML·Neyman 직교성 · 영향함수·점근정규 · 클러스터 표준오차·bootstrap·동시 신뢰대 · 효율성·역분산 가중</dd>
+<dt>나오는 논문</dt><dd><a href="#C1">C1</a> · <a href="#C2">C2</a> · <a href="#C3">C3</a> · <a href="#D1">D1</a> · <a href="#C7">C7</a>(클러스터)</dd>
+</dl>
+</section>
+
+<section data-sec="summary">
+<h2>한 줄로</h2>
+<p>교란을 보정하는 길은 두 가지다 — <b>결과를 모형화</b>하거나(OR) <b>배정 확률로 재가중</b>하거나(IPW). 둘을 합치면 하나만 맞아도 되는 <b>이중강건(DR)</b>이 되고, 여기에 ML과 교차적합을 얹은 것이 <b>DML</b>이다. 추정치의 불확실성은 <b>영향함수</b>로 계산한다.</p>
+</section>
+
+<section data-sec="c-or">
+<h2>결과회귀 (OR, outcome regression)</h2>
+<p>통제군에서 <span class="tex" data-tex="m(X)=E[Y\mid X,D=0]">m(X)=E[Y\mid X,D=0]</span>를 학습하고, 처치군 각 단위에 "이 X라면 처치 없이 이만큼"을 예측해 뺀다.</p>
+<div class="tex display" data-tex="\widehat{ATT}_{OR}=\frac{1}{n_1}\sum_{i:D_i=1}\big(Y_i-\hat m(X_i)\big)">...</div>
+<p>DiD에서는 Y 대신 변화량 ΔY에 적용한다 (<a href="#C2">C2</a> 식 2.3). <b>m 모형이 틀리면 편향</b>된다.</p>
+</section>
+
+<section data-sec="c-ps">
+<h2>성향점수와 IPW</h2>
+<ul>
+<li><b>성향점수(propensity score)</b> <span class="tex" data-tex="e(X)=P(D=1\mid X)">e(X)=P(D=1\mid X)</span>: X가 주어졌을 때 처치받을 확률. 처치가 여러 값이면 <b>일반화 성향점수</b> <span class="tex" data-tex="P(G=g\mid X)">P(G=g\mid X)</span> (<a href="#C1">C1</a> ordinal logit, <a href="#C2">C2</a> p_g(X), <a href="#C3">C3</a> GPS).</li>
+<li><b>IPW(역확률 가중)</b>: ATT를 구할 때 통제군 단위에 <span class="tex" data-tex="e(X)/(1-e(X))">e(X)/(1-e(X))</span> 가중을 줘서 처치군과 X 분포를 맞춘다.</li>
+<li><b>Hájek 정규화</b>: 가중치를 합이 1이 되게 나눠 쓴다. 유한표본에서 더 안정적이다 (<a href="#C2">C2</a> p.20).</li>
+<li><b>약점</b>: e 모형이 틀리면 편향, e가 0·1 근처면 가중치가 폭발해 분산이 커진다. <b>Trimming</b>(극단값 제거)은 분산을 줄이지만 추정 대상 자체를 바꾼다 (<a href="#C2">C2</a> Remark 9).</li>
+</ul>
+</section>
+
+<section data-sec="c-dr">
+<h2>이중강건 (DR, AIPW)</h2>
+<p>OR 예측에 "가중된 잔차" 보정항을 더한다. 횡단면 ATE의 AIPW 형태:</p>
+<div class="tex display" data-tex="\hat\tau_{AIPW}=\frac1n\sum_i\Big[\hat\mu_1(X_i)-\hat\mu_0(X_i)+\frac{D_i(Y_i-\hat\mu_1(X_i))}{\hat e(X_i)}-\frac{(1-D_i)(Y_i-\hat\mu_0(X_i))}{1-\hat e(X_i)}\Big]">...</div>
+<ul>
+<li>결과 모형 μ가 맞으면 잔차의 기댓값이 0 → 가중치가 틀려도 보정항이 0.</li>
+<li>성향점수 e가 맞으면 가중치가 X 분포를 맞춰 줌 → μ가 틀려 생긴 편향을 보정항이 되돌림.</li>
+<li>→ <b>둘 중 하나만 맞아도 일치추정</b>. 이것이 이중강건성이다.</li>
+</ul>
+<p>나오는 곳: <a href="#C2">C2</a> 식 2.4·2.7 (DR-DiD) · <a href="#C1">C1</a> 식 3 (기간별 AIPW) · <a href="#C3">C3</a> 설정 B (AIPW score)</p>
+</section>
+
+<section data-sec="c-nuisance">
+<h2>Nuisance, cross-fitting, 수렴 속도</h2>
+<ul>
+<li><b>Nuisance 함수</b>: 관심 대상(효과 θ)은 아니지만 θ를 구하려면 추정해야 하는 함수. μ(X), e(X), E[Y|X], E[T|X] 등.</li>
+<li><b>Cross-fitting(교차적합)</b>: 표본을 K개 fold로 나누고, 각 fold의 nuisance 예측은 <b>나머지 fold로 학습한 모형</b>으로 만든다. 유연한 ML이 자기 학습 데이터에 과적합해서 생기는 편향을 막는다.</li>
+<li><b>Donsker 조건</b>: 같은 표본으로 학습·평가해도 괜찮을 만큼 모형이 단순하다는 조건. 신경망·부스팅은 보통 만족 못 함 → cross-fitting으로 대체 (<a href="#C1">C1</a> Theorem 3).</li>
+<li><b><span class="tex" data-tex="o_p(n^{-1/4})">o_p(n^{-1/4})</span> 조건</b>: DR·DML의 남는 편향은 대략 (e의 오차) × (μ의 오차)의 <b>곱</b>이다. 각 오차가 <span class="tex" data-tex="n^{-1/4}">n^{-1/4}</span>보다 빨리 줄면 곱은 <span class="tex" data-tex="n^{-1/2}">n^{-1/2}</span>보다 작아져 표준오차 크기 아래로 묻힌다. 그래서 느리게 수렴하는 ML도 nuisance로 쓸 수 있다.</li>
+</ul>
+<p class="note">GroupKFold: 패널 자료에서 같은 품목의 다른 주가 학습·평가 fold에 섞이면 누수가 생기므로 품목 단위로 fold를 나눈다. 논문(<a href="#C3">C3</a>)은 i.i.d. K-fold를 쓴다.</p>
+</section>
+
+<section data-sec="c-dml">
+<h2>DML (Double/Debiased Machine Learning)</h2>
+<p>부분선형 모형 <span class="tex" data-tex="Y=\theta T+g(X)+\varepsilon">Y=\theta T+g(X)+\varepsilon</span>에서 θ를 구하는 <b>partialling-out</b>(Robinson 1988):</p>
+<ol>
+<li><span class="tex" data-tex="\tilde Y=Y-\hat E[Y\mid X]">\tilde Y=Y-\hat E[Y\mid X]</span> — X로 설명되는 판매를 뺀다</li>
+<li><span class="tex" data-tex="\tilde T=T-\hat E[T\mid X]">\tilde T=T-\hat E[T\mid X]</span> — X로 설명되는 처치를 뺀다</li>
+<li><span class="tex" data-tex="\tilde Y">\tilde Y</span>를 <span class="tex" data-tex="\tilde T">\tilde T</span>에 회귀: <span class="tex" data-tex="\hat\theta=\sum\tilde T\tilde Y/\sum\tilde T^2">\hat\theta=\sum\tilde T\tilde Y/\sum\tilde T^2</span></li>
+</ol>
+<p>1·2번은 ML + cross-fitting으로 한다. <b>Neyman 직교성</b>: 추정식(score)이 nuisance의 작은 오차에 1차로 둔감하다는 성질. 이 덕분에 nuisance가 조금 틀려도 θ는 √n 속도로 정규분포에 수렴한다 (<a href="#C3">C3</a> Lemma 1). 식별은 여전히 <b>무교란 가정</b>에 기댄다 (<a href="#K1">K1</a>).</p>
+<p>나오는 곳: <a href="#D1">D1</a> 예시 2 · <a href="#C3">C3</a> 식 4 (여러 처치 잔차를 함께 회귀)</p>
+</section>
+
+<section data-sec="c-inference">
+<h2>표준오차와 신뢰구간</h2>
+<ul>
+<li><b>점근정규(asymptotic normality)</b>: 표본이 커지면 <span class="tex" data-tex="\sqrt n(\hat\theta-\theta)">\sqrt n(\hat\theta-\theta)</span>가 정규분포에 가까워진다. 그래서 θ̂ ± 1.96·SE로 95% 신뢰구간을 만든다.</li>
+<li><b>영향함수(influence function) ψ</b>: <span class="tex" data-tex="\hat\theta-\theta\approx\frac1n\sum_i\psi(W_i)">\hat\theta-\theta\approx\frac1n\sum_i\psi(W_i)</span>로 근사할 때 각 단위의 기여분. 분산 = Var(ψ)/n이라, <span class="tex" data-tex="\widehat{SE}=\sqrt{\tfrac1n\cdot\tfrac1n\sum\hat\psi_i^2}">\widehat{SE}</span>로 계산한다 (<a href="#C1">C1</a> <span class="tex" data-tex="n^{-1}P_n\hat\psi^2">n^{-1}P_n\hat\psi^2</span>).</li>
+<li><b>클러스터 표준오차</b>: 같은 클러스터(같은 품목의 여러 주, 같은 카테고리) 안의 관측은 서로 상관돼 있으니 클러스터 단위로 묶어 분산을 계산한다. <b>클러스터 수가 적으면</b>(수십 개) 정규근사가 SE를 작게 잡아 유의하지 않은 것을 유의하다고 할 수 있다(anticonservative). <a href="#C7">C7</a> Table 2: 클러스터 ≥100이면 기각률 ≈ 5%.</li>
+<li><b>Bootstrap</b>: 표본을 복원추출해 추정을 반복, 추정치의 분포로 SE를 구한다. <b>Multiplier bootstrap</b>은 재추정 대신 영향함수에 평균 0·분산 1 난수를 곱해 빠르게 한다 (<a href="#C2">C2</a>).</li>
+<li><b>동시 신뢰대(simultaneous band)</b>: event study처럼 계수가 여러 개일 때, 모든 계수를 <b>한꺼번에</b> 95%로 덮는 띠. 개별 구간보다 넓다. sup-t 임계값으로 만든다 (<a href="#C2">C2</a> Algorithm 1).</li>
+</ul>
+</section>
+
+<section data-sec="c-efficiency">
+<h2>효율성과 역분산 가중</h2>
+<ul>
+<li><b>효율성</b>: 같은 가정 아래 가능한 가장 작은 분산. 그 하한을 달성하는 영향함수가 <b>효율적 영향함수(EIF)</b>. <a href="#C1">C1</a>은 자기 가정 아래 EIF를 유도하지 않았다(Remark 2).</li>
+<li><b>역분산 가중(GLS)</b>: 잡음이 큰 관측·그룹에는 작은 가중치를 준다. <a href="#C1">C1</a>의 AIVW가 통제 코호트를 조건부 분산의 역수로 가중한다.</li>
+<li><b>잔차 자기상관 진단</b>: 독립인 수준 오차를 차분하면 인접 차분이 같은 항을 공유해 lag-1 자기상관 ≈ −0.5가 된다. 증분 오차가 독립(랜덤워크)이면 ≈ 0 (<a href="#C1">C1</a> §3.4).</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>이전: <a href="#K2">K2 DiD와 패널</a> · 다음: <a href="#K4">K4 이질적 효과와 Uplift</a></li>
+<li>구현 문서: <a href="https://docs.doubleml.org/">DoubleML</a> · <a href="https://econml.azurewebsites.net/">EconML</a></li>
+</ul>
+</section>
+</article>
