@@ -1,0 +1,187 @@
+<article data-id="C3" data-title="DML 다중 처치·상호작용" data-group="2">
+<section data-sec="meta">
+<h1>Double machine learning to estimate the effects of multiple treatments and their interactions</h1>
+<p class="byline">arXiv:2505.12617v2 (stat.ME) · 2025 (v1), v2 2026-03-22 · 방법론 + 의료 관찰자료 적용</p>
+<div class="gist"><p class="gist-label">한눈에 — 이 논문은</p>
+<p>할인과 증정처럼 동시에 걸릴 수 있는 여러 처치의 효과와, 함께 걸었을 때의 시너지(상호작용 θ3)를 DML 잔차 회귀로 한 번에 추정하는 방법이다. 처치가 이진·범주·연속(할인율 등)으로 섞여 있어도 되며, 1단계 예측을 선형회귀로 하면 시너지 추정이 크게 틀어지고(신뢰구간 포함확률 38%) GBM·신경망 같은 ML을 써야 맞는다는 것을 보였다. 다만 시너지는 두 처치가 실제로 함께 걸린 관측에서만 알 수 있어서, 그런 칸이 적으면 신뢰구간이 0을 포함할 만큼 넓어진다.</p></div>
+<dl class="meta-grid">
+<dt>원문</dt><dd><a href="papers/sota/C3_DML_Multiple_Treatments_2505.12617.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2505.12617">arXiv</a> · <a href="https://github.com/qingyan16">코드</a> (p.20)</dd>
+<dt>우선순위</dt><dd>🔥 필독</dd>
+<dt>먼저 볼 것</dt><dd><a href="#K3">K3 DML</a> (partialling-out, 교차적합, Neyman 직교성) · <a href="#K4">K4 상호작용</a> (시너지, 다중 arm) · <a href="#K1">K1</a> (positivity)</dd>
+</dl>
+<details class="src-detail"><summary>원문 세부</summary>
+<p><b>확인 수준</b>: 부분 확인. 본문 §1–§8과 부록 A.1–A.3 전 34쪽을 텍스트 추출본으로 읽었다. Fig 1–3 그림은 못 봤고 캡션과 본문 서술만 확인했다. 수식은 추출 과정에서 깨진 상태로 읽었다.</p>
+</details>
+</section>
+
+<section data-sec="problem">
+<h2>문제 — 기존 방법은 왜 문제인가</h2>
+<p>기존 다중처치 인과추론은 대부분 <b>"다값 처치(multi-valued treatment)"</b> 구조다. 한 사람이 K개 범주 중 <b>하나만</b> 받고, 범주별로 받을 확률(일반화 성향점수, GPS — <a href="#K3">K3</a>)을 써서 범주끼리 비교한다 (§1.3). 이 틀로는 두 가지가 어렵다.</p>
+<ol>
+<li><b>동시에 받은 두 처치의 상호작용을 바로 추정하기 어렵다.</b> 할인 a1과 증정 a2를 함께 받았을 때 각각의 합보다 얼마나 더(덜) 효과가 있는지, 즉 상호작용 계수 θ3을 직접 내주지 않는다.</li>
+<li><b>처치 하나가 연속형이면 성향점수 방식이 무너진다.</b> 할인율처럼 값이 연속이면 특정 값 하나를 정확히 받을 확률 P(A=a)가 0이라, 그 확률로 나누는 가중이 성립하지 않는다 (§1.3, p.3).</li>
+</ol>
+<p>또 성향점수나 결과 예측(nuisance, <a href="#K3">K3</a>)에 ML을 그냥 쓰면 정규화·과적합 때문에 효과 추정치가 편향된다 (§1.1). 저자들은 이 논문이 다중처치와 그 상호작용을 ML로 강건하게 추정한 첫 작업이라고 주장한다 (§1.3, p.3).</p>
+<p>더 근본적인 장애물은 <b>겹침(overlap)</b>이다 (<a href="#K1">K1</a> positivity). 시너지는 "둘 다 걸린 칸"의 결과가 단독 효과의 합에서 얼마나 벗어나는지로만 알 수 있다. 그래서 시너지에 대한 정보는 두 처치가 동시에 걸린 관측에서만 나온다 (아래 예시 1).</p>
+</section>
+
+<section data-sec="data">
+<h2>데이터</h2>
+<p>정답을 아는 시뮬레이션 두 개와 실제 의료 데이터 하나로 확인한다.</p>
+<ul>
+<li><b>시뮬레이션 1 — 설정 A 검증 (§6.1)</b>: 이진 처치 A1, 연속 처치 A2, 그리고 둘의 곱 A1A2가 있는 자료를 만들었다. 참값은 θ1=4, θ2=6, θ3=4다. 같은 자료에 nuisance 학습기(OLS, 랜덤포레스트, GBM, 신경망)를 바꿔 끼우며 추정이 참값을 맞히는지 본다.</li>
+<li><b>시뮬레이션 2 — 설정 B 검증 (§6.2)</b>: 서로 배타적인 3범주 처치(regimen). 참값은 ATE21=5, ATE31=10.5, ATE32=5.5다.</li>
+<li><b>실데이터 (§7)</b>: 나이지리아 HIV 환자 코호트 2455명의 한 시점 자료(단면 자료)다. 처치는 ART 약 3범주 + TDF 사용 여부 + 고혈압약(anti-HTN) 사용 여부, 결과는 eGFR(연속형)이다.</li>
+</ul>
+<p>모든 자료는 관측끼리 독립이라고 보고(i.i.d.) 무작위로 fold를 나눈다. 시계열이나 패널 구조는 없다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>시뮬레이션 1 (PLM, 부분선형 모형): X 10차원(정규분포 5개 + 베르누이 5개). n=1000짜리 데이터셋 500개를 만들고, 데이터셋마다 cross-fitting 분할을 50번 바꿔 중앙값을 보고한다. 학습기는 OLS, RF(ranger), GBM(gbm), NN(nnet)이고 하이퍼파라미터는 부록 A.2.1.</li>
+<li>시뮬레이션 2 (IRM, 상호작용 모형): R=3 효과가 X9와 상호작용한다. N=1000 데이터셋 100개, 분할 50번.</li>
+<li>실데이터 공변량은 12개 내외 (§7, p.17). 처치 조합별 셀 크기는 Table 2.</li>
+<li>분할은 i.i.d. K-fold cross-fitting.</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="method">
+<h2>방법</h2>
+<h3>설정 A: 동시에 걸리는 여러 처치 + 상호작용 (DML 부분선형 모형, §3, Algorithm 1)</h3>
+<p><b>뜻</b>: 결과 = 처치별 효과 + 처치끼리 곱한 항의 효과(상호작용) + X로 설명되는 부분 + 잡음. 처치 효과 부분은 선형으로 두고, X 부분 g(X)는 ML로 자유롭게 둔다 (식 3).</p>
+<div class="tex display" data-tex="Y = A^\top\theta + A^{\circ\top}\theta^{\circ} + g(X) + \varepsilon">Y = A^\top\theta + A^{\circ\top}\theta^{\circ} + g(X) + \varepsilon</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="A">A</span></td><td>처치들을 모은 벡터 (이진·범주·연속 혼합 가능)</td></tr>
+<tr><td><span class="tex" data-tex="A^{\circ}">A^{\circ}</span></td><td>처치끼리 곱한 상호작용 항들</td></tr>
+<tr><td><span class="tex" data-tex="\theta,\ \theta^{\circ}">\theta,\ \theta^{\circ}</span></td><td>처치별 효과, 상호작용 효과 (구하려는 값)</td></tr>
+<tr><td><span class="tex" data-tex="g(X)">g(X)</span></td><td>공변량 X가 결과에 주는 영향 (모양 제한 없음)</td></tr>
+<tr><td><span class="tex" data-tex="\varepsilon">\varepsilon</span></td><td>잡음</td></tr>
+</tbody>
+</table>
+<p>처치가 D개면 상호작용 항은 최대 <span class="tex" data-tex="2^D-D-1">2^D-D-1</span>개다 (§2.1). 예: 처치 3개(A, B, C)면 8 − 3 − 1 = 4개(AB, AC, BC, ABC)다. 처치가 2개라면 식은 아래처럼 되고 θ3이 시너지다 (<a href="#K4">K4</a>).</p>
+<div class="tex display" data-tex="Y = \theta_1 A_1 + \theta_2 A_2 + \theta_3 A_1A_2 + g(X) + \varepsilon">Y = \theta_1 A_1 + \theta_2 A_2 + \theta_3 A_1A_2 + g(X) + \varepsilon</div>
+<p>θ3이 0보다 크면 함께 걸었을 때 각각의 합보다 더 팔리고, 0보다 작으면 덜 팔린다. 숫자 예시는 아래 예시 3에 있다.</p>
+
+<p><b>추정은 두 단계다.</b></p>
+<ol>
+<li><b>1단계 — 처치마다, 곱한 항마다 따로 예측하고 잔차를 낸다.</b> 자료를 K개 fold로 나눠 교차적합(cross-fitting, <a href="#K3">K3</a>)으로 한다. 처치 유형이 섞여 있으면 다변량 모형 하나로 다루기 어려우므로, 처치 원소마다 모형을 따로 적합한다 (p.8).
+<ul>
+<li><span class="tex" data-tex="E[A_d\mid X]">E[A_d\mid X]</span>: 처치 d를 X로 예측한다. 이진이면 분류 확률, 범주면 다중분류 확률(dummy마다 잔차), 연속이면 회귀를 쓴다.</li>
+<li><span class="tex" data-tex="E[A^\circ_t\mid X]">E[A^\circ_t\mid X]</span>: <b>곱한 항 자체를 새 타깃으로</b> 따로 예측한다. 처치별 예측이나 잔차를 곱해서 쓰지 않는다 (p.7). 이유는 아래 예시 2.</li>
+<li><span class="tex" data-tex="E[Y\mid X]">E[Y\mid X]</span>: 결과를 X로 예측한다.</li>
+</ul></li>
+<li><b>2단계 — 잔차를 한꺼번에 회귀한다</b> (식 4). 결과 잔차를 모든 처치 잔차와 상호작용 잔차에 OLS로 함께 회귀한다. Robinson(1988)식 partialling-out을 처치 여러 개로 넓힌 것이다.</li>
+</ol>
+<div class="tex display" data-tex="\hat\varepsilon_Y=\theta_1\hat\varepsilon_{A_1}+\theta_2\hat\varepsilon_{A_2}+\theta_3\hat\varepsilon_{A_1A_2}+\varepsilon">\hat\varepsilon_Y=\theta_1\hat\varepsilon_{A_1}+\theta_2\hat\varepsilon_{A_2}+\theta_3\hat\varepsilon_{A_1A_2}+\varepsilon</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="\hat\varepsilon_Y">\hat\varepsilon_Y</span></td><td>결과 잔차 = Y − (X로 예측한 Y)</td></tr>
+<tr><td><span class="tex" data-tex="\hat\varepsilon_{A_1},\ \hat\varepsilon_{A_2}">\hat\varepsilon_{A_1},\ \hat\varepsilon_{A_2}</span></td><td>처치 잔차 = 실제 처치 − (X로 예측한 처치)</td></tr>
+<tr><td><span class="tex" data-tex="\hat\varepsilon_{A_1A_2}">\hat\varepsilon_{A_1A_2}</span></td><td>상호작용 잔차 = 실제 A1A2 − (X로 따로 예측한 A1A2)</td></tr>
+<tr><td><span class="tex" data-tex="\varepsilon">\varepsilon</span></td><td>회귀로 설명되지 않고 남는 잡음</td></tr>
+</tbody>
+</table>
+<p>읽는 법: D1의 잔차 회귀(<a href="#D1">D1</a> 예시 2)를 처치 여러 개로 늘린 것이다. 잔차를 함께 넣으므로 각 계수는 다른 처치를 고정한 효과다.</p>
+
+<p><b>범주형 처치</b>는 dummy로 펼치고, 기준 수준의 잔차는 회귀에서 뺀다 (p.8). 예컨대 범주가 {무행사, 할인, 증정} 세 개면 "할인", "증정" dummy 두 개만 넣고 계수는 무행사 대비 효과로 읽는다.</p>
+
+<p><b>신뢰구간</b>: 이 추정식은 Neyman 직교(nuisance 예측이 조금 틀려도 θ가 1차로는 흔들리지 않는 성질)를 만족한다 (Lemma 1). 그래서 표본이 커지면 정규분포 근사로 신뢰구간을 만들 수 있다 (Prop. 1, <a href="#K3">K3</a>).</p>
+
+<p><b>해석</b>: 계수 하나씩 따로 읽으면 안 되고 <b>함께</b> 읽어야 한다. 기준 조합 대비 각 조합의 효과를 계수의 합으로 만들어 표로 낸다. 예컨대 논문 실데이터에서 "bPI+TDF 조합 효과 = θ1+θ3+θ5"처럼 계산한다 (Table 4, A.3.3).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>범주×이진 상호작용은 6수준 범주 하나로 보고 다중분류로 확률을 추정한 뒤, 어느 쪽이든 기준 수준을 포함한 열은 뺀다 (부록 A.3.2).</li>
+<li>Neyman 직교성 증명은 A.1.2. √n 정규성이 성립하고 sandwich 분산 <span class="tex" data-tex="\Sigma=J^{-1}E[\psi\psi^\top]J^{-\top}">\Sigma=J^{-1}E[\psi\psi^\top]J^{-\top}</span>를 쓴다 (Prop. 1, 식 12).</li>
+<li>필요 조건은 nuisance 수렴률 <span class="tex" data-tex="o_p(n^{-1/4})">o_p(n^{-1/4})</span>이다 (A.1.3 Step 4).</li>
+</ul>
+</details>
+
+<h3>설정 B: 서로 배타적인 여러 처치 중 하나 (DML interactive model, §4, Algorithm 2)</h3>
+<p><b>뜻</b>: 한 사람이 3가지 regimen 중 하나만 받는 경우, 두 regimen b와 c를 비교한 평균 효과를 쌍마다 구한다.</p>
+<div class="tex display" data-tex="ATE_{bc}=E[Y(b)-Y(c)]">ATE_{bc}=E[Y(b)-Y(c)]</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="Y(b),\ Y(c)">Y(b),\ Y(c)</span></td><td>모두가 b를 받았을 때, c를 받았을 때의 결과 (잠재결과)</td></tr>
+<tr><td><span class="tex" data-tex="ATE_{bc}">ATE_{bc}</span></td><td>c 대신 b를 줬을 때 평균적으로 달라지는 결과</td></tr>
+</tbody>
+</table>
+<p>추정에는 이중강건(AIPW) score를 쓴다 (식 7, <a href="#K3">K3</a>). 범주별 처치 확률(GPS) <span class="tex" data-tex="m_d(X)">m_d(X)</span>와 범주별 결과 예측 <span class="tex" data-tex="g(r,X)">g(r,X)</span>를 둘 다 넣어, 둘 중 하나만 맞아도 추정이 맞게 한다. 구현은 Python <code>DoubleML</code>이다 (§6.2, p.16).</p>
+<p>읽는 법: 쌍별 효과는 서로 맞물린다. 시뮬레이션 2의 참값으로 보면 ATE32 = ATE31 − ATE21 = 10.5 − 5 = 5.5다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>분산은 <span class="tex" data-tex="E[\psi^2]">E[\psi^2]</span>로 계산한다 (Prop. 2).</p>
+</details>
+</section>
+
+<section data-sec="example">
+<h2>쉬운 예시 (가상)</h2>
+<h3>예시 1 — 겹침이 부족하면</h3>
+<p>1,000개 품목-주 중 무행사 500, 할인만 300, 증정만 193, 할인+증정 7(0.7%)이라 하자. 시너지 정보는 이 7개 관측에서만 나온다. 그 7개가 특별히 고른 품목이라면 추정치는 시너지가 아니라 그 품목들의 특성을 잰다. 논문도 같은 일을 겪었다. 일부 처치 조합 셀이 3명(0.1%)뿐이라 해당 상호작용을 아예 빼고 추정했다 (§7, p.16, Table 2).</p>
+
+<h3>예시 2 — 왜 곱 자체를 따로 예측하나</h3>
+<p>어떤 카테고리에선 할인과 증정을 항상 같이 건다고 하자. 그 카테고리에서 P(할인|X)=0.5, P(증정|X)=0.5인데 P(둘 다|X)도 0.5다. 두 예측을 곱하면 0.5 × 0.5 = 0.25로, 실제 동시 배정 경향 0.5를 절반으로 잘못 본다. 곱의 기대값은 일반적으로 기대값의 곱과 같지 않다. 그래서 곱한 항 A1A2를 별도 타깃으로 예측해야 잔차가 제대로 나온다.</p>
+
+<h3>예시 3 — 계수를 조합별 효과표로 바꾸기</h3>
+<p>A1 = 증정 여부(0/1), A2 = 할인율(%p)이고, 추정 결과가 θ1 = 20, θ2 = 3(1%p당), θ3 = 1(증정이 있을 때 1%p당 추가)이라 하자. 할인 10%p 기준으로 조합별 주 판매 증가를 계산하면 다음과 같다.</p>
+<table>
+<thead><tr><th>조합</th><th>계산</th><th>효과 (무행사 대비)</th></tr></thead>
+<tbody>
+<tr><td>증정만</td><td>θ1</td><td>20</td></tr>
+<tr><td>할인만 (10%p)</td><td>θ2 × 10</td><td>30</td></tr>
+<tr><td>둘 다</td><td>θ1 + θ2 × 10 + θ3 × 1 × 10</td><td>20 + 30 + 10 = 60</td></tr>
+</tbody>
+</table>
+<p>단독 효과의 합은 20 + 30 = 50인데 함께 걸면 60이다. 차이 10이 시너지이고, θ3 × 10에서 나온다. θ3 하나만 보고 "시너지 1"이라고 말하면 의미가 없고, 이처럼 조합표로 바꿔야 의사결정에 쓸 수 있다.</p>
+</section>
+
+<section data-sec="findings">
+<h2>핵심 발견</h2>
+<ul>
+<li><b>상호작용 항에서는 nuisance 학습기 선택이 결정적이다.</b> 1단계 예측을 선형회귀(OLS)로 하면 θ3 편향이 0.52였고 95% 신뢰구간이 참값을 덮은 비율(포함확률, CP)이 38.2%에 그쳤다. 정상이라면 95% 근처여야 한다. 같은 조건에서 GBM은 편향 0.06·CP 97.0%, 신경망은 편향 −0.01·CP 97.4%였다 (Table 1, 2-fold). 교란이 비선형일 때 선형 예측을 쓰면 시너지 추정이 체계적으로 틀어진다는 뜻이다.</li>
+<li><b>서로 배타적인 regimen 비교에서는 DML-GBM의 상대편향이 가장 낮았다.</b> 역확률 가중(IPW)과 성향점수 매칭(PSM)은 GPS를 GBM으로 추정해도 편향과 변동이 더 컸다 (§6.2, Fig 3).</li>
+<li><b>셀이 희소하면 상호작용을 추정할 수 없다.</b> 실데이터에서 고혈압약 관련 상호작용은 아예 빼고 추정했다 (§7, p.16). 남긴 DTG×TDF 상호작용도 점추정 6.2에 신뢰구간 (−3.7, 16.1)로, 0을 포함할 만큼 넓었다 (Table 3, <a href="#K7">K7</a>). 처치 조합 셀이 불균형하면 상호작용의 표준오차가 크게 늘어난다.</li>
+<li><b>결과는 조합 대비표로 내야 쓸모 있다.</b> 계수표(Table 3)는 그대로 해석할 수 없고, 기준 조합 대비 각 조합의 효과표(Table 4)로 바꿔야 의사결정에 쓸 수 있다 (A.3.3).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>연속 처치 θ2도 OLS nuisance의 CP는 50.8%였다 (Table 1).</li>
+<li>2-fold와 5-fold 결과는 대체로 비슷했다. 다만 θ3에서는 GBM·NN이 2-fold일 때 편향이 더 커진다고 저자가 서술한다 (§6.1, p.14).</li>
+<li>이진 처치의 신뢰구간은 보수적이었다(실제보다 넓음): θ1 CP 96.6–98.9% (Table 1, §6.1).</li>
+<li>Fig 3의 그림 수치는 직접 보지 못했고 §6.2 본문 서술로 확인했다.</li>
+<li>실데이터에서 일부 조합 셀은 3명(0.1%)이었다 (Table 2).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="limits">
+<h2>한계</h2>
+<h3>저자 인정</h3>
+<ul>
+<li>모형이 처치에 대해 <b>가법·선형</b>이다. 분산분석(ANOVA)과 비슷한 구조다 (§8). 연속 처치의 효과는 "1단위당 θ"라는 직선 하나뿐이라, 할인율이 깊어질수록 효과가 줄어드는 체감 곡선은 담지 못한다.</li>
+<li>셀이 희소한 상호작용은 추정할 수 없다 (§7, p.16).</li>
+<li>이진 처치의 신뢰구간이 보수적이다 (§6.1).</li>
+<li>강한 무교란 가정(strong unconfoundedness)은 고차 상호작용까지 식별하려고 둔 강한 가정이다. 두 처치끼리의 상호작용만 있다면 완화할 수 있다 (§8).</li>
+</ul>
+<h3>논문 자체에 대한 지적</h3>
+<ul>
+<li><b>효과가 모두에게 같다고 가정한다.</b> θ가 상수라 특성별 효과(CATE, <a href="#K4">K4</a>)를 다루지 않는다. 이질적 효과를 보려면 CausalForestDML이나 θ(X)로의 확장이 따로 필요하다.</li>
+<li><b>독립 관측의 단면 자료만 다룬다.</b> 패널, 시작 시점이 엇갈리는 처치(staggered), 시간에 따라 변하는 관측되지 않은 교란, 이월효과·구매 앞당김(pull-forward)은 다루지 않는다 (<a href="#K2">K2</a>).</li>
+<li><b>관측되지 않은 교란에 대한 민감도 분석이 없다.</b> 기존 다중처치 기법(GPS-IPW, BART 등)과 부분선형 설정을 직접 비교한 실험도 없다. §6.1은 nuisance 학습기끼리만 비교한다.</li>
+<li><b>시뮬레이션 설정이 하나뿐이다.</b> 설정 A 시뮬레이션은 n=1000, 처치 2개짜리 단일 설정이다. 처치 수, 상호작용 수, 겹침 정도를 바꿨을 때는 검증하지 않았다.</li>
+<li>결과는 연속형 Y만 다룬다. 0이 많은 판매 수량 같은 결과에는 변환이나 집계가 필요하다.</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>원문: <a href="papers/sota/C3_DML_Multiple_Treatments_2505.12617.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2505.12617">arXiv:2505.12617</a> · <a href="https://github.com/qingyan16">저자 코드</a></li>
+<li>원본 노트: <a href="papers/notes/C3_DML_Multiple_Treatments.md">정독 카드</a> · <a href="papers/notes/explain/C3.md">해설</a></li>
+<li>프로젝트 사용처: <a href="방법론_확정.md">방법론_확정.md</a> D5 · D6 · D14 · D20</li>
+<li>구현: <a href="https://docs.doubleml.org/">DoubleML</a> · <a href="https://econml.azurewebsites.net/">EconML</a></li>
+<li>함께 볼 논문: <a href="#D1">D1 DoorDash Causal ML</a> · Robinson (1988) partialling-out</li>
+</ul>
+</section>
+</article>

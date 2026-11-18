@@ -1,0 +1,96 @@
+<article data-id="K5" data-title="수익·최적화·잠식" data-group="0">
+<section data-sec="meta">
+<h1>K5. 수익·최적화·잠식</h1>
+<p class="byline">⓪ 기본지식 · ③ 수익·최적화·잠식 묶음의 전제</p>
+<dl class="meta-grid">
+<dt>다루는 개념</dt><dd>증분 매출 vs 증분 이익 · ROI·ΔROI·손익분기 · 예산 제약 배분 · 정수계획(ILP)·LP 완화·greedy · Lagrangian 쌍대 · predict-then-optimize·regret · 0이 많은 결과(hurdle, Tweedie) · 잠식·spillover · 구매 앞당김·사재기·bump 분해</dd>
+<dt>나오는 논문</dt><dd><a href="#P4">P4</a> · <a href="#P1">P1</a> · <a href="#P2">P2</a> · <a href="#D1">D1</a> · <a href="#R1">R1</a></dd>
+</dl>
+</section>
+
+<section data-sec="summary">
+<h2>한 줄로</h2>
+<p>효과를 알아도 의사결정은 끝나지 않는다. <b>이익</b>으로 바꾸고(비용·마진), <b>예산 안에서</b> 어디에 줄지 풀어야 한다(최적화). 그리고 행사 판매 증가에는 <b>남에게서 뺏어 온 몫</b>(잠식)과 <b>미래에서 당겨 온 몫</b>(구매 앞당김)이 섞여 있다.</p>
+</section>
+
+<section data-sec="c-profit">
+<h2>증분 매출 vs 증분 이익</h2>
+<ul>
+<li><b>증분(incremental)</b>: 처치가 없었을 때 대비 늘어난 양. 인과효과와 같은 말.</li>
+<li>판매량이 늘어도 이익은 줄 수 있다 — 할인액·증정 원가가 증분 마진보다 크면.
+<div class="tex display" data-tex="\Delta\text{이익}=\Delta\text{수량}\times\text{단위 마진(할인 후)}-\text{기존 판매분에 준 할인}">...</div></li>
+<li><b>ROI</b> = 증분 이익 / 비용. <a href="#P1">P1</a>의 <b>ΔROI</b> = Σ증분 GMV / Σ보조금 비용. 손익분기는 ΔROI = 1/수수료율(마진율).</li>
+<li><b>판매량의 기계적 증가</b>: 1+1처럼 무료분이 수량에 포함되면, 손님이 그대로여도 수량은 두 배가 된다. 수량·매출·이익을 따로 봐야 한다 (<a href="#R1">R1</a> 예시).</li>
+<li><b>경제적 등가</b>: 증량 x%는 할인 x/(1+x)와 단위가격이 같다 (<a href="#R1">R1</a>). 형식(증정 vs 할인)의 효과를 보려면 등가끼리 비교.</li>
+</ul>
+</section>
+
+<section data-sec="c-alloc">
+<h2>예산 제약 배분과 정수계획(ILP)</h2>
+<p>각 대상 i에 처치 수준 d 중 하나를 고르는 이진 변수 <span class="tex" data-tex="\pi_{i,d}\in\{0,1\}">\pi_{i,d}\in\{0,1\}</span>를 두고:</p>
+<div class="tex display" data-tex="\max_\pi\sum_i\sum_d\pi_{i,d}\,\hat\tau_{i,d}\quad\text{s.t.}\quad\sum_i\sum_d\pi_{i,d}\,c_{i,d}\le B,\quad\sum_d\pi_{i,d}=1">...</div>
+<ul>
+<li><b>ILP(정수선형계획)</b>: 변수가 정수(0/1)이고 목적·제약이 선형인 최적화. 정확하지만 대상이 많으면 느리다 (<a href="#P4">P4</a> 부록 F.2).</li>
+<li><b>LP 완화(relaxation)</b>: 0/1 대신 0~1 실수를 허용해 푼다. 빠르고 ILP 해의 상한을 준다.</li>
+<li><b>Greedy 휴리스틱</b>: 효과/비용 순으로 정렬해 예산이 찰 때까지 배정. 빠르지만 추가 제약(공정성, 재고)을 넣기 어렵다.</li>
+<li>선형이면 어떤 제약도 추가 가능 — 재고, 최소 마진, 카테고리별 상한 (<a href="#P4">P4</a> §2.3.4).</li>
+</ul>
+</section>
+
+<section data-sec="c-lagrange">
+<h2>Lagrangian 쌍대 (예산을 "가격"으로 바꾸기)</h2>
+<p>예산 제약을 벌점으로 목적함수에 넣는다:</p>
+<div class="tex display" data-tex="\max_\pi\sum_i\big[\hat\tau_i(\pi_i)-\lambda\,c_i(\pi_i)\big]">\max_\pi\sum_i[\hat\tau_i(\pi_i)-\lambda c_i(\pi_i)]</div>
+<p>λ는 "비용 1원의 가치(그림자 가격)". λ가 고정되면 각 대상이 <b>따로</b> 최선의 처치를 고르면 되므로 수백만 명도 빠르다. 예산을 딱 맞추는 λ를 이분 탐색으로 찾는다 (<a href="#P1">P1</a> §4.4: N=10⁶에서 0.127초). <a href="#D1">D1</a>의 Reward = τ − λc도 같은 구조다.</p>
+</section>
+
+<section data-sec="c-pto">
+<h2>Predict-then-optimize와 regret</h2>
+<ul>
+<li><b>Predict-then-optimize</b>: 효과를 먼저 예측(1단계)하고 그 예측을 입력으로 최적화(2단계). 모듈이 분리돼 what-if(예산 바꾸기)에서 최적화만 다시 돌리면 된다.</li>
+<li><b>Regret</b>: 진짜 효과로 최적화했을 때의 가치 − 예측으로 정한 배분의 실제 가치. 작을수록 좋다. 진짜 효과를 알아야 계산 가능 (<a href="#P4">P4</a> Eq. 23).</li>
+<li><b>Decision-focused learning</b>: 예측 오차 대신 결정 품질(regret)을 직접 줄이도록 학습하는 접근.</li>
+<li>예산을 다 쓰는 게 최적이 아닐 수 있다 — 효과 곡선이 비단조면 과처치가 손해 (<a href="#P4">P4</a> §5.3.1).</li>
+</ul>
+</section>
+
+<section data-sec="c-zero">
+<h2>0이 많은 결과 — hurdle 분해와 Tweedie</h2>
+<ul>
+<li><b>Zero-inflation</b>: 대부분 0이고 일부만 큰 값(안 산 사람 다수, 산 사람의 금액은 꼬리가 김). 평균 회귀가 불안정해진다.</li>
+<li><b>Hurdle / two-part 모형</b>: "샀는가(0/1)" × "샀다면 얼마"로 나눠 각각 모델링해 곱한다.
+<div class="tex display" data-tex="E[Y]=P(Y>0)\cdot E[Y\mid Y>0]">E[Y]=P(Y&gt;0)\cdot E[Y\mid Y&gt;0]</div>
+(<a href="#P1">P1</a> 깔때기 분해). 분산도 둘로 나뉜다: <span class="tex" data-tex="\mathrm{Var}(Y)=p\sigma_v^2+p(1-p)\mu_v^2">\mathrm{Var}(Y)=p\sigma_v^2+p(1-p)\mu_v^2</span>.</li>
+<li>주의: "샀다면 얼마"의 처치 효과는 단독으로 인과효과가 아니다 — 처치가 "산 사람" 구성 자체를 바꾸기 때문 (<a href="#K1">K1</a> bad control).</li>
+<li><b>Tweedie 분포 손실</b>: 0에 확률 질량이 있고 양수 쪽은 연속인 분포(1&lt;p&lt;2). 0 많은 매출을 한 모델로 직접 다룬다 (<a href="#P2">P2</a> §3.5, LightGBM objective='tweedie').</li>
+</ul>
+</section>
+
+<section data-sec="c-spill">
+<h2>잠식(cannibalization)과 spillover — SUTVA 위반</h2>
+<ul>
+<li><b>잠식</b>: 처치한 품목·셀러의 증가분이 옆 품목·셀러에서 옮겨 온 몫. 품목 lift는 커 보여도 카테고리·플랫폼 총량은 덜 늘거나 줄 수 있다.</li>
+<li><b>Spillover(파급)</b>: 반대로 옆에도 판매를 늘리는 효과(동반 구매).</li>
+<li><b>총 효과 = 자기 효과 + 교차효과</b> (<a href="#P2">P2</a> Eq.5). 잠식률 <span class="tex" data-tex="g=(\text{품목 lift 합}-\text{카테고리 lift})/\text{품목 lift 합}">g=...</span>.</li>
+<li>대조군이 같은 카테고리에 있으면 대조군 판매가 잠식으로 줄어 효과가 부풀려진다 → 다른 카테고리 대조군으로 민감도 확인.</li>
+</ul>
+</section>
+
+<section data-sec="c-time">
+<h2>구매 앞당김, 사재기, bump 분해</h2>
+<ul>
+<li><b>구매 앞당김(pull-forward)·사재기(stockpiling)</b>: 행사 때 미래 수요를 미리 사 둠. 행사 후 판매가 평소보다 떨어진다(<b>post-promotion dip</b>). 행사 기간 증가분만 보면 효과가 과대.</li>
+<li><b>Bump 분해</b>(Van Heerde et al. 2004): 행사 기간 증가분 = 브랜드 전환(잠식) + 시점 이동(앞당김) + 카테고리 확장(진짜 새 수요). 증가분이 "어디서 왔나"를 나눠 보는 틀.</li>
+<li>이 시간적 잠식은 <a href="#P2">P2</a>가 다루지 않는다고 명시(§7). DiD 쪽에서는 행사 종료 후 구간 효과로 따로 본다 (<a href="#C6">C6</a> Design 2 해석, 이월효과는 <a href="#K2">K2</a>).</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>이전: <a href="#K4">K4 이질적 효과와 Uplift</a> · 다음: <a href="#K6">K6 시계열 예측</a></li>
+<li>R2 Van Heerde et al. (2004): <a href="papers/notes/explain/R2.md">해설</a> · <a href="https://doi.org/10.1287/mksc.1040.0061">DOI</a></li>
+<li>솔버: <a href="https://coin-or.github.io/pulp/">PuLP</a> · <a href="https://developers.google.com/optimization">OR-Tools</a></li>
+</ul>
+</section>
+</article>

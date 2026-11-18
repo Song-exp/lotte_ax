@@ -1,0 +1,80 @@
+<article data-id="K4" data-title="이질적 효과와 Uplift" data-group="0">
+<section data-sec="meta">
+<h1>K4. 이질적 효과와 Uplift 모델링</h1>
+<p class="byline">⓪ 기본지식 · ② 처치 유형, ③ 수익·최적화 묶음의 전제</p>
+<dl class="meta-grid">
+<dt>다루는 개념</dt><dd>CATE·HTE · 메타러너(S/T/X/DR) · causal forest · 다중 arm·연속 처치·dose-response · 상호작용(시너지) · uplift 평가(uplift curve, Qini, AUUC, PEHE, MISE) · in-sample vs out-of-sample · conformal 예측 구간</dd>
+<dt>나오는 논문</dt><dd><a href="#D1">D1</a> · <a href="#C3">C3</a> · <a href="#P4">P4</a> · <a href="#P1">P1</a> · <a href="#P2">P2</a></dd>
+</dl>
+</section>
+
+<section data-sec="summary">
+<h2>한 줄로</h2>
+<p>평균 효과(ATE/ATT)는 "얼마나"만 알려 준다. <b>누구에게·어떤 처치를·얼마나 깊게</b> 줄지 정하려면 단위 특성별 효과(CATE)가 필요하고, 그 추정 모델을 <b>uplift 모델</b>이라 부른다. 진짜 효과를 모르니 평가는 <b>순위가 맞는지</b>(Qini·AUUC)로 한다.</p>
+</section>
+
+<section data-sec="c-cate">
+<h2>CATE와 이질적 처치효과(HTE)</h2>
+<p><span class="tex" data-tex="\tau(x)=E[Y(1)-Y(0)\mid X=x]">\tau(x)=E[Y(1)-Y(0)\mid X=x]</span> — 특성 x인 단위들의 평균 효과. 효과가 단위마다 다르다는 것을 <b>이질적 처치효과(heterogeneous treatment effect, HTE)</b>라고 한다.</p>
+<p class="note">예: 같은 1+1 행사도 신상품에서는 +80, 오래된 상품에서는 +10일 수 있다. 평균 +45만 알면 어디에 행사를 걸지 정할 수 없다.</p>
+<p><b>Uplift</b>는 마케팅에서 CATE를 부르는 이름이다 — "이 처치로 이 대상의 결과가 얼마나 올라가나". <b>Uplift 모델링</b> = CATE를 예측하고 그 순서대로 처치를 배분하는 것 (<a href="#P4">P4</a> Definition 1은 이를 "제약 하 배분 최적화"로 재정의).</p>
+</section>
+
+<section data-sec="c-meta">
+<h2>메타러너와 causal forest</h2>
+<ul>
+<li><b>S-learner</b>: 처치 T를 피처 하나로 넣은 모델 하나 <span class="tex" data-tex="\hat\mu(x,t)">\hat\mu(x,t)</span>를 학습, <span class="tex" data-tex="\hat\mu(x,1)-\hat\mu(x,0)">\hat\mu(x,1)-\hat\mu(x,0)</span>. 단순하지만 모델이 T를 무시하면 효과가 0 쪽으로 쏠린다. <a href="#D1">D1</a>에서 in-sample Qini 31.81% → out-of-sample 0.49%로 과적합.</li>
+<li><b>T-learner</b>: 처치군·통제군에 모델을 따로 학습, 예측 차이. 각 그룹 표본이 작으면 잡음이 크다.</li>
+<li><b>X-learner</b>: T-learner의 결과로 각 단위의 가상 효과를 만들고, 그것을 다시 학습해 성향점수로 섞는다. 그룹 크기가 불균형할 때 유리.</li>
+<li><b>DR-learner</b>: AIPW 형태의 pseudo-outcome(<a href="#K3">K3</a>)을 만들어 X에 회귀. 이중강건.</li>
+<li><b>Causal forest</b>: 나무를 "효과가 다른 집단"으로 갈라지게 학습하는 랜덤 포레스트. 신뢰구간을 낼 수 있다. EconML의 CausalForestDML은 DML 잔차 위에서 숲을 학습한다.</li>
+</ul>
+</section>
+
+<section data-sec="c-treat">
+<h2>처치의 종류 — 이진, 다중 arm, 연속</h2>
+<ul>
+<li><b>이진(binary)</b>: 행사 함/안 함.</li>
+<li><b>다중 arm (multi-valued, multi-arm)</b>: K개 처치 중 하나 — <span class="tex" data-tex="t\in\{0,1,\dots,K\}">t\in\{0,1,\dots,K\}</span>, arm별 효과 <span class="tex" data-tex="\tau_k(x)=E[Y(k)-Y(0)\mid x]">\tau_k(x)</span>. 무료배송 / 금액 할인 / 1+1처럼 질적으로 다른 처치 (<a href="#D1">D1</a> Case 1, <a href="#P1">P1</a> tier).</li>
+<li><b>연속(continuous) 처치</b>: 할인율처럼 강도가 연속. 강도별 결과 곡선을 <b>dose-response</b>, 단위별로는 <b>CADR</b> <span class="tex" data-tex="\mu(s,x)=E[Y(s)\mid X=x]">\mu(s,x)=E[Y(s)\mid X=x]</span>라 부른다 (<a href="#P4">P4</a>). 그대로는 식별이 어려워 "효과가 강도에 선형" <span class="tex" data-tex="\tau(t,x)=\tau(x)\cdot t">\tau(t,x)=\tau(x)\cdot t</span> 같은 가정을 두기도 한다 (<a href="#D1">D1</a>). 곡선이 <b>비단조</b>(너무 깊은 할인에서 오히려 감소)일 수 있다 (<a href="#P4">P4</a>).</li>
+<li><b>구간화</b>: 연속 강도를 몇 개 구간(&lt;15%, 15–30%, 30%+)으로 나눠 다중 arm처럼 다룬다 (<a href="#P4">P4</a> δ개 bin).</li>
+</ul>
+</section>
+
+<section data-sec="c-interaction">
+<h2>상호작용 (시너지)</h2>
+<p>두 처치를 함께 줬을 때 효과가 각각의 합과 다른 정도.</p>
+<div class="tex display" data-tex="Y=\theta_1A_1+\theta_2A_2+\theta_3A_1A_2+g(X)+\varepsilon">Y=\theta_1A_1+\theta_2A_2+\theta_3A_1A_2+g(X)+\varepsilon</div>
+<p><span class="tex" data-tex="\theta_3>0">\theta_3&gt;0</span>이면 시너지, &lt;0이면 상쇄. 추정하려면 <b>둘 다 걸린 관측이 충분</b>해야 한다(positivity). 결과는 계수표가 아니라 "할인만 / 증정만 / 둘 다" 조합별 효과표로 읽는다 (<a href="#C3">C3</a> Table 4).</p>
+</section>
+
+<section data-sec="c-eval">
+<h2>Uplift 모델 평가 — 진짜 효과를 모를 때</h2>
+<ul>
+<li><b>PEHE</b> <span class="tex" data-tex="\sqrt{\tfrac1n\sum(\hat\tau(x_i)-\tau(x_i))^2}">\sqrt{\tfrac1n\sum(\hat\tau(x_i)-\tau(x_i))^2}</span>, <b>MISE</b>(곡선 전체의 제곱오차 적분): 진짜 효과를 아는 <b>합성·semi-synthetic 데이터</b>에서만 계산 가능 (<a href="#P1">P1</a> Table 4, <a href="#P4">P4</a> Table 3).</li>
+<li><b>Uplift curve / Qini curve</b>: 예측 uplift가 큰 순서로 대상을 정렬하고, 상위 k%에 처치했을 때 실제 증분(처치군 − 통제군 결과 차이)이 얼마나 쌓이는지 그린 곡선. 무작위 순서 대비 위로 많이 뜰수록 좋다. 실제 증분을 재려면 그 구간 안에 <b>처치·통제가 무작위로 섞여 있어야</b> 한다(RCT 로그).</li>
+<li><b>AUUC / Qini 계수</b>: 그 곡선 아래 면적(무작위 대비). <b>Uplift@k</b>: 상위 k% 지점의 증분.</li>
+<li><b>예측 정확도 ≠ 배분 품질</b>: 오차가 작은 모델이 순위·고효과 구간을 틀려 배분은 더 못할 수 있다 (<a href="#P4">P4</a> 예시, Table 3).</li>
+<li><b>In-sample vs out-of-sample</b>: 학습 데이터 성능은 과적합을 숨긴다. 반드시 새 데이터로 평가 (<a href="#D1">D1</a> Table 1).</li>
+</ul>
+</section>
+
+<section data-sec="c-conformal">
+<h2>Conformal 예측 구간</h2>
+<ul>
+<li><b>Split conformal</b>: 보정용(calibration) 데이터의 예측 오차 분포에서 분위수를 잡아, 새 예측에 "이 구간 안에 들어갈 확률 ≥ 1−α"인 구간을 붙인다. 모델 종류와 무관하게 쓸 수 있지만 <b>교환가능성</b>(데이터 순서를 섞어도 분포가 같음)이 전제다 — 시계열·패널에서는 깨지기 쉽다.</li>
+<li><b>CQR</b>(conformalized quantile regression): 분위수 회귀로 만든 구간을 conformal로 보정.</li>
+<li><b>Coverage</b>: 실제로 구간이 참값을 덮은 비율. 명목(예: 90%)보다 높으면 보수적, 낮으면 과신.</li>
+<li><b>Bonferroni</b>: 두 구간을 각각 α/2로 만들면 둘이 동시에 맞을 확률 ≥ 1−α.</li>
+<li><b>LCB</b>(하한) 기반 배분: "효과 하한이 큰 대상부터" — 보수적이지만 0이 많은 자료에선 모두 무처치로 무너질 수 있다 (<a href="#P1">P1</a> §5.5).</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>이전: <a href="#K3">K3 추정량과 추론</a> · 다음: <a href="#K5">K5 수익·최적화·잠식</a></li>
+<li>구현 문서: <a href="https://econml.azurewebsites.net/">EconML</a> · <a href="https://www.uplift-modeling.com/">scikit-uplift</a> · <a href="https://mapie.readthedocs.io/">MAPIE (conformal)</a></li>
+</ul>
+</section>
+</article>

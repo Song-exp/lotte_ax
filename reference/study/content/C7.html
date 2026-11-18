@@ -1,0 +1,225 @@
+<article data-id="C7" data-title="Stacked DiD (보정 가중치)" data-group="1">
+<section data-sec="meta">
+<h1>Stacked Difference-in-Differences</h1>
+<p class="byline">Wing, Freedman &amp; Hollingsworth · NBER Working Paper 32054 (Jan 2024, 미심사 — p.1)</p>
+<div class="gist"><p class="gist-label">한눈에 — 이 논문은</p>
+<p>시작 시점별로 "처치군 + 깨끗한 대조군" 작은 실험을 만들어 쌓고 회귀를 한 번 돌리는 stacked DiD는, 처치군은 처치 품목 수 비중으로, 대조군은 대조 품목 수 비중으로 서로 다르게 섞여서 효과가 틀리고 가짜 사전추세까지 생긴다. 이 논문은 대조군에 Q 가중치를 곱해 대조군도 처치 품목 수 비중으로 섞이게 맞추면, 회귀 결과가 "코호트별 효과를 처치 품목 수로 가중평균한 값"과 정확히 같아진다는 것을 증명했다. 여기에 모든 시점에 같은 코호트만 들어가도록 창을 고정해서, 코호트 구성이 바뀌어 생기는 착시도 막는다.</p></div>
+<dl class="meta-grid">
+<dt>원문</dt><dd><a href="papers/sota/C7_Stacked_DiD_Wing2024.pdf">로컬 PDF</a> · <a href="https://www.nber.org/papers/w32054">NBER</a> · <a href="https://github.com/hollina/stacked-did-weights">코드</a></dd>
+<dt>우선순위</dt><dd>🔥 필독</dd>
+<dt>먼저 볼 것</dt><dd><a href="#K2">K2 DiD·패널</a> (TWFE 문제, clean control, event time)</dd>
+</dl>
+<details class="src-detail"><summary>원문 세부</summary>
+<p><b>확인 수준</b>: 부분 확인. pypdf 텍스트 추출로 §1–7·App. A 전문, Table 1–5·A1–A2를 확인했다. Figure 1·2 이미지는 못 봤다(축 라벨·본문 설명만). 수식은 추출 텍스트에서 재구성해 기호 깨짐이 있으므로 p.17 식은 원문을 눈으로 확인하길 권한다.</p>
+</details>
+</section>
+
+<section data-sec="problem">
+<h2>문제 — 기존 방법은 왜 문제인가</h2>
+<p>시작 시점이 단위마다 다를 때(staggered adoption) TWFE는 <b>이미 처치 중인 단위를 대조군으로 쓰는 비교</b>를 몰래 섞는다. 효과가 시간에 따라 변하면 이 비교가 틀린 값(음수까지)을 내서, 회귀 계수가 해석할 수 없는 평균이 된다 (§1, p.3 · 자세한 설명은 <a href="#K2">K2</a>).</p>
+<p>이를 피하려고 쓰이던 것이 stacked DiD다 (Cengiz et al. 2019 등).</p>
+<ol>
+<li><b>사건마다 작은 실험(sub-experiment)을 만든다.</b> "그 시점에 시작한 단위 + 그 기간 내내 처치가 없는 깨끗한 대조군(clean control)"을 묶고, 시작 전후 정해진 구간만 잘라 낸다.</li>
+<li><b>작은 실험들을 위아래로 쌓는다(stack).</b></li>
+<li>쌓은 데이터에 <b>회귀를 한 번</b> 돌린다.</li>
+</ol>
+<p>각 작은 실험 안에서는 깨끗한 대조군만 쓰니 TWFE의 문제는 피한다. 그런데 두 가지가 비어 있었다 (§1 p.3–4, §3 p.9–10).</p>
+<ul>
+<li><b>① 그 회귀가 무엇의 평균인지(estimand) 증명된 적이 없다.</b> 계수 하나가 나오는데, 그게 "처치 단위들의 평균 효과"인지 다른 무엇인지 아무도 유도하지 않았다. 이 논문이 유도해 보니 실제로 <b>틀린 값</b>이 섞인다(아래).</li>
+<li><b>② event time마다 평균에 들어가는 코호트가 바뀐다(compositional change).</b> 예(가상): 데이터가 6주차에 끝나면 3주차 시작 코호트 A는 e=0~3까지, 5주차 시작 코호트 B는 e=0~1까지만 관측된다. A 효과가 늘 +50, B가 늘 +10이어도 e=0·1의 평균은 30, e=2·3은 A만 남아 50이 된다. 그래프는 "효과가 커진다"처럼 보이지만 <b>평균 내는 대상이 바뀐 착시</b>다.</li>
+</ul>
+
+<h3>왜 그냥 쌓으면 틀리나 (§5.2, p.15–16)</h3>
+<p>예(가상, 아래 "쉬운 예시"에서 전부 계산): 3월에 시작한 실험은 처치 80개·대조 20개, 6월 실험은 처치 20개·대조 80개라고 하자. 쌓으면 <b>처치군은 3월 실험이 대부분</b>, <b>대조군은 6월 실험이 대부분</b>이 된다. 3월은 원래 수요가 오르고 6월은 내리는 시기라면, 처치군과 대조군의 "원래 추세"가 다르게 평균된다. 각 실험 안에서는 평행추세가 성립하는데도, 합쳐 놓으면 계절 차이가 효과로 둔갑한다. 진짜 효과 30이 42로 나온다.</p>
+<p>논문은 이를 식으로 보였다.</p>
+<div class="tex display" data-tex="\begin{aligned}\text{DID}^{stack}_e=\theta_e&amp;+\sum_{j}\frac{N^D_j}{N^D}E[\Delta Y(0)\mid D=1,a=j]\\&amp;-\sum_{j}\frac{N^C_j}{N^C}E[\Delta Y(0)\mid D=0,a=j]\end{aligned}">\text{DID}^{stack}_e=...</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="\text{DID}^{stack}_e">\text{DID}^{stack}_e</span></td><td>그냥 쌓은 회귀가 event time e에서 내는 값</td></tr>
+<tr><td><span class="tex" data-tex="\theta_e">\theta_e</span></td><td>구하고 싶은 진짜 효과 (아래 방법 3)</td></tr>
+<tr><td><span class="tex" data-tex="j">j</span></td><td>작은 실험 번호 (예: 3월 실험, 6월 실험)</td></tr>
+<tr><td><span class="tex" data-tex="N^D_j/N^D">N^D_j/N^D</span></td><td>전체 처치 단위 중 실험 j의 처치 단위 비중 (3월 80%, 6월 20%)</td></tr>
+<tr><td><span class="tex" data-tex="N^C_j/N^C">N^C_j/N^C</span></td><td>전체 대조 단위 중 실험 j의 대조 단위 비중 (3월 20%, 6월 80%)</td></tr>
+<tr><td><span class="tex" data-tex="E[\Delta Y(0)\mid D=1,a=j]">E[\Delta Y(0)\mid D=1,a=j]</span></td><td>실험 j의 처치 단위가 처치를 안 받았다면 보였을 변화 = 원래 추세</td></tr>
+<tr><td><span class="tex" data-tex="E[\Delta Y(0)\mid D=0,a=j]">E[\Delta Y(0)\mid D=0,a=j]</span></td><td>실험 j의 대조 단위의 원래 추세</td></tr>
+</tbody>
+</table>
+<p>읽는 법: <b>결과 = 진짜 효과 + (처치군 원래 추세를 처치 비중으로 평균) − (대조군 원래 추세를 대조 비중으로 평균)</b>. 실험마다 두 추세가 같아도(평행추세), 비중이 다르면 두 평균이 달라 뒤의 두 항이 지워지지 않는다 (p.16).</p>
+</section>
+
+<section data-sec="data">
+<h2>데이터</h2>
+<p>실제 정책 데이터 하나와, 정답을 심어 둔 시뮬레이션 두 개로 확인한다.</p>
+<ul>
+<li><b>실제 응용 — ACA 메디케이드 확대</b>: 주(state)마다 다른 해에 시행한 정책이 19–60세 무보험률에 준 효과. 시작 연도가 다른 작은 실험 4개를 쌓았다 (§6).</li>
+<li><b>시뮬레이션</b>: 실제 카운티 패널에 가짜 처치와 "경과 연수마다 커지는 효과"를 심어 5,000번 반복했다. 정답을 아니까 추정이 맞는지, 신뢰구간이 제대로 덮는지 잴 수 있다 (§5.4).</li>
+<li><b>부록 A</b>: 영아사망률 데이터에 일정한 효과(진짜 ATT −4.9)를 심어 비교했다.</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>응용: ACS 2011–2021, state×year로 집계. pre=3, post=2, sub-experiment 2014/15/16/19의 4개, 2020·2021은 trim, stacked N=600 (§6, Table 3–4, p.26–28).</li>
+<li>Monte Carlo: Medicare GV PUF, 2,724 county × 15년(2007–2021) 패널을 sampling frame으로, 18% 무작위 처치·3 cohort(2011/13/15), 효과 = 상수 + $20×경과년, pre=post=2, 5,000회, 클러스터 수 G∈{50…2500} (§5.4, Table 2, p.20–22).</li>
+<li>App. A: CDC Wonder 영아사망률 50주 1978–2020, 상수 효과 주입(진짜 ATT = −4.9), window −6..+10 (p.A1).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="method">
+<h2>방법</h2>
+<h3>1. 설정과 가정 (§2, p.4–5)</h3>
+<ul>
+<li><b>흡수적 처치</b>: 한 번 시작하면 연구 기간 끝까지 계속된다 ("treatment remains in place until the end of the study period", p.4). 켜졌다 꺼지는 처치는 다루지 않는다 (<a href="#K2">K2</a>).</li>
+<li><b>예상 효과 없음</b>: 시작 전에는 결과가 움직이지 않는다.</li>
+<li><b>평행추세</b>: 대조군 = 비교 시점 <span class="tex" data-tex="a+e">a+e</span>까지 아직 처치 안 된 단위(<span class="tex" data-tex="A_s &gt; a+e">A_s &gt; a+e</span>). never-treated와 not-yet-treated를 둘 다 포함한다. 여기서 <span class="tex" data-tex="A_s">A_s</span>는 단위 s의 시작 시점, <span class="tex" data-tex="a">a</span>는 그 작은 실험의 시작 시점, <span class="tex" data-tex="e">e</span>는 시작 후 경과 기간이다.</li>
+</ul>
+
+<h3>2. 고정 창과 trim — 문제 ② 해결 (§3, p.10–11)</h3>
+<p><b>뜻</b>: "시작 전 몇 기간 ~ 시작 후 몇 기간"을 볼지 창을 미리 고정하고(예: 전 3, 후 2), 그 창을 다 채울 수 있는 실험만 남긴다.</p>
+<p>거르는 조건은 두 가지다.</p>
+<ul>
+<li><b>IC1 — 창 전체가 데이터 안에</b>: 시작 시점이 너무 이르거나 늦어 창이 데이터 밖으로 삐져나가는 실험은 뺀다.</li>
+<li><b>IC2 — 깨끗한 대조군이 있음</b>: 창 끝까지 처치를 안 받는 대조 단위가 하나 이상 있어야 한다.</li>
+</ul>
+<p><b>왜</b>: 이렇게 남긴 실험 집합 <span class="tex" data-tex="\Omega">\Omega</span> 안에서는 모든 e에 같은 코호트가 들어간다. 문제 ②의 착시가 사라진다. 이를 <b>구성 균형(compositional balance)</b>이라고 부른다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>창 <span class="tex" data-tex="(\kappa_{pre},\kappa_{post})">(\kappa_{pre},\kappa_{post})</span>.</li>
+<li>IC1: <span class="tex" data-tex="T_{min}+pre+1\le a\le T_{max}-post-1">T_{min}+pre+1\le a\le T_{max}-post-1</span>.</li>
+<li>IC2: <span class="tex" data-tex="\sum_s 1(A_s &gt; a + post) \ge 1">\sum_s 1(A_s &gt; a + post) \ge 1</span>.</li>
+<li>Ω 안에서는 모든 e∈{−pre..post}, e≠−1에 대해 ATT(a,a+e)가 식별된다.</li>
+<li>Clean control 대안 정의 (p.11, App. A p.A1): never-treated만 / not-yet만 / <b>strict</b> <span class="tex" data-tex="A_s &gt; a + post + pre">A_s &gt; a + post + pre</span> (대조 단위의 사전 구간에도 처치가 없도록).</li>
+</ul>
+</details>
+
+<h3>3. 목표 — 처치 단위 수로 가중한 평균 효과 (식 2, §4 p.12)</h3>
+<p><b>뜻</b>: 코호트별 효과를 "그 코호트의 처치 단위가 몇 개인가" 비중으로 가중평균한다. 처치 단위 기준 평균이므로 ATT다.</p>
+<div class="tex display" data-tex="\theta_e=\sum_{a\in\Omega}ATT(a,a+e)\cdot\frac{N^D_a}{N^D_\Omega}">\theta_e=\sum_{a\in\Omega}ATT(a,a+e)\cdot\frac{N^D_a}{N^D_\Omega}</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="ATT(a,a+e)">ATT(a,a+e)</span></td><td>시점 a에 시작한 코호트의, 시작 e기간 후 평균 효과</td></tr>
+<tr><td><span class="tex" data-tex="N^D_a/N^D_\Omega">N^D_a/N^D_\Omega</span></td><td>남은 실험 전체 처치 단위 중 코호트 a의 비중</td></tr>
+</tbody>
+</table>
+<p>가중치가 e에 따라 바뀌지 않으므로, event study 그래프의 모양은 구성 변화가 아니라 효과 변화만 보여 준다. 사후 구간 요약은 사후 θ_e들의 단순평균이다 (p.12).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>대안 가중 (Table 1, p.13): 인구 가중, 표본 비중 가중(<span class="tex" data-tex="N^D_a+N^C_a">N^D_a+N^C_a</span>). θ_e는 convex combination(가중치가 모두 0 이상이고 합이 1인 평균)이다.</p>
+</details>
+
+<h3>4. 스택 만들기 (§5.1, p.14–15)</h3>
+<ol>
+<li>시작 시점 a마다 <b>처치 단위</b>(a에 시작)와 <b>대조 단위</b>(창 끝 이후에 시작하거나 끝까지 안 함)를 고른다.</li>
+<li>창 안의 기간만 남기고, 달력 시점 t를 <b>e = t − a</b>로 바꾼다. 그러면 모든 실험이 "시작 주 = 0"으로 정렬된다.</li>
+<li>세로로 이어 붙인다. 한 행 = (단위, 실험, e).</li>
+</ol>
+<p>같은 대조 단위가 여러 실험에 <b>중복</b>으로 들어갈 수 있다 (추론에서 처리, 아래 7).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p><span class="tex" data-tex="D^a_s = 1(A_s=a),\quad C^a_s = 1(A_s > a+post),\quad M^a_t = 1(a-pre-1 \le t \le a+post)">...</span>; <span class="tex" data-tex="I^a_{st} = M^a_t(D^a_s + C^a_s)">I^a_{st} = M^a_t(D^a_s + C^a_s)</span>. 각 a마다 subset → <span class="tex" data-tex="e = t-a">e = t−a</span>로 재색인 → 수직 concat.</p>
+</details>
+
+<h3>5. 보정 가중치 Q — 문제 ① 해결 (§5.3, p.17)</h3>
+<p><b>뜻</b>: 처치 단위는 가중치 1. 대조 단위는 "그 실험이 처치군에서 차지하는 비중 ÷ 대조군에서 차지하는 비중"을 곱한다.</p>
+<div class="tex display" data-tex="Q_{sa}=\begin{cases}1 & D_{sa}=1\\ \dfrac{N^D_a/N^D_\Omega}{N^C_a/N^C_\Omega} & D_{sa}=0\end{cases}">Q_{sa}=...</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="D_{sa}">D_{sa}</span></td><td>실험 a에서 단위 s가 처치 단위면 1, 대조 단위면 0</td></tr>
+<tr><td><span class="tex" data-tex="N^D_a/N^D_\Omega">N^D_a/N^D_\Omega</span></td><td>실험 a가 처치군 전체에서 차지하는 비중</td></tr>
+<tr><td><span class="tex" data-tex="N^C_a/N^C_\Omega">N^C_a/N^C_\Omega</span></td><td>실험 a가 대조군 전체에서 차지하는 비중</td></tr>
+</tbody>
+</table>
+<p><b>왜 되나</b>: 앞의 식에서 문제는 두 추세가 서로 다른 비중으로 평균된다는 것이었다. Q를 곱하면 대조군 쪽에서도 실험 a의 비중이 <span class="tex" data-tex="N^D_a/N^D_\Omega">N^D_a/N^D_\Omega</span>, 즉 처치군과 같아진다. 같은 비중이면 실험별 원래 추세가 정확히 상쇄되고 <span class="tex" data-tex="\text{DID}_{ws,e}=\theta_e">\text{DID}_{ws,e}=\theta_e</span>가 된다. 예시: 3월 실험은 처치 80%·대조 20%라 대조 가중 4, 6월 실험은 20%·80%라 0.25.</p>
+
+<h3>6. 가중 회귀 (식 3, p.18)</h3>
+<div class="tex display" data-tex="Y_{sae}=\alpha_0+\alpha_1D_{sa}+\sum_{h\ne-1}\left[\lambda_h1(e=h)+\delta_hD_{sa}1(e=h)\right]+U_{sae}">Y_{sae}=...</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="Y_{sae}">Y_{sae}</span></td><td>실험 a 안에서 단위 s의 e시점 결과</td></tr>
+<tr><td><span class="tex" data-tex="\alpha_1 D_{sa}">\alpha_1 D_{sa}</span></td><td>처치 단위와 대조 단위의 원래 수준 차이</td></tr>
+<tr><td><span class="tex" data-tex="1(e=h)">1(e=h)</span></td><td>지금 행이 e=h 시점이면 1</td></tr>
+<tr><td><span class="tex" data-tex="\lambda_h">\lambda_h</span></td><td>e=h 시점에 모두가 같이 겪은 변화 (대조군 추세)</td></tr>
+<tr><td><span class="tex" data-tex="\delta_h">\delta_h</span></td><td>e=h 시점의 처치 효과 — event study 그래프에 찍히는 값</td></tr>
+<tr><td><span class="tex" data-tex="h\ne-1">h\ne-1</span></td><td>시작 직전(e=−1)을 기준점으로 삼아 뺀다</td></tr>
+</tbody>
+</table>
+<p>이 회귀를 <b>Q 가중</b>(WLS)으로 돌리면 <span class="tex" data-tex="\delta_e=\theta_e">\delta_e=\theta_e</span>. 사후 평균은 사후 δ들을 평균 내서 구한다. 주의: "처치×사후" 더미 하나로 돌리는 단순 회귀는 <b>다른 값</b>이 나온다 (p.19).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>사후 평균: δ의 선형결합(lincom/marginaleffects, fn 7) 또는 재모수화(post 지표 하나 + pre 지표들, p.19) — 둘 다 같은 점추정·SE. 단순 treat×post(pre 평균을 baseline) 회귀만 다르다.</li>
+<li>Stacked FE식(식 4: 단위×실험 FE + 실험×e FE)은 비가중이면 편향, Q 가중하면 FE가 불필요해지며 식 3과 같다 (§5.5, p.23–26; Table 5 col 2 = col 4).</li>
+</ul>
+</details>
+
+<h3>7. 신뢰구간 (§5.4, p.20–23)</h3>
+<p>같은 단위가 여러 실험에 중복 등장하므로 행끼리 독립이 아니다. 그래서 <b>단위 클러스터 표준오차</b>를 쓴다 (<a href="#K3">K3</a>). 같은 단위가 어떤 실험에선 대조, 다른 실험에선 처치로 나와도 식별에는 문제가 없고 의존성만 생기며, 단위 클러스터로 처리된다 (p.20).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>unit(group) 클러스터 권장 — 실험 간 중복·재사용 의존성 허용. unit×실험 클러스터도 MC에서 거의 동일. wild/block bootstrap 등 표준 대안 가능 (p.23).</p>
+</details>
+</section>
+
+<section data-sec="example">
+<h2>쉬운 예시 (가상) — 시작 월 두 개</h2>
+<p>작은 실험 2개, 진짜 효과는 둘 다 주당 +30개.</p>
+<table>
+<thead><tr><th>작은 실험</th><th>처치 품목 수</th><th>대조 품목 수</th><th>원래 추세 (e=−1→+1)</th><th>사전 추세 (e=−4→−1)</th></tr></thead>
+<tbody>
+<tr><td>3월 시작 (봄 수요 상승)</td><td>80</td><td>20</td><td>+10</td><td>+4</td></tr>
+<tr><td>6월 시작 (수요 하락)</td><td>20</td><td>80</td><td>−10</td><td>−4</td></tr>
+</tbody>
+</table>
+<ol>
+<li><b>실험별로 따로 DiD</b>: 3월 (10+30) − 10 = 30, 6월 (−10+30) − (−10) = 30. 목표 θ = <b>30</b>.</li>
+<li><b>그냥 쌓아서 계산</b>: 처치군 평균 변화 = (80×40 + 20×20)/100 = 36. 대조군 평균 변화 = (20×10 + 80×(−10))/100 = −6. 추정치 = 36 − (−6) = <b>42</b>. 12만큼 과대.</li>
+<li><b>가짜 사전추세</b>: 사전 구간은 효과가 0이어야 하는데, 처치군 (80×4 + 20×(−4))/100 = 2.4, 대조군 (20×4 + 80×(−4))/100 = −2.4. e=−4 계수(e=−1 대비)는 −2.4 − 2.4 = <b>−4.8</b>. 평행추세가 깨진 것처럼 보인다.</li>
+<li><b>Q 가중</b>: 처치·대조 모두 총 100개라 <span class="tex" data-tex="N^D_\Omega=N^C_\Omega=100">N^D_\Omega=N^C_\Omega=100</span>. 3월 대조 Q = (80/100)/(20/100) = 4, 6월 대조 Q = (20/100)/(80/100) = 0.25. 가중 대조군 평균 = (20×4×10 + 80×0.25×(−10)) / (20×4 + 80×0.25) = 600/100 = 6. 추정치 = 36 − 6 = <b>30</b>. 사전 구간도 (20×4×4 + 80×0.25×(−4))/100 = 2.4로 처치군과 같아져 사전 계수 <b>0</b>.</li>
+</ol>
+<p>처치군은 3월 실험(봄 상승)에, 대조군은 6월 실험(하락)에 쏠려 있었다. 그래서 계절 추세 차이가 효과와 사전추세로 둔갑했다. Q는 대조군의 쏠림을 처치군과 똑같이 맞춰서 이 차이를 지운다.</p>
+</section>
+
+<section data-sec="findings">
+<h2>핵심 발견</h2>
+<ul>
+<li><b>그냥 쌓으면 가짜 사전추세가 실제로 나온다.</b> ACA 응용에서 비가중 사전 계수는 −1.38, −1.11로 유의해 평행추세가 깨진 것처럼 보였지만, Q 가중하면 −0.10, −0.30으로 유의하지 않았다. 사후 평균 효과도 −3.97 → −2.19로 달라졌다 (Table 5 col 1–2, p.29).</li>
+<li><b>Q 가중 결과 = 실험별 효과를 처치 비중으로 손으로 가중합한 값.</b> 정확히 일치했다 (Table 4 col 5, p.28). 목표 θ를 제대로 계산한다는 확인이다.</li>
+<li><b>고정효과를 잔뜩 넣는다고 해결되지 않는다.</b> 비가중 FE식이 ACA에선 우연히 가까웠지만(−2.22 vs −2.19), 영아사망 예시에서는 비가중 −4.0, Q 가중 −4.7(진짜 −4.9)이었다 (Table 5 col 3–4, Table A1 p.A3).</li>
+<li><b>대조군 정의보다 가중이 중요하다.</b> clean control을 not-yet 전체 / strict / never-only로 바꿔도 Q 가중 추정치는 −4.7로 같았고, 비가중은 모두 −4.0~−4.1로 편향됐다 (Table A2, p.A4).</li>
+<li><b>신뢰구간</b>: 클러스터가 100개 이상이면 제대로 작동했다 (Table 2).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>ACA 가중 사전 계수 −0.102, −0.303 (Table 5 col 2).</li>
+<li>비가중 FE는 코호트 간 처치 비중이 일정할 때만 convex (p.25–26).</li>
+<li>MC: 클러스터 수 ≥ 100이면 단위·단위×실험 클러스터 모두 기각률 ≈ .05, G=50에서 .06–.08 (Table 2, p.21–22).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="limits">
+<h2>한계</h2>
+<h3>저자 인정</h3>
+<ul>
+<li>처치가 한 번 시작하면 계속되는 설정이다 (§2 p.4). 다시 처치받거나 켜졌다 꺼지는 처치는 다루지 않는다.</li>
+<li>깨끗한 대조군을 어떻게 정의할지는 연구자의 설계 선택이고 정답이 없다 (p.11).</li>
+<li>NBER 워킹페이퍼로 아직 심사 전이다 (p.1).</li>
+<li>추정의 효율(분산) 비교나 공변량 조정은 다루지 않았다. 매칭 대조군은 "원칙상 가능"이라고만 했다 (p.4).</li>
+</ul>
+<h3>논문 자체에 대한 지적</h3>
+<ul>
+<li><b>이월을 다루지 않는다.</b> 이전 처치가 끝나고 금방 다시 시작하면, 사전 구간이 이전 처치 직후의 반동에 오염될 수 있다 (<a href="#K2">K2</a> clean onset).</li>
+<li><b>처치 단위가 몰린 코호트가 결과를 지배한다.</b> θ가 처치 수 비중 가중이기 때문이다. Table 1의 대안 가중으로 민감도를 볼 수 있다.</li>
+<li><b>고정효과를 추가한 경우는 증명되지 않았다.</b> 예를 들어 하위 범주×e 고정효과를 넣었을 때도 식 3과 같아지는지는 논문이 보이지 않았다.</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>원문: <a href="papers/sota/C7_Stacked_DiD_Wing2024.pdf">로컬 PDF</a> · <a href="https://www.nber.org/papers/w32054">NBER WP 32054</a> · <a href="https://github.com/hollina/stacked-did-weights">저자 코드</a></li>
+<li>원본 노트: <a href="papers/notes/C7_Stacked_DiD.md">정독 카드</a> · <a href="papers/notes/explain/C7.md">해설</a></li>
+<li>프로젝트 사용처: <a href="방법론_확정.md">방법론_확정.md</a> D2 · D4 · D7 · D10 · D12-5</li>
+<li>함께 볼 논문: <a href="#C2">C2 Callaway &amp; Sant'Anna</a> · <a href="#C6">C6 dCDH</a> (lag ≤ k 가정) · Cengiz et al. (2019) stacked DiD</li>
+</ul>
+</section>
+</article>

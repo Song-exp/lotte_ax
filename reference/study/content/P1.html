@@ -1,0 +1,217 @@
+<article data-id="P1" data-title="FunnelCausalNet 깔때기 분해" data-group="3">
+<section data-sec="meta">
+<h1>FunnelCausalNet: Funnel-aware Joint Conversion-Revenue Uplift for Multi-tier Coupon Allocation</h1>
+<p class="byline">AMap (Alibaba) · arXiv:2608.11675v1 · CIKM 2026 투고본 · 2026 · 방법론 + 산업 RCT 실증</p>
+<div class="gist"><p class="gist-label">한눈에 — 이 논문은</p>
+<p>쿠폰 매출(GMV)은 대부분 0이고 가끔 크게 튀어서 그대로 회귀하면 효과 추정이 흔들리므로, "샀는가(0/1)"와 "샀다면 얼마"를 따로 추정해 곱하는 깔때기 구조로 효과 오차를 줄였다(PEHE 25.9→20.3). 여기에 예측 불확실성을 표시하는 conformal 감사 층, 예산 안에서 고객별 쿠폰 단계를 고르는 Lagrangian 배분, 쿠폰 비용 대비 증분 매출(ΔROI) 정의를 붙여 하나의 파이프라인으로 만들었다. 산업 RCT에서 ΔROI 평균 1위였지만 신뢰구간이 0을 포함해 통계적으로 확정되지는 않았다.</p></div>
+<dl class="meta-grid">
+<dt>원문</dt><dd><a href="papers/sota/P1_FunnelCausalNet_2608.11675.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2608.11675">arXiv</a></dd>
+<dt>우선순위</dt><dd>🔥 필독</dd>
+<dt>먼저 볼 것</dt><dd><a href="#K5">K5 수익·최적화</a> (hurdle 분해, Lagrangian, ROI) · <a href="#K4">K4 이질적 효과와 Uplift</a> (다중 arm, AUUC·PEHE, conformal) · <a href="#K3">K3</a> (Hájek IPW)</dd>
+</dl>
+<details class="src-detail"><summary>원문 세부</summary>
+<p><b>확인 수준</b>: 부분 확인. 본문 §1–7과 App. A 전문, Table 1–11 전문을 텍스트 추출본으로 확인했다. Fig 1–3 이미지는 보지 못했고 캡션과 축 텍스트만 확인했다.</p>
+</details>
+</section>
+
+<section data-sec="problem">
+<h2>문제 — 기존 방법은 왜 문제인가</h2>
+<p>쿠폰 캠페인의 성과는 보통 GMV(gross merchandise value, 총 거래액 = 주문금액 합)로 잰다. 고객 한 명의 GMV는 <b>"전환했나(0/1)" × "전환했다면 주문금액"</b> 구조다. 대부분의 고객은 사지 않아 GMV가 0이고(0 과잉, zero-inflated), 산 고객의 금액은 가끔 아주 크다(꼬리가 두꺼움, heavy-tailed). 기존 방식은 여기서 세 가지를 놓친다 (§1).</p>
+<ol>
+<li><b>GMV를 그냥 연속값으로 회귀하면 효과 추정이 흔들린다.</b> 0에 몰린 값 때문에 이질적 처치효과(HTE, <a href="#K4">K4</a>) 추정의 분산이 커진다.</li>
+<li><b>전환 기준 순위와 GMV 기준 순위가 다르다.</b> 예산이 빠듯하면 전환 순위로 고른 고객에게서 증분 GMV를 놓친다.</li>
+<li><b>쿠폰이 여러 단계(tier)다.</b> 단계마다 "사게 만드는 힘(전환 탄력성)"과 "더 많이 사게 만드는 힘(객단가 탄력성)"이 다르다. "누구에게 어느 단계를 줄까"는 이진 처치 모형으로 풀 수 없다 (다중 arm, <a href="#K4">K4</a>).</li>
+</ol>
+<p>예(가상, 문제 2): 쿠폰 한 장을 고객 A와 B 중 한 명에게 줄 수 있다.</p>
+<table>
+<thead><tr><th>고객</th><th>전환확률 (쿠폰 없음 → 있음)</th><th>전환 시 주문금액</th><th>기대 GMV (없음 → 있음)</th><th>GMV 증분</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>0.10 → 0.30 (+0.20)</td><td>10</td><td>1 → 3</td><td>+2</td></tr>
+<tr><td>B</td><td>0.10 → 0.15 (+0.05)</td><td>100</td><td>10 → 15</td><td>+5</td></tr>
+</tbody>
+</table>
+<p>전환 증분으로 줄 세우면 A(+0.20)가 먼저지만, GMV 증분으로 줄 세우면 B(+5)가 먼저다. 전환 순위를 따르면 GMV 증분 3을 놓친다.</p>
+</section>
+
+<section data-sec="data">
+<h2>데이터</h2>
+<p>정답 효과를 아는 준합성 데이터, 공개 RCT 하나, 비공개 산업 RCT 하나로 확인한다.</p>
+<ul>
+<li><b>Criteo-MT7</b> (준합성): 학습·평가 N=10K, 쿠폰 8단계 + 통제군. 개인별 진짜 효과(oracle ITE)가 주어져 추정 오차를 잴 수 있다 (Table 2, §5.1).</li>
+<li><b>Hillstrom</b>: 약 64K명, "보냄 vs 안 보냄" 단일 처치 RCT. 이 방법이 통하지 않는 경계 사례(scope boundary)를 보이려고 넣었다 (Table 2, §5.2).</li>
+<li><b>OTA Hotel-Coupon</b> (비공개 산업 다중 arm RCT): 노출 기록 약 4.98×10⁶건, 사용자 약 2.79×10⁶명 (§5.8, Table 2).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>Criteo-MT7: 기준 전환율 ≈8%, 할인율 0–14% (Table 2, §5.1).</li>
+<li>OTA: seed마다 50K로 학습하고 약 4.93M으로 hold-out 평가 (§5.8, Table 2).</li>
+<li>분할: 기록(record) 단위 무작위 분할(permutation split) 3회. 같은 사용자가 학습과 hold-out 양쪽에 들어갈 수 있다고 저자가 인정한다 (§6).</li>
+<li>변수: 사용자 특성 X, 이산 처치 T∈{0..K}, 전환 Y_c, GMV Y_g ≥ 0 (§3).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="method">
+<h2>방법</h2>
+<h3>1. 깔때기 분해 추정기 (§4.1, Eq. 5–6)</h3>
+<p><b>뜻</b>: 쿠폰 단계 t마다 "기대 GMV = 전환확률 × 전환 시 평균 금액"으로 놓고 두 부분을 따로 학습한 뒤 곱한다. 효과는 단계 t의 기대 GMV에서 통제(t=0)의 기대 GMV를 뺀 값이다. 계량경제학의 hurdle(two-part) 모형과 같은 구조다 (<a href="#K5">K5</a>).</p>
+<p><b>왜</b>: "샀나"는 0/1 분류 문제로, "얼마"는 산 사람만으로 회귀 문제로 풀면 0 덩어리와 긴 꼬리를 한 모델이 동시에 감당하지 않아도 된다.</p>
+<p>예(가상): 쿠폰 3단계를 받은 고객의 전환확률이 0.3, 전환 시 평균 금액이 20이면 기대 GMV = 0.3 × 20 = 6이다. 쿠폰이 없을 때 0.2 × 18 = 3.6이면 효과는 6 − 3.6 = 2.4다.</p>
+<div class="tex display" data-tex="\mu_{gmv}^{(t)}(x)=\mu_{conv}^{(t)}(x)\cdot\mu_{val}^{(t)}(x),\qquad \tau_{g,t}(x)=\mu_{gmv}^{(t)}(x)-\mu_{gmv}^{(0)}(x)">\mu_{gmv}^{(t)}(x)</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="t">t</span></td><td>쿠폰 단계(arm). t=0은 통제(쿠폰 없음)</td></tr>
+<tr><td><span class="tex" data-tex="\mu_{conv}^{(t)}(x)">\mu_{conv}^{(t)}(x)</span></td><td>특성 x인 고객이 단계 t를 받았을 때 전환확률 (위 예: 0.3)</td></tr>
+<tr><td><span class="tex" data-tex="\mu_{val}^{(t)}(x)">\mu_{val}^{(t)}(x)</span></td><td>전환했을 때의 기대 주문금액 (위 예: 20)</td></tr>
+<tr><td><span class="tex" data-tex="\mu_{gmv}^{(t)}(x)">\mu_{gmv}^{(t)}(x)</span></td><td>기대 GMV = 두 값의 곱 (위 예: 6)</td></tr>
+<tr><td><span class="tex" data-tex="\tau_{g,t}(x)">\tau_{g,t}(x)</span></td><td>단계 t의 GMV 효과(CATE) (위 예: 2.4)</td></tr>
+</tbody>
+</table>
+<p>두 부분은 각각 신경망의 출력 머리(head)로 학습한다.</p>
+<ul>
+<li><b>전환 head</b>: 0/1 예측용 이진 교차엔트로피(BCE) 손실로 학습한다.</li>
+<li><b>금액 head</b>: 전환한 고객만으로 log(1+GMV)를 MSE로 맞춘다. 예측할 때는 로그를 원래 금액 단위로 되돌리면서 로그정규(LogNormal) 평균 보정을 한다.</li>
+</ul>
+<p>곱 구조를 모델 출력에 그대로 강제하는 <b>hard product</b> 방식이 기본이고, 곱 관계를 벌점항으로만 유도하는 <b>soft penalty</b> 변형도 비교한다.</p>
+<p>주의: 효과를 곱으로 합친 τ<sub>g,t</sub>가 인과효과다. 금액 head만 따로 본 효과는 "전환했다"는 처치 후 사건으로 고객을 고른 값이라 인과효과가 아니다 (<a href="#K1">K1</a> 처치 후 변수).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>손실: <span class="tex" data-tex="L = L_{conv} + \alpha L_{val} + \beta L_{consist} + \gamma L_{mono}">L = L_conv + ...</span>. α, β, γ는 각 항의 가중치다 (§4.1).</p>
+</details>
+
+<h3>2. 왜 나누면 정확해지나 — 분산 분해 (§4.2)</h3>
+<p><b>뜻</b>: GMV의 흔들림(분산)은 "전환한 사람끼리 금액이 다른 부분"과 "샀나 안 샀나가 갈리는 부분"의 합이다 (Prop 1).</p>
+<div class="tex display" data-tex="\mathrm{Var}(Y_g)=p\,\sigma_v^2+p(1-p)\,\mu_v^2">\mathrm{Var}(Y_g)</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="Y_g">Y_g</span></td><td>고객 한 명의 GMV (0 이상)</td></tr>
+<tr><td><span class="tex" data-tex="p">p</span></td><td>전환율</td></tr>
+<tr><td><span class="tex" data-tex="\mu_v,\ \sigma_v">\mu_v,\ \sigma_v</span></td><td>전환자 주문금액의 평균, 표준편차</td></tr>
+<tr><td><span class="tex" data-tex="p\,\sigma_v^2">p\,\sigma_v^2</span></td><td>전환자 내부의 금액 차이에서 오는 분산</td></tr>
+<tr><td><span class="tex" data-tex="p(1-p)\,\mu_v^2">p(1-p)\,\mu_v^2</span></td><td>전환 여부(0/1, 베르누이)에서 오는 분산</td></tr>
+</tbody>
+</table>
+<p>숫자 예시는 아래 "쉬운 예시"에 있다. 이 분해에서 저자는 이상적 가정 아래 깔때기 분해와 직접 회귀의 오차 비율을 유도한다 (Prop 2, Eq. 8).</p>
+<div class="tex display" data-tex="\frac{MSE_{funnel}}{MSE_{direct}} = \frac{1}{1 + (1-p)\mu_v^2/\sigma_v^2}">MSE_funnel / MSE_direct</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="MSE_{funnel}">MSE_{funnel}</span></td><td>깔때기 분해 추정의 평균제곱오차</td></tr>
+<tr><td><span class="tex" data-tex="MSE_{direct}">MSE_{direct}</span></td><td>GMV를 바로 회귀한 추정의 평균제곱오차</td></tr>
+<tr><td><span class="tex" data-tex="(1-p)\mu_v^2/\sigma_v^2">(1-p)\mu_v^2/\sigma_v^2</span></td><td>전환 여부 분산이 금액 분산에 비해 얼마나 큰가</td></tr>
+</tbody>
+</table>
+<p>읽는 법: <b>비율이 작을수록 깔때기 분해가 유리하다</b>. 0이 많을수록(p가 작을수록) 1−p가 커져 비율이 작아진다. 다만 전환이 너무 드물면 금액 head를 학습할 표본이 모자라 실제 이득은 줄어든다(아래 핵심 발견). 저자도 이 식을 "보장"이 아니라 어떤 상황에서 유리한지 알려 주는 경향(regime heuristic)으로 규정한다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>Prop 2의 이상적 가정: 전환 head가 모수적 속도(parametric rate)로 수렴하고, 두 head의 공분산이 통제된다. Cragg (1971) hurdle/two-part 모형과 같은 구조다 (§4.2).</p>
+</details>
+
+<h3>3. 불확실성 감사(audit) 층 (§4.3)</h3>
+<p><b>뜻</b>: 전환 효과와 GMV 효과 각각에 split-conformal 예측 구간을 붙이고, Bonferroni로 묶어 "두 구간이 동시에 맞을 확률이 1−α 이상"이 되게 한다 (conformal·Bonferroni는 <a href="#K4">K4</a>).</p>
+<p><b>왜 감사용인가</b>: 이 구간은 배분기의 입력이 아니다. 어떤 추천이 불확실한지 <b>표시하고 모니터링하는 용도</b>다. 구간 하한으로 배분하면 모두 통제로 무너진다는 실험 결과(아래 핵심 발견)가 그 이유다.</p>
+<p>상위 K명을 고르는 경계에서 전환 기준 순위와 GMV 기준 순위가 엇갈리는 고객을 따로 표시하는 충돌 점검(conflict screen)도 둔다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>각 구간은 CQR류 split-conformal로 α/2 수준에서 만든다 (§4.3).</p>
+</details>
+
+<h3>4. 예산 제약 다단계 배분 (§3 Eq. 4, §4.4)</h3>
+<p><b>뜻</b>: 고객마다 쿠폰 단계 하나(통제 포함)를 골라, 총비용이 예산 B 안에서 GMV 효과 합이 최대가 되게 한다.</p>
+<div class="tex display" data-tex="\max_\pi \sum_i \hat\tau_{g}(x_i,\pi(x_i))\quad\text{s.t.}\quad \sum_i c(x_i,\pi(x_i))\le B">\max_\pi ...</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="\pi(x_i)">\pi(x_i)</span></td><td>고객 i에게 줄 쿠폰 단계 (배분 규칙)</td></tr>
+<tr><td><span class="tex" data-tex="\hat\tau_{g}(x_i,\pi(x_i))">\hat\tau_{g}(x_i,\pi(x_i))</span></td><td>그 단계를 줬을 때 예측 GMV 효과</td></tr>
+<tr><td><span class="tex" data-tex="c(x_i,\pi(x_i))">c(x_i,\pi(x_i))</span></td><td>그 단계의 예상 비용</td></tr>
+<tr><td><span class="tex" data-tex="B">B</span></td><td>총예산</td></tr>
+</tbody>
+</table>
+<p><b>푸는 법</b>: 예산 제약을 승수 λ 하나로 목적함수에 넣는 Lagrangian 쌍대로 푼다. λ가 정해지면 고객마다 따로 최선의 단계를 고르면 되므로 대규모에서도 빠르다 (<a href="#K5">K5</a>). 중간 규모에서는 LP 완화(relaxation) 해를 기준으로 쓴다.</p>
+<p><b>Anchoring(수준 맞추기)</b>: 배분 전에 예측 GMV의 전체 수준을 실제에 맞춘다. 학습에 쓴 일부(held-in slice)에서 RCT arm별 실제 평균과 예측 평균의 차이를 구해, 그 arm의 모든 예측에 더한다. 예(가상): 3단계 arm의 실제 평균 GMV가 12.0, 예측 평균이 10.5면 3단계의 모든 예측에 +1.5를 더한다.</p>
+<p><b>ΔROI</b>: 비용 1당 증분 GMV다. 쿠폰 단계 k의 비용은 할인율 × 예측 GMV로 계산한다 (§5.5).</p>
+<div class="tex display" data-tex="\Delta ROI=\frac{\sum_i \hat\tau_g}{\sum_i \hat c},\qquad \hat c=d_k\times\hat\mu_{gmv}^{(k)}(x)">\Delta ROI</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="\sum_i \hat\tau_g">\sum_i \hat\tau_g</span></td><td>배분된 고객들의 예측 GMV 효과 합</td></tr>
+<tr><td><span class="tex" data-tex="\hat c">\hat c</span></td><td>쿠폰 비용(보조금)</td></tr>
+<tr><td><span class="tex" data-tex="d_k">d_k</span></td><td>쿠폰 단계 k의 할인율</td></tr>
+</tbody>
+</table>
+<p>예(가상): 할인율 10% 쿠폰을 예측 GMV 50인 고객 두 명에게 주면 비용은 각 0.1 × 50 = 5, 합 10이다. 예측 효과가 20과 10이면 ΔROI = 30 / 10 = 3.0이다. 플랫폼이 GMV의 25%를 수수료로 가져간다면, 증분 수입은 30 × 0.25 = 7.5로 비용 10보다 작아 손해다. 그래서 손익분기는 ΔROI = 1/수수료율 = 4다 (§5.8).</p>
+
+<h3>5. 평가 — RCT 로그로 배분 정책 평가 (EOM, §5.8)</h3>
+<p><b>뜻</b>: 승수 λ를 바꿔 가며 예산 수준별 추천 배분을 만든다. RCT에서 실제로 무작위 배정된 단계가 추천과 우연히 일치한 고객만 골라, Hájek IPW(<a href="#K3">K3</a>)로 그 추천을 따랐을 때의 ΔGMV%와 ΔROI를 추정한다. 예산 수준별 점을 이으면 (ΔGMV%, ΔROI) 경계선(frontier)이 된다.</p>
+<p><b>왜 RCT가 필요한가</b>: 추천과 일치한 고객이 "무작위로" 그 단계를 받았어야 그 고객들의 결과가 추천 정책의 결과를 대표한다. <b>이 평가는 RCT 로그가 있어야 성립한다.</b></p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>추천은 dual 승수를 바꿔 가며 LP의 KKT 조건으로 만든다 (§5.8).</p>
+</details>
+</section>
+
+<section data-sec="example">
+<h2>쉬운 예시 (가상) — 분산은 어디서 오나</h2>
+<p>전환율 p = 0.2, 전환자 주문금액 평균 μ<sub>v</sub> = 10, 표준편차 σ<sub>v</sub> = 5라고 하자. Prop 1에 넣으면</p>
+<div class="tex display" data-tex="0.2\cdot25+0.2\cdot0.8\cdot100=5+16=21">0.2·25 + 0.2·0.8·100 = 21</div>
+<p>전환자 내부 금액 차이에서 오는 분산은 5, 샀나 안 샀나에서 오는 분산은 16이다. 전체 21 중 16, 즉 <b>3/4 이상이 "샀나 안 샀나"에서 온다</b>.</p>
+<p>Prop 2에 넣으면 (1−p)μ<sub>v</sub>²/σ<sub>v</sub>² = 0.8 × 100 / 25 = 3.2이고, 오차 비율은</p>
+<div class="tex display" data-tex="\frac{1}{1+3.2}=\frac{1}{4.2}\approx0.24">1/4.2 ≈ 0.24</div>
+<p>이다. 이상적 가정 아래에서는 깔때기 분해의 오차가 직접 회귀의 약 4분의 1이 된다. 분산의 대부분을 차지하는 "샀나"를 분류 문제로 따로 떼어 내기 때문이다.</p>
+</section>
+
+<section data-sec="findings">
+<h2>핵심 발견</h2>
+<ul>
+<li><b>이득의 핵심은 곱 구조를 강제하는 것(hard funnel composition) 자체다.</b> GMV 직접 회귀에 비해 GMV 효과 오차(PEHE, <a href="#K4">K4</a>)가 N=10K에서 25.94→20.26으로 줄었다. 직접 회귀는 "전환 0인데 GMV&gt;0" 같은 깔때기 위반이 60% 이상이었다 (Table 4, §5.3).</li>
+<li><b>이득은 전환이 충분할 때 크다.</b> 0의 비율을 바꿔 본 스트레스 테스트에서 깔때기의 이득은 18–48%였다. 전환율 p̂≈24%에서 +48.3%로 가장 컸고, 전환이 아주 드문 p̂=4.6%에서는 +18.1%로 줄었다 (Table 5). 금액 head의 학습 표본이 부족해지기 때문이다.</li>
+<li><b>soft penalty나 ZILN 우도는 hard 방식보다 나을 게 거의 없다</b> (Table 4).</li>
+<li><b>추정 정확도와 배분 성과는 다르다.</b> MT7에서 GMV 기준 AUUC 1위는 EFIN(0.615)이었고 FunnelCausalNet은 0.613이었다. 평균 효과(ATE) 오차는 Causal Forest가 가장 작았다 (Table 3). 반면 산업 RCT에서는 FunnelCausalNet이 7개 anchor 설정 모두에서 ΔROI 평균 1위였다 (Table 11). 다만 paired-bootstrap 신뢰구간이 0을 포함해 통계적으로 유의하지는 않다.</li>
+<li><b>단일 처치 RCT(Hillstrom)에서는 깔때기 계열이 진다</b> (§5.2). 깔때기 분해는 처치가 여러 단계이고 전환이 충분할 때만 이득이 있다.</li>
+<li><b>conformal 하한(LCB)으로 배분하면 모두 통제로 무너진다</b> (§5.5). 0이 많아 하한이 지나치게 비관적이 되기 때문이다. 실제 동시 포함률(joint coverage)도 명목보다 3–15%p 높았다(Table 8, 과대). 그래서 배분기에는 점추정 + anchoring을 쓰고 구간은 감사용으로만 쓴다 (§4.3).</li>
+<li><b>Lagrangian 배분은 빠르다.</b> N=10⁶, 쿠폰 8단계에서 0.127초였다. LP는 N=50K에서 이미 11.26초였고 500K부터 실행에 실패했다 (Table 10).</li>
+<li>예산 비율 B/B<sub>free</sub>=0.05에서 anchored-Lagrangian의 ΔROI는 3.92로 무작위 배분(3.07)보다 높았다. 다만 anchoring과 배분기를 동시에 바꿔서 둘의 기여를 나눌 수 없다 (Table 7, §5.5).</li>
+<li><b>손익분기는 ΔROI = 1/γ(수수료율)이다.</b> γ가 0.2–0.3이면 ΔROI 3.3–5.0이 기준선이다 (§5.8).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>PEHE_GMV: N=100K에서 25.80→15.97 (Table 4).</li>
+<li>ZILN은 N=10K에서 오히려 나빴다: 38.02 vs 20.26 (Table 4).</li>
+<li>Causal Forest의 ATE 오차 4.62 (Table 3).</li>
+<li>Hillstrom: RERUM 0.747, DualHead 0.739가 이겼다 (§5.2).</li>
+<li>LP 실패 사유: OOM/fail (Table 10).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="limits">
+<h2>한계</h2>
+<h3>저자 인정</h3>
+<ul>
+<li>모든 인과 해석은 RCT를 전제로 한다. 관측 로그에서 효과를 식별할 수 있다고는 주장하지 않는다 (§3, §6).</li>
+<li>Prop 2는 이상적 가정에 기댄다. 공유 신경망 head(shared neural head)는 두 head의 공분산 통제 가정(A5)을 보장하지 않는다 (§4.2).</li>
+<li>산업 결과는 비공개 데이터 한 건이고, 무작위 분할 3회와 서로 상관된 anchor 설정 위에 서 있다. bootstrap 신뢰구간이 0을 포함한다 (Table 11, §6).</li>
+<li>기록 단위로 분할해서 같은 사용자가 학습과 평가에 같이 들어가는 누수가 생긴다 (§6).</li>
+<li>ΔROI는 보조금 비용 기준의 대리 지표이고 실제 정산 이익이 아니다 (§5.8).</li>
+<li>연속 할인 강도(dose)는 다루지 않는다 (§6).</li>
+<li>공개 코드가 없다 (§5.9).</li>
+</ul>
+<h3>논문 자체에 대한 지적</h3>
+<ul>
+<li>평균 효과(ATE) 정확도에서 FunnelCausalNet은 21.67로 하위권이다 (Table 3). <b>수준 보정이 약해서 anchoring이 필수</b>인데, anchoring 단독의 기여는 ablation으로 분리되지 않았다 (Table 7).</li>
+<li>깔때기 이득(Table 4–5)은 전부 준합성 데이터에서 나왔다. 데이터 생성기 자체가 hurdle 구조라 깔때기 모형에 유리할 수 있다. 저자는 전환율을 바꿔 가며 반박하지만 생성 구조 자체는 바꾸지 않았다.</li>
+<li>MT7 실험은 seed 3개, 25 epoch이고 비교 모델은 재구현이다. EFIN과의 차이 0.002는 잡음 범위다.</li>
+<li>MT7에서 효과 구간의 포함률이 1.000이고 폭이 약 10⁴ 통화 단위다 (Table 9). 사실상 정보가 거의 없는 구간이다.</li>
+<li>전환 조건부 금액 효과(τ<sub>val</sub>) 단독은 전환이라는 처치 후 사건으로 표본을 고른 값이라 인과효과가 아니다 (<a href="#K1">K1</a>).</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>원문: <a href="papers/sota/P1_FunnelCausalNet_2608.11675.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2608.11675">arXiv:2608.11675</a></li>
+<li>원본 노트: <a href="papers/notes/P1_FunnelCausalNet.md">정독 카드</a> · <a href="papers/notes/explain/P1.md">해설</a></li>
+<li>프로젝트 사용처: <a href="방법론_확정.md">방법론_확정.md</a> D8 · D14</li>
+<li>함께 볼 논문: <a href="#P4">P4 Predict-then-Optimize</a> · <a href="#P2">P2 CanniUplift</a> · Cragg (1971) hurdle 모형</li>
+</ul>
+</section>
+</article>

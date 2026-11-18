@@ -1,0 +1,77 @@
+<article data-id="K7" data-title="실험 연구 읽기 (ANOVA·매개)" data-group="0">
+<section data-sec="meta">
+<h1>K7. 실험 연구 읽기 — 설계, ANOVA, 매개·조절</h1>
+<p class="byline">⓪ 기본지식 · 소비자 행동 실험 논문(R1)의 전제</p>
+<dl class="meta-grid">
+<dt>다루는 개념</dt><dd>현장실험 vs 실험실 실험 · 피험자 간 설계·요인설계 · 조작과 조작 점검 · ANOVA·F 통계량·자유도 · planned contrast · p값·신뢰구간 · 매개 vs 조절 · bootstrap 매개분석 · spotlight analysis · 리커트 척도·중간점 검정 · 상관 설계</dd>
+<dt>나오는 논문</dt><dd><a href="#R1">R1</a> (그리고 표의 F·p값이 나오는 모든 곳)</dd>
+</dl>
+</section>
+
+<section data-sec="summary">
+<h2>한 줄로</h2>
+<p>마케팅 실험 논문은 "조건을 무작위로 바꾸고(조작) 그룹 평균 차이를 ANOVA로 검정한 뒤, <b>왜</b> 차이가 나는지(매개)와 <b>언제</b> 달라지는지(조절)를 본다"는 구조다. 숫자 F(1,94)=4.20, p&lt;.05를 읽을 수 있으면 충분하다.</p>
+</section>
+
+<section data-sec="c-design">
+<h2>실험 설계</h2>
+<ul>
+<li><b>현장실험(field experiment)</b>: 실제 매장에서 조건을 바꿔 실제 판매를 본다. 외적 타당성이 높지만 통제가 어렵다. R1 Study 1은 한 매장에서 주 단위로 할인·증량을 번갈아 걸었다 — 무작위 배정이 아니라 교대라서 이월·주간 차이가 섞일 수 있다.</li>
+<li><b>실험실 실험</b>: 참가자(대개 학생)에게 가상 제안을 보여 주고 태도를 묻는다. 통제는 쉽지만 실제 구매가 아니다.</li>
+<li><b>피험자 간(between-subjects) 설계</b>: 참가자마다 한 조건만 본다. <b>피험자 내(within)</b>는 한 사람이 여러 조건을 본다.</li>
+<li><b>요인설계</b>: 2(요인 A) × 2(요인 B) × 2(요인 C) = 8개 조건. 각 요인의 주효과와 요인 간 상호작용을 함께 본다 (<a href="#R1">R1</a> Study 3).</li>
+<li><b>조작(manipulation)</b>: 연구자가 바꾼 것(예: "base에 주의를 주는 문구"). <b>조작 점검</b>: 조작이 의도대로 먹혔는지 확인.</li>
+</ul>
+</section>
+
+<section data-sec="c-anova">
+<h2>ANOVA와 F 통계량</h2>
+<p><b>분산분석(ANOVA)</b>은 그룹 평균들이 모두 같은지 검정한다. F = (그룹 간 분산) / (그룹 내 분산). 그룹 차이가 잡음보다 클수록 F가 크다.</p>
+<ul>
+<li><b>F(1, 94) = 4.20</b>: 괄호 안은 자유도. 첫 수 = 그룹 수 − 1(두 그룹이면 1), 둘째 수 = 관측 수 − 그룹 수(대략 표본 크기). 두 그룹 비교의 F는 t 통계량의 제곱이다(t ≈ 2.05).</li>
+<li><b>주효과</b>: 한 요인만의 평균 효과. <b>상호작용</b>: 한 요인의 효과가 다른 요인 수준에 따라 달라지는 것.</li>
+<li><b>Planned contrast</b>: 미리 정해 둔 특정 비교(예: 조건 A vs 조건 B)만 검정.</li>
+<li><b>중간점 검정</b>: 7점 척도에서 4(무차별)와 평균을 비교하는 단일표본 검정. R1의 "4.98 &gt; 4"가 이것이다.</li>
+</ul>
+</section>
+
+<section data-sec="c-pvalue">
+<h2>p값과 신뢰구간 읽기</h2>
+<ul>
+<li><b>p값</b>: "효과가 0이라면 이만큼 극단적인 결과가 나올 확률". p&lt;.05면 관례적으로 "유의". 효과의 크기나 중요성을 말해 주지는 않는다.</li>
+<li><b>n.s.</b>: not significant — 유의하지 않음. "효과가 없다"는 증거가 아니라 "구분할 만큼 데이터가 없다"일 수 있다.</li>
+<li><b>신뢰구간</b>: 0을 포함하면 유의하지 않다. 폭이 넓으면 불확실하다 (<a href="#C3">C3</a> 상호작용 CI (−3.7, 16.1), <a href="#P1">P1</a> bootstrap CI가 0 포함).</li>
+<li><b>다중비교</b>: 검정을 여러 번 하면 우연히 유의한 결과가 나올 확률이 커진다. 보정(Bonferroni 등)이나 동시 신뢰대(<a href="#K3">K3</a>)를 쓴다.</li>
+<li>표준편차·반복 횟수가 없는 비교표는 차이가 잡음 범위인지 알 수 없다 (<a href="#P4">P4</a> Table 3, <a href="#D1">D1</a> A/B 결과에 대한 지적).</li>
+</ul>
+</section>
+
+<section data-sec="c-mediation">
+<h2>매개와 조절</h2>
+<ul>
+<li><b>매개(mediation) — "왜"</b>: X가 M을 바꾸고, M이 Y를 바꾸는 경로. R1: 증량 표기(X) → 기준값 무시(BVN, M) → 제안 선호(Y).</li>
+<li><b>간접효과</b>: X→M→Y 경로를 통한 효과. <b>Indirect-only 매개</b>: 간접효과만 유의하고 직접효과는 없음 — 효과가 거의 전부 M을 거친다는 뜻.</li>
+<li><b>Bootstrap 매개분석</b>(Preacher–Hayes): 간접효과(a×b)의 신뢰구간을 bootstrap으로 구해 0을 포함하는지 본다.</li>
+<li><b>조절(moderation) — "언제"</b>: 제3의 변수 Z에 따라 X의 효과 크기·방향이 달라짐. R1: 할인 크기·환산 용이성·가격대·친숙도가 조절변수. 통계적으로는 X×Z 상호작용.</li>
+<li><b>Spotlight analysis</b>: 연속 조절변수의 특정 값(예: BVN=0, 1, 2)에서 X의 효과를 따로 계산해 보여 주는 방법 (<a href="#R1">R1</a> Study 2).</li>
+</ul>
+</section>
+
+<section data-sec="c-measure">
+<h2>측정과 설계의 한계</h2>
+<ul>
+<li><b>리커트(7점) 척도</b>: "매우 반대(1) ~ 매우 찬성(7)". 여러 문항 평균을 태도 점수로 쓴다. 실제 구매가 아니라 <b>태도</b>다.</li>
+<li><b>상관 설계</b>: 조작 없이 측정만 한 연구(R1 Study 2). 관계는 보여 주지만 인과 방향을 확정하지 못한다.</li>
+<li><b>외적 타당성</b>: 실험 결과가 다른 사람·상품·형식에 그대로 옮겨지는가. 학생 표본, 퍼센트 표기 조작 등은 일반화를 제한한다.</li>
+<li><b>Confound(혼입)</b>: 비교 조건이 의도한 것 외에도 달라서 결과를 설명할 수 있는 다른 차이. R1은 선행연구의 "증정 vs 할인" 비교가 경제적으로 등가가 아니었다는 혼입을 지적한다.</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>이전: <a href="#K6">K6 시계열 예측</a> · 처음: <a href="#K0">K0 읽기 지도</a></li>
+<li>더 읽기: <a href="https://www.processmacro.org/">Hayes PROCESS (매개·조절)</a></li>
+</ul>
+</section>
+</article>

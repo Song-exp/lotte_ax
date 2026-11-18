@@ -1,0 +1,200 @@
+<article data-id="P4" data-title="연속 처치 Predict-then-Optimize" data-group="3">
+<section data-sec="meta">
+<h1>Uplift modeling with continuous treatments: A predict-then-optimize approach</h1>
+<p class="byline">De Vos · Bockel-Rickermann · Lessmann · Verbeke · arXiv:2412.09232v2 (2025-05-20) · 2024 (v1) · preprint</p>
+<div class="gist"><p class="gist-label">한눈에 — 이 논문은</p>
+<p>할인율처럼 강도가 연속인 처치에서, 먼저 대상마다 "할인율별 효과 곡선"을 추정하고(예측), 그 곡선을 입력으로 예산 안에서 누구에게 몇 % 할인을 줄지 정수계획(ILP)으로 푸는(최적화) 두 단계 틀을 제안한다. 실험에서 효과 곡선을 가장 정확히 맞힌 모델은 배분을 잘 못했고 오차가 가장 큰 모델이 배분 1위였는데, 배분에 중요한 고효과 구간을 맞혔는지가 승부를 갈랐기 때문이다. 그래서 모델은 예측오차가 아니라 배분 결과로 골라야 하며, ILP는 예산이 빠듯할 때 순위 휴리스틱보다 낫다.</p></div>
+<dl class="meta-grid">
+<dt>원문</dt><dd><a href="papers/sota/P4_Continuous_Uplift_PtO_2412.09232.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2412.09232">arXiv</a> · <a href="https://github.com/SimonDeVos/UMCT">코드</a> (p.1)</dd>
+<dt>우선순위</dt><dd>🔥 필독</dd>
+<dt>먼저 볼 것</dt><dd><a href="#K4">K4 이질적 효과와 Uplift</a> (CATE, 연속 처치·dose-response, AUUC·MISE) · <a href="#K5">K5 수익·최적화</a> (ILP, predict-then-optimize, regret)</dd>
+</dl>
+<details class="src-detail"><summary>원문 세부</summary>
+<p><b>확인 수준</b>: 부분 확인. §1–6 본문과 부록 A–F 전문을 텍스트 추출로 정독했다. Fig 3–10은 이미지를 렌더링하지 못해 그래프 값을 확인하지 못했고, 캡션과 본문 서술만 봤다. 코드 저장소는 확인하지 않았다.</p>
+</details>
+</section>
+
+<section data-sec="problem">
+<h2>문제 — 기존 방법은 왜 문제인가</h2>
+<p>Uplift 모델링(uplift modeling, UM)은 대상별 처치 효과(CATE)를 예측해서 효과가 큰 대상부터 처치를 주는 방법이다 (<a href="#K4">K4</a>). 지금까지의 UM은 대부분 처치를 "준다/안 준다" 두 값(이진 처치)으로 보고, 예측 효과 순위 상위 k개에 처치를 주는 단순 규칙(휴리스틱)에 머물렀다 (§1).</p>
+<p>할인율이나 투여 용량처럼 처치의 <b>강도(dose)</b>가 연속값이 되면 세 가지가 막힌다 (§1, §2.3.3).</p>
+<ol>
+<li><b>대상마다 효과 곡선이 필요하다.</b> "효과가 있나 없나"가 아니라 "10%면 얼마, 20%면 얼마"를 알아야 한다. 이 곡선을 개체별 용량-반응 곡선(CADR)이라 부른다.</li>
+<li><b>순위 매기기로는 최적화가 안 된다.</b> 대상마다 고를 수 있는 강도가 여러 개라 조합이 급격히 늘어난다. 예(가상): 품목 3개에 할인율 4단계(0/10/20/30%)만 있어도 조합은 4³ = 64가지이고, 품목 20개면 4²⁰ ≈ 1.1×10¹²가지다. 한 줄로 세우는 순위만으로는 이 중 최선을 고를 수 없다.</li>
+<li><b>예산 외의 조건을 넣을 방법이 없다.</b> 그룹 간 공정성 같은 추가 제약이나, 대상마다 가치가 다른 비용민감 목적함수를 순위 규칙에는 넣기 어렵다.</li>
+</ol>
+<p>저자는 또 문헌이 UM을 "효과 추정"과 같은 것으로 다루는 혼선을 지적한다. 그리고 UM을 <b>제약 아래에서 처치를 배분하는 최적화 문제</b>로 다시 정의한다 (Definition 1, §2.1).</p>
+</section>
+
+<section data-sec="data">
+<h2>데이터</h2>
+<p>실제 데이터 없이, 정답을 아는 <b>준합성(semi-synthetic) 데이터</b> 하나로 실험한다. 준합성이란 공변량(대상의 특성 X)은 실제 데이터에서 가져오고, 처치 강도와 결과는 알려진 식으로 인공 생성한 데이터다.</p>
+<ul>
+<li><b>공변량</b>: IHDP 데이터의 747개 관측 × 25개 변수 (부록 C).</li>
+<li><b>처치 강도와 결과</b>: Nie et al.(2021) VCNet 논문의 생성식으로 만들었다 (Eq. 30–33).</li>
+<li><b>왜 준합성인가</b>: 생성식을 알기 때문에 대상마다 진짜 효과 곡선(CADR)을 안다. 그래서 곡선 추정 오차(MISE)와, 진짜 곡선 기준으로 배분이 얼마나 손해를 봤는지(regret)를 계산할 수 있다. 실제 데이터로는 검증하지 않았다 (§6 저자 인정).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>처치 강도와 결과는 모두 [0,1]로 정규화했다 (Eq. 30–33).</li>
+<li>분할: 하이퍼파라미터는 학습 데이터 안의 5-fold 교차검증으로 고르고, 관측된 결과에 대한 MSE(factual MSE)가 가장 작은 모델을 택했다 (§5.3.1). 평가는 별도 test set에서 했다 (Fig 9 캡션).</li>
+<li>강도 구간 수 δ=10으로 고정했고, 교란 수준도 하나로 고정했다 (§5.3, 부록 D).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="method">
+<h2>방법 — 두 단계 predict-then-optimize (Fig 2, §4)</h2>
+<p>예측과 최적화를 분리한다. 1단계에서 효과 곡선을 추정하고, 2단계에서 그 곡선을 입력으로 배분 문제를 푼다. 3단계에서는 배분 결과의 품질로 평가한다. 이 구조의 일반적인 설명은 <a href="#K5">K5</a>에 있다.</p>
+
+<h3>1단계 · 예측: 효과 곡선(CADR) 추정 (§3.2)</h3>
+<p><b>뜻</b>: 특성이 x인 대상이 강도 s의 처치를 받았을 때의 기대 결과를, s를 바꿔 가며 그린 곡선이다. CADR(conditional average dose-response, 조건부 평균 용량-반응)이라 부른다. 곡선에서 "처치 없음(s=0)"을 빼면 강도별 효과 CADE(conditional average dose effect)가 된다.</p>
+<p><b>왜</b>: 2단계 최적화는 "이 대상에 10%를 주면 얼마, 20%를 주면 얼마"라는 표가 있어야 풀 수 있다. 1단계가 그 표를 만든다.</p>
+<p>예(가상): 품목 A의 예측 판매량이 할인 0%에서 100개, 10%에서 140개, 20%에서 170개라면, 10% 효과는 140 − 100 = 40개, 20% 효과는 170 − 100 = 70개다.</p>
+<div class="tex display" data-tex="\hat\mu(s,x)=E[\hat Y(s)\mid X=x],\qquad \hat\tau_s(x)=\hat\mu(s,x)-\hat\mu(0,x)">\hat\mu(s,x)</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="s">s</span></td><td>처치 강도(dose). 예: 할인율. s=0은 처치 없음</td></tr>
+<tr><td><span class="tex" data-tex="x">x</span></td><td>대상의 특성(공변량)</td></tr>
+<tr><td><span class="tex" data-tex="\hat Y(s)">\hat Y(s)</span></td><td>강도 s를 받았을 때의 잠재결과 (<a href="#K1">K1</a>)</td></tr>
+<tr><td><span class="tex" data-tex="\hat\mu(s,x)">\hat\mu(s,x)</span></td><td>추정한 CADR — 특성 x인 대상의 강도 s에서 기대 결과 (위 예: 100, 140, 170)</td></tr>
+<tr><td><span class="tex" data-tex="\hat\tau_s(x)">\hat\tau_s(x)</span></td><td>추정한 CADE — 강도 s의 효과 (위 예: 40, 70)</td></tr>
+</tbody>
+</table>
+<p><b>추정기 네 가지</b>를 비교한다 (§4.1). 강도를 피처 하나로 넣는 S-learner(<a href="#K4">K4</a>)를 랜덤 포레스트(RF)와 신경망(MLP) 두 버전으로 만들었고, 여기에 신경망 추정기 DRNet과 VCNet을 더했다. 저자는 추정기를 "기성품(off-the-shelf)"으로 취급하며, 교란 제거는 이 논문의 주 관심사가 아니라고 밝힌다 (§4.1).</p>
+<p><b>식별 가정</b>은 일관성(consistency), 무교란(ignorability), 공통지지(overlap)다 (<a href="#K1">K1</a>). 연속 처치에서 공통지지는 "어떤 특성 x든 모든 강도를 받을 확률이 0보다 크다"는 뜻이다 (Assumption 1–3).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>추정기: S-Learner(RF), S-Learner(MLP, 디바이어싱 없음), DRNet, VCNet (§4.1).</li>
+<li>식별 가정: Consistency · Ignorability · Overlap (Assumption 1–3, 부록 B Eq. 29).</li>
+</ul>
+</details>
+
+<h3>2단계 · 최적화: 강도를 δ개 구간으로 나눠 정수계획 (Eq. 11–18)</h3>
+<p><b>뜻</b>: 연속 강도를 δ개 구간(예: 0/10/20/30%)으로 나누고, 대상마다 <b>정확히 한 구간</b>(0% 포함)을 골라 예산 안에서 총효과가 최대가 되게 한다. 고르는 변수가 0 또는 1이고 목적과 제약이 선형이므로 정수선형계획(ILP)이다 (<a href="#K5">K5</a>).</p>
+<p><b>왜</b>: 구간으로 나누면 연속 곡선이 "대상 × 구간" 효과 표가 되고, 그 표 위에서 정확한 최적해를 구할 수 있다. 선형이기만 하면 어떤 제약이나 목적도 추가할 수 있다 (§2.3.4).</p>
+<div class="tex display" data-tex="\begin{aligned}\max_{\pi}\ &amp;\sum_i\sum_d \pi_{i,d}\,\hat\tau_{i,d}\,b_i\\ \text{s.t.}\ &amp;\sum_i\sum_d \pi_{i,d}\,c_{i,d}\le B\\ &amp;\sum_d \pi_{i,d}=1,\quad \pi_{i,d}\in\{0,1\}\end{aligned}">\max_\pi ...</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="i,\ d">i,\ d</span></td><td>대상 번호, 강도 구간 번호</td></tr>
+<tr><td><span class="tex" data-tex="\pi_{i,d}">\pi_{i,d}</span></td><td>대상 i에 구간 d를 주면 1, 아니면 0 (고르는 변수, Eq. 18)</td></tr>
+<tr><td><span class="tex" data-tex="\hat\tau_{i,d}">\hat\tau_{i,d}</span></td><td>1단계에서 추정한 대상 i·구간 d의 효과</td></tr>
+<tr><td><span class="tex" data-tex="b_i">b_i</span></td><td>대상 i의 효과 1단위가 주는 이익(benefit). 모두 1이면 목적은 효과의 합(uplift, U), 아니면 가치의 합(value, V)</td></tr>
+<tr><td><span class="tex" data-tex="c_{i,d}">c_{i,d}</span></td><td>대상 i에 구간 d를 줄 때의 비용. 실험에서는 강도에 비례한다고 뒀다 (§3.3)</td></tr>
+<tr><td><span class="tex" data-tex="B">B</span></td><td>총예산 (Eq. 12)</td></tr>
+<tr><td><span class="tex" data-tex="\sum_d \pi_{i,d}=1">\sum_d \pi_{i,d}=1</span></td><td>대상마다 정확히 한 구간을 고른다 (0% 포함, Eq. 17)</td></tr>
+</tbody>
+</table>
+<p>읽는 법: <b>"각 대상에 구간 하나씩 골라, 비용 합이 예산 B를 넘지 않는 범위에서 (효과 × 이익)의 합을 최대로"</b>.</p>
+<p>예(가상): 예산 30, 품목 두 개, 비용은 할인율에 비례(10%면 10, 20%면 20)라고 하자.</p>
+<table>
+<thead><tr><th>품목</th><th>0% 효과</th><th>10% 효과</th><th>20% 효과</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>0</td><td>40</td><td>70</td></tr>
+<tr><td>B</td><td>0</td><td>30</td><td>45</td></tr>
+</tbody>
+</table>
+<p>예산 30 안의 조합은 A20%+B10%(비용 30, 효과 70+30 = 100), A10%+B20%(비용 30, 효과 40+45 = 85), A10%+B10%(비용 20, 효과 70) 등이다. 둘 다 20%(비용 40)는 예산을 넘는다. ILP는 효과 100인 A20%+B10%를 고른다.</p>
+<p><b>추가 제약 — 공정성</b>: 두 그룹 사이의 평균 할인율 비율을 ±ε<sub>DT</sub> 범위 안에 두는 제약(할당 공정성)과, 평균 기대효과 비율을 ±ε<sub>DO</sub> 범위 안에 두는 제약(결과 공정성)을 선택적으로 넣는다 (Eq. 13–16).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>목적: <span class="tex" data-tex="\sum_i V_i">\sum_i V_i</span>, 개체별 benefit b_i. b=1이면 uplift U.</li>
+<li>공정성 제약: 그룹 간 평균 dose 비율 ±ε_DT, 평균 기대효과 비율 ±ε_DO (Eq. 13–16).</li>
+<li>솔버: Gurobi 11.0 (§5.3).</li>
+</ul>
+</details>
+
+<h3>비교 대상 — 순위 휴리스틱 (§5.3.1)</h3>
+<p><b>뜻</b>: 대상마다 추정 효과가 가장 큰 구간 하나를 먼저 고르고, 그 효과 크기로 대상을 줄 세운 뒤 예산이 바닥날 때까지 위에서부터 준다. 여러 처치(multi-treatment) uplift에서 쓰던 방식이다.</p>
+<p>위 예(가상)에 적용하면: A는 20%(70), B는 20%(45)를 고르고, A가 먼저다. A에 20을 쓰면 남은 예산 10으로는 B의 20%(비용 20)를 줄 수 없어 B는 0%가 된다. 총효과 <b>70</b>으로 ILP의 <b>100</b>보다 작다. 예산이 40이면 둘 다 20%를 받아 ILP와 휴리스틱이 같은 답(115)을 낸다. 예산이 빠듯할 때만 차이가 난다는 논문의 발견(아래)과 같은 구조다.</p>
+
+<h3>3단계 · 평가: 결정 품질로 (Eq. 19–24, §5.2)</h3>
+<p><b>뜻</b>: 곡선을 얼마나 정확히 맞혔는지가 아니라, 그 곡선으로 정한 배분이 <b>진짜 효과 기준으로</b> 얼마나 좋은지 잰다. 같은 배분을 두 가지 눈으로 평가한다.</p>
+<ul>
+<li><span class="tex" data-tex="V^{exp}">V^{exp}</span>: 추정 곡선으로 배분하고 추정 곡선으로 평가한 값 — 모델이 "이만큼 얻을 것"이라고 말하는 값 (Eq. 19).</li>
+<li><span class="tex" data-tex="V^{presc}">V^{presc}</span>: 추정 곡선으로 배분하고 진짜 곡선으로 평가한 값 — 실제로 얻는 값 (Eq. 20).</li>
+<li><span class="tex" data-tex="V^{opt}">V^{opt}</span>: 진짜 곡선으로 배분하고 진짜 곡선으로 평가한 값 — 얻을 수 있는 최대 (Eq. 21).</li>
+</ul>
+<div class="tex display" data-tex="\text{Regret}=V^{opt}-V^{presc}">\text{Regret}=V^{opt}-V^{presc}</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="V^{opt}">V^{opt}</span></td><td>정답 곡선을 알았다면 얻었을 최대 가치</td></tr>
+<tr><td><span class="tex" data-tex="V^{presc}">V^{presc}</span></td><td>추정 곡선으로 정한 배분이 실제로 낸 가치</td></tr>
+<tr><td>Regret</td><td>추정이 틀려서 놓친 가치. 작을수록 좋다 (Eq. 23, <a href="#K5">K5</a>)</td></tr>
+</tbody>
+</table>
+<p>예(가상): 진짜 최적 배분의 가치가 100인데, 어떤 모델이 정한 배분은 모델 스스로 110을 기대했고(<span class="tex" data-tex="V^{exp}=110">V^{exp}=110</span>) 진짜로는 85를 냈다(<span class="tex" data-tex="V^{presc}=85">V^{presc}=85</span>). Regret = 100 − 85 = 15다. 모델이 자기 성과를 25만큼 부풀려 본 것이다.</p>
+<p><b>예산을 훑는 곡선</b>: 예산 B를 0에서 최대 B<sub>max</sub>까지 늘려 가며 실제 가치(또는 uplift)를 그린 Value/Uplift curve와, 그 아래 면적 AUVC/AUUC로 모델을 비교한다 (§5.2, AUUC 일반 설명은 <a href="#K4">K4</a>). 아래 발견의 AUUC@140, @250은 예산 수준 140, 250에서 잰 값이다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>정규화 regret (Eq. 24). 곡선은 U 기준과 V 기준 두 가지로 그린다 (§5.2).</p>
+</details>
+</section>
+
+<section data-sec="example">
+<h2>쉬운 예시 (가상) — 오차가 작은 모델이 배분을 못하는 경우</h2>
+<p>품목 A의 실제 증분 판매가 할인율 0/10/20/30%에서 0/40/70/60개라고 하자. 30%에서 오히려 떨어지는 <b>비단조</b> 곡선이다. 두 모델의 예측을 비교한다.</p>
+<table>
+<thead><tr><th>모델</th><th>0%</th><th>10%</th><th>20%</th><th>30%</th><th>평균제곱오차</th><th>고르는 할인율 → 실제 증분</th></tr></thead>
+<tbody>
+<tr><td>실제</td><td>0</td><td>40</td><td>70</td><td>60</td><td>—</td><td>20% → 70</td></tr>
+<tr><td>모델 X</td><td>0</td><td>40</td><td>70</td><td>80</td><td>(0+0+0+20²)/4 = 100</td><td>30% → 60</td></tr>
+<tr><td>모델 Y</td><td>0</td><td>25</td><td>55</td><td>45</td><td>(0+15²+15²+15²)/4 = 675/4 ≈ 168.8</td><td>20% → 70</td></tr>
+</tbody>
+</table>
+<p>모델 X는 세 칸을 정확히 맞혀 오차가 작다. 그런데 틀린 한 칸이 하필 가장 높게 보이는 고할인 구간이라 30%를 고른다. 비용은 더 쓰고 증분은 70이 아니라 60으로 10개 손해다.</p>
+<p>모델 Y는 전체적으로 15씩 낮게 봐서 오차가 더 크다. 하지만 구간 사이의 <b>순서</b>를 지켜서 정답인 20%를 고른다.</p>
+<p>배분에 중요한 것은 곡선 전체의 오차가 아니라, 효과가 큰 구간에서 순서를 맞히는 것이다. 논문 Table 3의 결과도 같은 구조다 (아래 핵심 발견).</p>
+</section>
+
+<section data-sec="findings">
+<h2>핵심 발견</h2>
+<ul>
+<li><b>예측 정확도와 배분 품질은 다르다.</b> 곡선 오차(MISE)가 가장 작은 S-Learner(MLP, 0.044)는 배분 성과(AUUC) 2–3위였다. MISE 2위인 DRNet(0.049)은 AUUC 꼴찌였다. MISE가 가장 나쁜 S-Learner(RF, 0.060)가 AUUC 1위(ILP@140 0.892)였다 (Table 3). 원인은 배분에 중요한 고효과 구간의 오차다. DRNet은 강도 s∈[0.9, 1.0]에서 효과가 급락하는 구간을 놓쳤다 (§5.3.1, Fig 9a/9c).</li>
+<li><b>ILP는 휴리스틱보다 낫거나 같고, 차이는 예산이 빠듯할 때만 난다.</b> AUUC@140에서 ILP는 RF를 0.837→0.892, DRNet을 0.649→0.799로 끌어올렸다. VCNet은 0.827로 같았다 (Table 3). 예산이 약 140을 넘으면 두 방법은 같은 해로 모인다 (§5.3.1).</li>
+<li><b>곡선이 비단조이면 예산을 다 쓰지 않는 것이 최적이다.</b> 예산 약 140에서 uplift 곡선이 평평해지고, 그 이상 주면 과처치로 손해다 (§5.3.1, Fig 3 서술).</li>
+<li><b>목적함수를 실제 목표에 맞춰야 한다.</b> 대상별 이익을 반영한 비용민감(V) 최적화 정책은 실제 가치 <span class="tex" data-tex="V^{presc}">V^{presc}</span>에서 앞섰고, 특히 저예산에서 그랬다. 반대로 순수 uplift(U) 지표에서는 뒤졌다. 효과는 크지만 이익이 작은 대상이 빠지기 때문이다 (§5.3.3, Fig 7).</li>
+<li><b>기대효과에 건 제약은 실제로는 지켜지지 않을 수 있다.</b> 할당 공정성(ε<sub>DT</sub>)은 할인율이라는 정해진 값에 걸린 제약이라 정확히 지켜진다. 결과 공정성(ε<sub>DO</sub>)은 추정 효과에 걸린 제약이라, 진짜 효과 기준으로는 어긋났다 (§5.3.2, Fig 4b). 결과에 기반한 제약 전반에 해당하는 문제다.</li>
+<li><b>ILP는 규모가 커지면 느려진다.</b> 대상 수 N이 늘면 ILP 실행 시간이 급증했고, 휴리스틱은 잘 버텼다 (부록 F.2, Fig 10).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>S-Learner(RF) AUUC: ILP@140 0.892, @250 0.951. DRNet ILP@140 0.799 (Table 3).</li>
+<li>Fig 10의 구체 수치는 그래프 미확인.</li>
+<li>구간 수 δ를 늘려도 U<sup>presc</sup> 이득은 빨리 포화하고, 계산 시간은 계속 늘어난다 (부록 D, Fig 8).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="limits">
+<h2>한계</h2>
+<h3>저자 인정</h3>
+<ul>
+<li>ILP는 규모가 커지면 쓰기 어렵고, 휴리스틱은 추가 제약을 넣을 수 없다 (§6, 부록 F.2).</li>
+<li>비용을 정해진 값(결정론적)으로 가정했다. 확률적이거나 불확실한 비용은 반영하지 않았다 (§2.3.4, §6).</li>
+<li>처치는 한 시점에 한 번만 준다. 순차 의사결정이나 시간에 따라 변하는 효과는 미래 과제다 (§6).</li>
+<li>실험이 데이터 하나, 생성 과정 하나뿐이라 일반화에 한계가 있다 (§6). 여러 종류 처치와 파급효과(spillover, SUTVA 위반)도 미래 과제다 (§2.2, §6).</li>
+</ul>
+<h3>논문 자체에 대한 지적</h3>
+<ul>
+<li><b>교란 처리가 비어 있다.</b> 추정기를 기성품으로 두고 디바이어싱 없는 S-learner까지 쓰며, 교란 수준도 하나로 고정했다 (§4.1, §5.3). "S-Learner(RF)가 최고"는 이 한 설정에서의 결과일 뿐이다.</li>
+<li><b>반복 실험과 분산이 보고되지 않았다.</b> Table 3에 표준편차나 반복 결과가 없어, 추정기 간 AUUC 차이가 잡음 범위인지 알 수 없다.</li>
+<li><b>규모가 작다.</b> N=747(부록 C)에서의 결과이고, 대규모에서 ILP가 어떻게 움직이는지는 검증되지 않았다.</li>
+<li><b>비용이 강도에 비례한다는 가정</b> (§3.3). 실제 할인 비용은 "할인율 × 판매수량"이라 결과에 따라 달라진다(결과 의존 비용, response-dependent cost). 이는 논문 틀 밖이다. 기대 수량으로 선형화하면 ILP는 유지되지만, 추정 오차가 곧바로 예산 제약 위반으로 이어진다. Fig 4b에서 결과 공정성 제약이 어긋난 것과 같은 구조다.</li>
+<li><b>시간과 간섭을 고려하지 않는다.</b> 구매 앞당김(pull-forward)과 대체·잠식(cannibalization)은 SUTVA 위반인데 논문 틀은 이를 무시한다 (<a href="#K5">K5</a>).</li>
+<li>실제 데이터에서는 진짜 곡선을 모르므로 <span class="tex" data-tex="V^{presc}">V^{presc}</span>와 regret을 계산할 수 없다. 논문의 평가 지표 대부분을 그대로는 쓸 수 없고, 준합성 검증 설계가 따로 필요하다.</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>원문: <a href="papers/sota/P4_Continuous_Uplift_PtO_2412.09232.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2412.09232">arXiv:2412.09232</a> · <a href="https://github.com/SimonDeVos/UMCT">저자 코드</a></li>
+<li>원본 노트: <a href="papers/notes/P4_Continuous_Uplift_PtO.md">정독 카드</a> · <a href="papers/notes/explain/P4.md">해설</a></li>
+<li>프로젝트 사용처: <a href="방법론_확정.md">방법론_확정.md</a> D14 · D16</li>
+<li>함께 볼 논문: <a href="#P1">P1 FunnelCausalNet</a> (Lagrangian 배분) · <a href="#D1">D1 DoorDash</a> · Nie et al. (2021) VCNet</li>
+</ul>
+</section>
+</article>

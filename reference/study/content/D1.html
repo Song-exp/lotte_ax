@@ -1,0 +1,225 @@
+<article data-id="D1" data-title="DoorDash 프로모션 인과 ML" data-group="2">
+<section data-sec="meta">
+<h1>Causal Machine Learning for Promotions: Industry Evidence and Applications</h1>
+<p class="byline">Xu, Hu, Das, Wang (DoorDash) · KDD 2025 Workshop (Causal Inference and Machine Learning in Practice), Toronto · 업계 워크숍 논문 6쪽</p>
+<div class="gist"><p class="gist-label">한눈에 — 이 논문은</p>
+<p>DoorDash가 프로모션 효과를 인과 ML로 추정해 실제 배정에 쓴 경험 보고서로, 프로모션을 "누구에게 줄까"(정해진 오퍼 고르기)와 "얼마나 깊게 줄까"(할인 금액 정하기) 중 어느 문제로 볼지 기준을 준다. 효과는 DML로 추정하고(새 데이터 기준 Qini 1위), 예산 제약 아래 "효과 − λ×비용"이 큰 쪽을 고르는 규칙으로 배정했더니, 온라인 A/B에서 같은 주문 증가를 비용 약 절반(100→55)으로 얻었다. 재진입, 의도한 할인과 실제 할인의 불일치 같은 실무 함정 목록이 유용하지만, 식별은 무작위 holdout에 기대고 표본 수·신뢰구간은 공개하지 않았다.</p></div>
+<dl class="meta-grid">
+<dt>원문</dt><dd><a href="papers/Causal%20Machine%20Learning%20for%20Promotions.pdf">로컬 PDF</a> · arXiv 없음</dd>
+<dt>연도</dt><dd>2025</dd>
+<dt>우선순위</dt><dd>🔥 필독</dd>
+<dt>먼저 볼 것</dt><dd><a href="#K3">K3 DML</a> (partialling-out) · <a href="#K4">K4 Uplift</a> (메타러너, 다중 arm·연속 처치, Qini) · <a href="#K5">K5 최적화</a> (Lagrangian)</dd>
+</dl>
+<details class="src-detail"><summary>원문 세부</summary>
+<p><b>확인 수준</b>: 원문 정독. p.1–6 본문 전체, Table 1–3, Algorithm 1, 참고문헌을 텍스트 추출로 읽었다. Fig 1–2는 이미지 렌더링에 실패해 그림 자체는 못 봤다. Fig 2는 추출된 노드 라벨 "User Context / Re-entry / Promotion / Order"만 확인했다.</p>
+<p>DOI는 PDF에 자리표시자(<code>10.1145/XXXXXXX.XXXXXXX</code>)로만 인쇄되어 있어 실제 DOI가 없다.</p>
+</details>
+</section>
+
+<section data-sec="problem">
+<h2>문제 — 기존 방법은 왜 문제인가</h2>
+<p>전원에게 같은 할인(예: 전원 30% 할인)을 주면 늘어나는 주문보다 마진이 더 빨리 깎인다. "신규에게만 쿠폰", "하루 예산 상한" 같은 규칙 기반 휴리스틱도 있지만, 이런 규칙은 사용자마다 프로모션에 반응하는 정도가 다르다는 점을 반영하지 못한다 (§1, p.1).</p>
+<p>사용자마다 다른 효과를 쓰려면 <b>CATE</b>(특성 x인 사용자들의 평균 효과, <a href="#K4">K4</a>)를 추정해야 한다. 저자들은 그 과정에서 생기는 질문 두 가지를 다룬다 (§1 contribution 목록, p.1–2).</p>
+<ol>
+<li>프로모션을 <b>이산 처치</b>(discrete treatment, "누구에게 어떤 오퍼를 줄지")로 볼지, <b>연속 처치</b>(continuous treatment, "할인을 얼마나 깊게 줄지")로 볼지.</li>
+<li>추정한 CATE를 예산 제약 아래에서 실제 배정 정책으로 어떻게 바꿀지.</li>
+</ol>
+</section>
+
+<section data-sec="data">
+<h2>데이터</h2>
+<p>모두 DoorDash 내부 로그다. 한 행은 한 사용자가 특정 프로모션에 노출된 기록(impression)이다 (§3.1.3). 사례는 두 개다.</p>
+<ul>
+<li><b>Case 1 — 비음식 카테고리 체험(trial) 프로모션</b>: 캠페인은 조건을 갖춘 사용자 전원에게 똑같이 나가고, 그중 <b>소규모 무작위 holdout</b>을 대조군으로 둔다 (§3.1.3). 무작위로 빼 둔 사람들이므로, 이들과 비교한 차이는 프로모션 효과로 읽을 수 있다.</li>
+<li><b>Case 2 — 음식 주문 할인 깊이</b>: <b>1개월 holdout 데이터셋</b>을 쓴다. 대조군은 할인을 받지 않은 사용자, 처치군은 여러 할인 수준 중 하나에 노출된 사용자다. 결과 변수는 노출 후 주문했는지 여부(0/1)다 (§3.2.2).</li>
+</ul>
+<p>표본 크기, 사용자 수, 기간을 어떻게 나눴는지는 논문 어디에도 숫자로 나오지 않는다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>Case 1 피처: 행동, 주문 이력, vertical(카테고리) engagement, 프로모션 반응 (§3.1.3).</li>
+<li>Case 1 오프라인 평가는 k-fold 교차검증으로 했고 fold 수는 명시되지 않았다 (§3.1.4).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="method">
+<h2>방법</h2>
+<h3>1. 처치를 어떻게 정의하나 (§2.1.1)</h3>
+<p><b>이산 arm(multi-arm)</b>: 정해진 오퍼 K개 중 하나를 주거나(1…K) 아무것도 안 준다(0). 오퍼마다 효과를 따로 추정한다 (<a href="#K4">K4</a>).</p>
+<div class="tex display" data-tex="t\in\{0,1,\dots,K\},\qquad \tau_k(x)=E[Y(k)-Y(0)\mid x]">t\in\{0,1,\dots,K\},\ \tau_k(x)=E[Y(k)-Y(0)\mid x]</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="t">t</span></td><td>받은 처치. 0은 무프로모션, 1…K는 오퍼 종류 (예: 금액 할인, 배달비 면제)</td></tr>
+<tr><td><span class="tex" data-tex="x">x</span></td><td>사용자 특성 (주문 이력 등)</td></tr>
+<tr><td><span class="tex" data-tex="Y(k)">Y(k)</span></td><td>오퍼 k를 받았을 때의 결과 (잠재결과, <a href="#K1">K1</a>)</td></tr>
+<tr><td><span class="tex" data-tex="\tau_k(x)">\tau_k(x)</span></td><td>특성 x인 사용자에게 오퍼 k를 줬을 때, 안 줬을 때보다 늘어나는 결과</td></tr>
+</tbody>
+</table>
+<p>오퍼 모양이 고정돼 있어 정할 것이 "누구에게"뿐이라면 이쪽을 쓴다 (§1, §4).</p>
+
+<p><b>연속 처치</b>: 할인 깊이 t를 숫자로 두고, "깊이를 조금 늘리면 결과가 얼마나 변하나"(기울기)를 효과로 본다.</p>
+<div class="tex display" data-tex="\tau(t,x)=\partial_t E[Y\mid T=t,x]\ \ \Rightarrow\ \ \tau(t,x)=\tau(x)\cdot t">\tau(t,x)=\partial_t E[Y\mid T=t,x]\ \Rightarrow\ \tau(t,x)=\tau(x)\cdot t</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="T=t">T=t</span></td><td>실제로 받은 할인 깊이 (예: $2)</td></tr>
+<tr><td><span class="tex" data-tex="\partial_t">\partial_t</span></td><td>t에 대한 기울기. t를 조금 늘릴 때 결과가 변하는 정도</td></tr>
+<tr><td><span class="tex" data-tex="\tau(x)">\tau(x)</span></td><td>특성 x인 사용자의 "할인 한 단위당 효과"</td></tr>
+</tbody>
+</table>
+<p><b>왜 가정이 필요한가</b>: 깊이마다 효과가 제각각일 수 있으면, 관측된 몇 개 깊이만으로 모든 깊이의 효과를 알 수 없다. 그래서 논문은 효과가 깊이에 <b>비례한다</b>(선형)고 가정해 DML로 추정할 수 있게 만든다 (§2.1.1, §3.2.3).</p>
+<p>예(가상): 어떤 사용자군의 τ(x)가 "할인 $1당 주문 확률 +0.5%p"라면, 선형 가정 아래 $2 할인은 +1%p, $4 할인은 +2%p다. 할인을 두 배로 하면 효과도 두 배라는 뜻이다. 실제로 $4에서 효과가 꺾인다면 이 가정이 틀린다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>비선형 대안으로 RBF 임베딩(DISCO, arXiv:2406.06433)을 언급한다 (§2.1.1, §3.2.3).</p>
+</details>
+
+<h3>2. 추정기 — S-learner, T-learner, DML (§2.1.2)</h3>
+<p>세 가지를 비교했다. S-learner는 처치를 피처 하나로 넣은 모델 하나, T-learner는 처치군·대조군에 모델을 따로 학습한다 (<a href="#K4">K4</a>). DML은 "두 번 예측하고 남은 부분끼리 회귀"하는 방법이다 (<a href="#K3">K3</a>).</p>
+<div class="tex display" data-tex="\tilde Y=Y-\mu_y(X),\qquad \tilde T=T-\mu_t(X),\qquad \tilde Y=\tau\,\tilde T+\varepsilon">\tilde Y=Y-\mu_y(X),\ \tilde T=T-\mu_t(X),\ \tilde Y=\tau\tilde T+\varepsilon</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="\mu_y(X)">\mu_y(X)</span></td><td>특성 X만 보고 예측한 결과 ("이런 사용자면 보통 이만큼 주문한다")</td></tr>
+<tr><td><span class="tex" data-tex="\mu_t(X)">\mu_t(X)</span></td><td>특성 X만 보고 예측한 처치 ("이런 사용자면 보통 이 정도 할인을 받는다")</td></tr>
+<tr><td><span class="tex" data-tex="\tilde Y,\ \tilde T">\tilde Y,\ \tilde T</span></td><td>잔차. X로 설명되지 않고 남은 결과와 처치</td></tr>
+<tr><td><span class="tex" data-tex="\tau">\tau</span></td><td>잔차끼리 회귀한 기울기 = 처치 효과</td></tr>
+</tbody>
+</table>
+<p>읽는 법: X 때문에 생긴 "할인을 많이 받는 사람이 원래 많이 주문한다"는 연결을 양쪽에서 빼고, 남은 변동끼리만 비교한다. 숫자 예시는 아래 "쉬운 예시" 2에 있다.</p>
+<p>논문은 DML이 "무작위가 아닌 노출(non-randomized exposure)에도 강건하다"고 쓴다 (p.3). 이 말은 배정이 관측된 X로 다 설명된다는 무교란 가정(<a href="#K1">K1</a>)이 맞을 때만 성립한다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>Case 1에서는 실서비스 순위 모델(production ranker)을 개조한 Category Transformer도 비교했다 (§3.1.4).</p>
+</details>
+
+<h3>3. 효과를 배정으로 바꾸기 (§2.2)</h3>
+<p><b>뜻</b>: 사용자마다 "효과 − 비용의 값어치"를 오퍼별로 계산하고, 가장 큰 오퍼를 준다. 무프로모션(k=0)도 후보에 들어가므로, 어떤 오퍼도 비용만큼 효과가 없으면 아무것도 주지 않는다.</p>
+<div class="tex display" data-tex="\begin{aligned}\text{Reward}(i,k)&amp;=\tau_k(x_i)-\lambda c_k\\ \pi^*(x_i)&amp;=\arg\max_k \text{Reward}(i,k)\end{aligned}">\text{Reward}(i,k)=\tau_k(x_i)-\lambda c_k,\ \pi^*(x_i)=\arg\max_k \text{Reward}(i,k)</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="i,\ k">i,\ k</span></td><td>사용자 번호, 오퍼 번호 (k=0은 무프로모션)</td></tr>
+<tr><td><span class="tex" data-tex="\tau_k(x_i)">\tau_k(x_i)</span></td><td>사용자 i에게 오퍼 k를 줄 때 예상되는 효과</td></tr>
+<tr><td><span class="tex" data-tex="c_k">c_k</span></td><td>오퍼 k의 비용</td></tr>
+<tr><td><span class="tex" data-tex="\lambda">\lambda</span></td><td>비용 1단위를 효과로 환산하는 값. 예산이 빠듯할수록 크게 잡는다 (<a href="#K5">K5</a> Lagrangian)</td></tr>
+<tr><td><span class="tex" data-tex="\pi^*(x_i)">\pi^*(x_i)</span></td><td>사용자 i에게 줄 오퍼</td></tr>
+</tbody>
+</table>
+<p>예(가상): 사용자 한 명에게 오퍼 1은 효과 3%p·비용 $2, 오퍼 2는 효과 4%p·비용 $5다. λ=0.5이면 Reward는 오퍼 1이 3 − 0.5×2 = 2, 오퍼 2가 4 − 0.5×5 = 1.5, 무프로모션이 0이므로 오퍼 1을 준다. 예산이 빠듯해 λ=1.6으로 올리면 오퍼 1은 3 − 3.2 = −0.2, 오퍼 2는 4 − 8 = −4로 둘 다 0보다 작아 아무것도 주지 않는다.</p>
+<p>제약은 세 가지다. 전체 예산 <span class="tex" data-tex="\sum_i c_{\pi(i)}\le B">\sum_i c_{\pi(i)}\le B</span>, 오퍼별 배정 한도(quota), 그리고 사용자·지역·가맹점 카테고리별 적격성이다 (§2.2.2).</p>
+
+<h3>4. Case 1의 배정 — 상위 몇 %에게 줄까 (Algorithm 1, p.4)</h3>
+<p><b>뜻</b>: 예측 uplift(=CATE)가 큰 순서로 사용자를 줄 세우고, 위에서 몇 %까지 줄지를 검증용 데이터(validation)로 정한다.</p>
+<ol>
+<li>사용자를 예측 uplift 내림차순으로 정렬한다.</li>
+<li>상위 P%에게 줬을 때 validation에서 관측된 uplift <span class="tex" data-tex="G_P">G_P</span>를 계산하고, 이를 가장 크게 만드는 <span class="tex" data-tex="P^*">P^*</span>를 고른다.</li>
+<li>상위 P*에는 점수가 가장 높은 오퍼를, 나머지에는 무프로모션을 배정한다.</li>
+</ol>
+<p>예(가상): G가 상위 10%에서 0.8, 20%에서 1.1, 30%에서 0.9라면 P* = 20%다. 아래로 내려갈수록 효과가 작거나 음수인 사용자가 섞이므로 G가 오르다 내려갈 수 있다.</p>
+
+<h3>5. Case 2의 배정 — 할인을 얼마나 깊게 (§3.2.4)</h3>
+<p><b>왜 바꾸나</b>: 온라인에서는 남은 예산이 실시간으로 변해서, 고정된 예산 B를 제약으로 두기 어렵다. 그래서 "비용 ÷ 보상"의 비율이 θ를 넘지 않게 하는 제약으로 바꾼다.</p>
+<div class="tex display" data-tex="\frac{\sum_i c_i(t)}{\sum_i \text{Reward}(i,t)}\le\theta">\sum c_i(t)/\sum \text{Reward}(i,t)\le\theta</div>
+<p>최적에서는 사용자마다 한계 비용/보상 비율이 같아지므로, 각 사용자에게 비율이 θ 이하인 범위에서 가장 깊은 할인을 준다.</p>
+<div class="tex display" data-tex="t_i^*=\max\{t\le t_{max}:\ c_i(t)/\text{Reward}(i,t)\le\theta\}">t_i^*=\max\{t\le t_{max}: c_i(t)/\text{Reward}(i,t)\le\theta\}</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="c_i(t)">c_i(t)</span></td><td>사용자 i에게 깊이 t 할인을 줄 때의 비용</td></tr>
+<tr><td><span class="tex" data-tex="\text{Reward}(i,t)">\text{Reward}(i,t)</span></td><td>그때 얻는 보상 (효과)</td></tr>
+<tr><td><span class="tex" data-tex="\theta">\theta</span></td><td>허용하는 비용/보상 비율의 상한</td></tr>
+<tr><td><span class="tex" data-tex="t_{max}">t_{max}</span></td><td>줄 수 있는 가장 깊은 할인</td></tr>
+</tbody>
+</table>
+<p>예(가상): 한 사용자에게 할인 $1·$2·$3의 보상이 1.0·1.8·2.4, 비용이 1·3·6이라면 비율은 1.0·1.67·2.5다. θ = 2이면 비율이 2 이하인 가장 깊은 할인 $2를 준다.</p>
+</section>
+
+<section data-sec="example">
+<h2>쉬운 예시 (가상)</h2>
+<h3>예시 1 — 선택 편향</h3>
+<p>원래 잘 팔리는 품목을 골라 행사를 건다고 하자.</p>
+<table>
+<thead><tr><th></th><th>행사 없을 때 주 판매</th><th>행사 진짜 효과</th><th>관측 주 판매</th></tr></thead>
+<tbody>
+<tr><td>행사 품목</td><td>200</td><td>+40</td><td>240</td></tr>
+<tr><td>비행사 품목</td><td>120</td><td>0</td><td>120</td></tr>
+</tbody>
+</table>
+<p>그냥 비교하면 차이는 240 − 120 = 120으로, 진짜 효과 40의 세 배다. 나머지 80은 "원래 잘 팔리는 품목을 골랐다"는 사실에서 나온다 (<a href="#K1">K1</a> 선택편향). 모델을 유연하게 만든다고 해결되지도 않는다. 처치를 피처 하나로 넣는 S-learner는 학습 데이터에서 Qini 31.81%였지만 새 데이터에서는 0.49%로 무너졌다 (Table 1).</p>
+
+<h3>예시 2 — DML 잔차 회귀</h3>
+<p>Y = 주 판매량, T = 할인율(%p), X = 행사 전 판매 등 품목 특성이라 하자.</p>
+<ol>
+<li><span class="tex" data-tex="\mu_y(X)">\mu_y(X)</span>: 특성만 보고 "이 품목이면 보통 이만큼 팔린다"를 예측한다.</li>
+<li><span class="tex" data-tex="\mu_t(X)">\mu_t(X)</span>: 특성만 보고 "이 품목이면 보통 이 정도 할인을 받는다"를 예측한다.</li>
+<li>실제값에서 예측값을 빼면 "특성으로 설명되지 않는 할인"과 "특성으로 설명되지 않는 판매"만 남는다.</li>
+</ol>
+<table>
+<thead><tr><th>품목</th><th>할인 잔차 T̃</th><th>판매 잔차 Ỹ</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>+10</td><td>+30</td></tr>
+<tr><td>B</td><td>−5</td><td>−15</td></tr>
+<tr><td>C</td><td>0</td><td>+2</td></tr>
+</tbody>
+</table>
+<p>원점을 지나는 회귀 기울기는 <span class="tex" data-tex="\sum \tilde T\tilde Y/\sum \tilde T^2=375/125=3">\sum \tilde T\tilde Y/\sum \tilde T^2=375/125=3</span>이다. 분자는 10×30 + (−5)×(−15) + 0×2 = 375, 분모는 10² + (−5)² + 0² = 125다. "할인 1%p당 주 판매 +3개"로 읽는다. 잘 팔리는 품목에 깊은 할인을 주는 경향은 1·2번 예측이 흡수하므로, 그 경향이 <b>관측된 X로 다 설명된다면</b> 기울기에서 빠진다.</p>
+</section>
+
+<section data-sec="findings">
+<h2>핵심 발견</h2>
+<ul>
+<li><b>이산이냐 연속이냐의 판단 기준</b> (§1, §4): 오퍼가 고정된 형태(무료배송, X% 고정 할인)여서 정할 것이 "누구에게"뿐이면 이산으로 둔다. 할인 수준이 여러 개이고 수준에 따라 결과가 의미 있게 달라지면 연속으로 둔다. Case 1에서는 할인 단계(tier)별 반응이 비슷했고 데이터가 희소해서, 여러 tier를 <b>2개 arm(금액 할인 / 배달비 면제)으로 합쳤다</b> (§3.1.1).</li>
+<li><b>오프라인 비교에서 DML이 1위</b> (Table 1, §3.1.4): 학습에 쓰지 않은 데이터(out-of-sample) 기준으로 DML의 Qini가 8.03%로 가장 높았다. Qini는 예측 효과가 큰 순서로 줬을 때 실제 증분이 얼마나 쌓이는지 보는 지표다 (<a href="#K4">K4</a>). S-learner는 학습 데이터에서 31.81%였다가 새 데이터에서 0.49%로 떨어져 과적합이었다. 이 결과로 DML을 실서비스 기본값으로 채택했다.</li>
+<li><b>Case 1 온라인 A/B</b> (Table 2, §3.1.5): 전원 균일 배정과 인과 모델 타게팅의 주문율 상승(lift)은 2.43%와 2.44%로 같았는데, 비용 지수는 100에서 <b>55</b>로 떨어졌다. 증분 주문 하나에 드는 비용이 약 절반이 된 셈이다.</li>
+<li><b>Case 2 온라인 A/B</b> (Table 3, §3.2.5): 고정 금액 할인은 lift 2.21%, 비용 지수 100이었고, 최적화한 금액은 lift <b>2.56%</b>, 비용 지수 <b>28</b>이었다. 비용이 70% 넘게 줄었다.</li>
+<li><b>저자들이 보고한 함정 다섯 가지</b>
+<ul>
+<li>(a) <b>단계 혼합</b>: 신규·기존 사용자처럼 생애주기 단계가 다른 사람들을 섞어 학습하면, 단계 지시변수를 넣어도 새 데이터에서 uplift 성능이 나빠진다. 비슷한 사람끼리(동질 cohort) 나눠 학습하는 편이 안정적이었다 (§3.1.3).</li>
+<li>(b) <b>재진입</b>: 쿨다운(예: 28일)이 지나 같은 캠페인에 다시 들어온 사용자는 서로 상관된 노출 기록을 남기고, 이를 그대로 쓰면 효과가 편향된다. 진입마다 따로 보고 이전 노출 횟수를 피처로 넣는 방식(per-entry)을 택했다 (§3.1.3).</li>
+<li>(c) <b>의도한 할인 ≠ 실제 받은 할인</b>: 한도(cap)와 적격성 조건 때문에 둘이 달라진다(non-compliance). 그래서 <b>실제 적용된 할인 T를 기록</b>해 DML에 넣었다 (§3.2.2).</li>
+<li>(d) <b>학습 범위와 정책 범위 불일치</b>: 학습 데이터에는 $2/$4 두 수준밖에 없는데, 정책은 $0.5~$5 사이에서 고른다. 연속 모델로 그 사이를 메웠다(보간) (§3.2.2).</li>
+<li>(e) <b>선형 가정의 근거</b>: 효과가 깊이에 비례한다는 가정 τ(x)t는 깊이별 평균 효과(ATE)를 그려 대략 직선인지 눈으로 확인한 것이 전부다 (§3.2.3).</li>
+</ul></li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>Table 1 (out-of-sample): DML Qini 8.03%, Uplift@30 1.11% (1위). S-learner in-sample 31.81% → out-of-sample 0.49%. T-learner 0.09%. Category Transformer out-of-sample 1.18% (in-sample 8.31%).</li>
+<li>재진입 처리 후보는 first-exposure / per-entry(+이전 노출 횟수 피처) / sequential 세 가지였고 per-entry를 채택했다 (§3.1.3).</li>
+<li>Cost index는 상대값(균일 배정 = 100)이다 (Table 2, 3).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="limits">
+<h2>한계</h2>
+<h3>저자 인정</h3>
+<ul>
+<li>연속 처치 효과는 추가 가정 없이는 식별되지 않아서 선형성을 가정했다 (§2.1.1, §3.2.3).</li>
+<li>의도한 할인과 실제 할인이 어긋나는 non-compliance가 체계적이면 추정이 편향된다 (§3.2.2).</li>
+<li>타게팅이 역효과를 낼 수 있다. 예컨대 광고가 침해적으로 느껴지거나, 이탈할 사람을 붙잡으려는 시도가 소용없을 수 있다(retention futility) (§3.1.6).</li>
+<li>Case 1은 데이터가 희소해 더 잘게 나눈 모델링을 할 수 없었다 (§3.1.1).</li>
+<li>순차적 의사결정·강화학습(sequential/RL)과 적응형 실험(adaptive experimentation)은 후속 과제로 남겼다 (§4).</li>
+</ul>
+<h3>논문 자체에 대한 지적</h3>
+<ul>
+<li><b>식별이 사실상 무작위 holdout에 기댄다.</b> "무작위가 아닌 노출에도 강건하다"는 서술(p.3)은 무교란 가정을 전제한 것인데, 이 가정을 점검하거나 overlap(공통지지)·성향점수를 진단한 결과가 없다 (<a href="#K1">K1</a>).</li>
+<li>A/B 결과(Table 2, 3)에 <b>표본 수, 신뢰구간, 유의성이 없다.</b> 비용 지수는 상대값이라 절대 비용을 알 수 없다. 2.43%와 2.44%가 "같다"는 판단에도 오차 범위 정보가 없다.</li>
+<li>Table 1에는 시드, 분산, fold 수가 없다. DML의 nuisance 모델(μ_y, μ_t를 예측한 모델), 최종 단계 모델, 다중 arm 처리 방식도 적혀 있지 않아 재현할 수 없다. 코드도 공개되지 않았다.</li>
+<li>최적화 식 τ(x)t − λc(t)는 확률 단위의 uplift와 금액을 한 식에 섞는다. 효과는 깊이에 선형인데 비용은 비선형이면 해가 가장 깊은 할인(t_max)으로 몰릴 수 있는데, 이를 논의하지 않는다.</li>
+<li>모든 분석이 <b>사용자 단위</b> 개인화다. 상품·매장 단위의 이질성, 다른 상품에서 판매를 빼앗아 오는 잠식(cannibalization), 미래 구매를 당겨 오는 구매 앞당김(pull-forward)은 다루지 않는다 (<a href="#K5">K5</a>).</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>본문에 자기참조 오류("As discussed in Section 3.1.2" — 실제로는 §2.1.2, p.3)와 비문("calculated offline and applied offline in real time", §2.2.4)이 있다. 워크숍 수준의 검수다.</p>
+</details>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>원문: <a href="papers/Causal%20Machine%20Learning%20for%20Promotions.pdf">로컬 PDF</a></li>
+<li>원본 노트: <a href="papers/notes/D1_DoorDash_Causal_ML_Promotions.md">정독 카드</a> · <a href="papers/notes/explain/D1.md">해설</a></li>
+<li>프로젝트 사용처: <a href="방법론_확정.md">방법론_확정.md</a> D1 · D5 · D6 · D8 · D14 · D16 · D20</li>
+<li>함께 볼 논문: <a href="#C3">C3 DML 다중 처치</a> · <a href="#P4">P4 연속 처치 Predict-then-Optimize</a> · <a href="https://arxiv.org/abs/2406.06433">DISCO (arXiv:2406.06433)</a></li>
+</ul>
+</section>
+</article>

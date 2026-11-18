@@ -1,0 +1,264 @@
+<article data-id="C6" data-title="dCDH 시점 간 처치효과" data-group="1">
+<section data-sec="meta">
+<h1>Difference-in-Differences Estimators of Intertemporal Treatment Effects</h1>
+<p class="byline">de Chaisemartin &amp; D'Haultfœuille · arXiv:2007.04267 (v14, 2026-05-12) · 2020 (v1) · 계량경제 방법론 + 실증 1건</p>
+<div class="gist"><p class="gist-label">한눈에 — 이 논문은</p>
+<p>행사처럼 처치가 켜졌다 꺼졌다 하거나 강도가 여러 값인 경우, "지금 처치가 꺼져 있으면 대조군"이라고 정하면 얼마 전 처치가 끝나 이월효과가 남은 단위까지 대조군에 섞인다. 이 논문은 효과를 "패널 시작 이후 처치가 처음 바뀐 시점"부터 재고, 대조군은 "처음 상태를 그대로 유지해 온 단위"로만 제한해서, 이월효과가 몇 기간 가는지 몰라도 효과를 식별한다. 실무에서 흔히 쓰는 local projection 회귀는 숨은 가중치가 무너져 결론이 뒤집힐 수 있음을 실제 데이터로 보였다.</p></div>
+<dl class="meta-grid">
+<dt>원문</dt><dd><a href="papers/sota/C6_dCDH_Intertemporal_2007.04267.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2007.04267">arXiv</a></dd>
+<dt>우선순위</dt><dd>🔥 필독</dd>
+<dt>먼저 볼 것</dt><dd><a href="#K2">K2 DiD·패널</a> (흡수적/비흡수적 처치, 이월효과, clean onset) · <a href="#C2">C2</a> (ATT(g,t)와 event study)</dd>
+</dl>
+<details class="src-detail"><summary>원문 세부</summary>
+<p><b>확인 수준</b>: 부분 확인. 본문 §1–5(pp.1–42), Web Appendix §1.1–1.10 및 §2(pp.46–59)를 정독했다. 증명은 Lemma 1(p.60)만 읽었고 Lemma 2–7·Prop 1–2·Theorem 1 증명(pp.60–77)은 생략했다. pypdf 추출본이라 Figure 1 그림은 못 보고 캡션·본문 수치만 확인했다.</p>
+</details>
+</section>
+
+<section data-sec="problem">
+<h2>문제 — 기존 방법은 왜 문제인가</h2>
+<p><a href="#C2">C2</a>(Callaway–Sant'Anna), Sun–Abraham, Borusyak 같은 이질성-강건 DiD는 처치가 <b>이진이고 한 번 켜지면 계속 켜져 있다(흡수적)</b>고 가정한다 (p.2, p.6 · 흡수적 처치는 <a href="#K2">K2</a>). 그런데 실제 처치는 그렇지 않은 경우가 많다.</p>
+<ul>
+<li><b>비이진(non-binary)</b>: 처치 강도가 0, 1, 2, …처럼 여러 값이다. 예를 들어 규제를 몇 개 풀었는지, 할인을 몇 % 했는지가 그렇다.</li>
+<li><b>비흡수적(non-absorbing)</b>: 처치가 켜졌다가 꺼지고 다시 켜진다. 행사가 대표적이다.</li>
+<li><b>이월효과(lag effect)</b>: 지난 처치가 지금 결과에도 영향을 준다 (<a href="#K2">K2</a>).</li>
+</ul>
+<p>이런 처치에 실무에서 흔히 쓰는 회귀가 세 가지 있다. 강도×기간 고정효과 회귀, panel local projection(시점별로 앞날 결과를 현재 처치에 회귀하는 방법), distributed-lag(과거 처치 여러 개를 함께 넣는 회귀)다. 셋 다 음수 가중이 생기거나, 다른 경과 기간·다른 lag의 효과가 섞여 들어간다. 특히 local projection은 <b>효과가 상수여도 편향되고 부호까지 뒤집힐 수 있다</b> (p.5, Prop 2 pp.33–34).</p>
+
+<h3>핵심 함정 — 대조군</h3>
+<p>"지금 처치가 꺼져 있으면 대조군"이라고 정하면, 얼마 전에 처치가 끝난 단위가 섞인다. 과거 처치가 현재 결과에 영향을 주는 한, 그런 단위는 대조군 자격이 없다 (fn.3, pp.6–7). 예(가상): 2월에 1+1 행사를 했던 품목은 3월에 행사가 꺼져 있어도, 2월에 사재기된 재고가 소진되면서 판매가 회복되는 중일 수 있다. 이 회복을 "원래 추세"로 착각하면 효과가 틀린다. 숫자는 아래 "쉬운 예시"에서 계산한다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>AER 2015–19 상위 100편 중 TWFE를 쓴 논문이 26편이고, 그중 처치가 binary-absorbing인 것은 4편뿐이다 (p.2, §4 p.30).</li>
+<li>세 회귀의 원문 이름: intensity×period FE(Reg.1), panel local projection(Reg.2), distributed-lag(Reg.3) (p.5).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="data">
+<h2>데이터</h2>
+<p>방법론 논문이고, 실증 예시가 하나 있다. Favara &amp; Imbs (2015)의 미국 카운티 패널(1994–2005)을 다시 분석한다. 처치는 각 주가 그때까지 해제한 은행 규제의 개수(0–4)로, 강도가 여러 값인 비이진 처치다 (§5.1 p.37). 결과변수는 대출 증가율(log)과 주택가격 증가율이다. 시뮬레이션 실험은 없다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>규제 해제 횟수 분포: 8개 주 미해제, 33개 주 1회, 8개 주 2회, 1개 주 3회 (§5.3 p.39).</li>
+<li>δ1은 905개, δ8은 773개 카운티에 적용된다 (p.39).</li>
+<li>표준오차는 주(state) 단위 클러스터 (Fig.1 note p.42).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="method">
+<h2>방법</h2>
+<h3>1. 설정 — 결과는 처치 "경로 전체"에 달려 있다 (p.8–9, p.12)</h3>
+<p>그룹 g, 기간 t, 처치 강도 <span class="tex" data-tex="D_{g,t}\ge 0">D_{g,t}\ge 0</span>로 쓴다 (p.8). 처치는 0/1일 수도, 여러 값일 수도 있다.</p>
+<p><b>뜻</b>: 잠재결과(<a href="#K1">K1</a>)를 "지금 처치"가 아니라 <b>1기부터 지금까지의 처치 경로 전체</b>의 함수로 둔다 (p.9).</p>
+<div class="tex display" data-tex="Y_{g,t}(d_1,\dots,d_t)">Y_{g,t}(d_1,\dots,d_t)</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="Y_{g,t}(\cdot)">Y_{g,t}(\cdot)</span></td><td>그룹 g의 t기 잠재결과</td></tr>
+<tr><td><span class="tex" data-tex="d_1,\dots,d_t">d_1,\dots,d_t</span></td><td>1기부터 t기까지 받은 처치의 순서 (경로)</td></tr>
+</tbody>
+</table>
+<p><b>왜 필요한가</b>: 결과가 지금 처치에만 달려 있다고 두면 "지난주 행사의 반동" 같은 이월효과를 처음부터 없다고 가정하는 셈이다. 경로 전체를 인자로 두면 이월이 몇 기간 가든 허용된다. 예(가상): 4주차 판매가 경로 (행사, 무행사, 무행사, 무행사)일 때와 (무행사, 무행사, 무행사, 무행사)일 때 다를 수 있다. 4주차에 행사가 없는 것은 같아도, 1주차 행사의 여파가 남을 수 있기 때문이다.</p>
+<p>가정은 두 가지뿐이다.</p>
+<ul>
+<li><b>A1 사전 반응 없음(no anticipation)</b>: 처치가 바뀌기 전에는 결과가 미리 움직이지 않는다 (p.12).</li>
+<li><b>A2 같은 출발점끼리의 평행추세</b>: 1기 처치가 <b>같은</b> 그룹끼리만, "1기 처치를 계속 유지했을 때"의 결과가 평행하게 움직인다 (p.12).</li>
+</ul>
+<p>이월효과의 길이는 <b>제한하지 않는다</b>. 이것이 이 논문의 핵심이다. 대신 패널이 시작되기 전의 처치(initial conditions, 초기 조건)는 다루지 못한다 (p.9).</p>
+
+<h3>2. 첫 전환 시점 F<sub>g</sub> (Def.1, p.10)</h3>
+<p><b>뜻</b>: 그룹 g의 처치가 패널 시작 이후 <b>처음으로</b> 바뀐 시점이다.</p>
+<div class="tex display" data-tex="F_g=\min\{t\ge 2:\ D_{g,t}\ne D_{g,t-1}\}">F_g=\min\{t\ge 2:\ D_{g,t}\ne D_{g,t-1}\}</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="F_g">F_g</span></td><td>그룹 g의 첫 전환 시점</td></tr>
+<tr><td><span class="tex" data-tex="D_{g,t}\ne D_{g,t-1}">D_{g,t}\ne D_{g,t-1}</span></td><td>t기 처치가 바로 전 기간과 다름 (켜짐, 꺼짐, 강도 변화 모두)</td></tr>
+<tr><td><span class="tex" data-tex="\min\{t\ge 2:\dots\}">\min\{t\ge 2:\dots\}</span></td><td>그런 t 중 가장 이른 것</td></tr>
+</tbody>
+</table>
+<p>한 번도 안 바뀌면 <span class="tex" data-tex="F_g=T+1">F_g=T+1</span>(데이터 끝 다음)로 둔다. <b>"첫 번째"의 기준점은 패널 시작(1기)</b>이다. "직전 몇 주 동안 다른 전환이 없었다"는 뜻이 아니다.</p>
+<p>예(가상): 주 단위 패널이 1월 1주에 시작한다. 품목 X는 1~3월 내내 무행사였고 4월 1주에 행사를 시작했다. 그러면 <span class="tex" data-tex="F_X">F_X</span> = 4월 1주다. 품목 Z는 2월에 행사를 했다가 3월에 껐다. 그러면 <span class="tex" data-tex="F_Z">F_Z</span>는 2월(행사가 처음 켜진 주)이고, 3월에 꺼진 것은 두 번째 전환이다. 만약 X도 1월에 행사가 있었다면 X의 첫 전환은 1월이 되고, 4월 개시는 새 사건이 아니라 1월부터 이어진 경로의 일부로 취급된다.</p>
+
+<h3>3. 추정 대상 — 실제 경로 vs 현상 유지 (AVSQ, p.13)</h3>
+<p><b>뜻</b>: 첫 전환 이후 ℓ번째 기간에, 실제 결과와 "1기 처치를 계속 유지했다면(status quo)의 결과"의 차이다.</p>
+<div class="tex display" data-tex="\delta_{g,\ell}=E\left[Y_{g,F_g-1+\ell}-Y_{g,F_g-1+\ell}(D_{g,1},\dots,D_{g,1})\right]">\delta_{g,\ell}=E\left[Y_{g,F_g-1+\ell}-Y_{g,F_g-1+\ell}(D_{g,1},\dots,D_{g,1})\right]</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="\ell">\ell</span></td><td>첫 전환 이후 몇 번째 기간인가. ℓ=1이 전환 시점 자체</td></tr>
+<tr><td><span class="tex" data-tex="F_g-1+\ell">F_g-1+\ell</span></td><td>그 기간의 달력 시점 (ℓ=1이면 F<sub>g</sub>)</td></tr>
+<tr><td><span class="tex" data-tex="Y_{g,F_g-1+\ell}">Y_{g,F_g-1+\ell}</span></td><td>실제 경로를 따랐을 때의 결과 (관측값)</td></tr>
+<tr><td><span class="tex" data-tex="Y_{g,\cdot}(D_{g,1},\dots,D_{g,1})">Y_{g,\cdot}(D_{g,1},\dots,D_{g,1})</span></td><td>1기 처치를 그 시점까지 그대로 유지했을 때의 결과 (반사실)</td></tr>
+</tbody>
+</table>
+<p>읽는 법: <b>"처음 상태를 고수했을 때보다 실제로 얼마나 달라졌나"</b>. ℓ 사이에 처치가 다시 꺼지거나 바뀌어도, 그 <b>경로 전체</b>의 효과로 정의된다 (p.16). 예(가상): 4월 1주에 시작해 2주 만에 끝난 행사라면, ℓ=4의 δ는 "2주 행사 후 2주가 지난 시점의 효과"다. 행사 종료 후의 반동까지 포함된다.</p>
+
+<h3>4. 대조군 — 같은 출발점 + 아직 한 번도 안 바뀐 그룹 (p.13–14)</h3>
+<p><b>뜻</b>: 그룹 g의 ℓ번째 효과를 계산할 때, 대조군은 <b>1기 처치가 g와 같고, 비교 시점까지 처치가 한 번도 바뀌지 않은</b> 그룹만 쓴다.</p>
+<p><b>왜 필요한가</b>: 한 번이라도 처치가 바뀐 그룹은 이월효과를 안고 있을 수 있다(위 "핵심 함정"). 처치가 한 번도 바뀌지 않은 그룹은 정의상 status quo 경로 위에 있으므로, 그 변화가 곧 "처음 상태를 유지했을 때의 추세"다.</p>
+<div class="tex display" data-tex="\begin{aligned}\text{DID}_{g,\ell}=&amp;\left(Y_{g,F_g-1+\ell}-Y_{g,F_g-1}\right)\\&amp;-\frac{1}{N_{\mathcal{C}}}\sum_{g'\in\mathcal{C}}\left(Y_{g',F_g-1+\ell}-Y_{g',F_g-1}\right)\end{aligned}">\text{DID}_{g,\ell}=...</div>
+<div class="tex display" data-tex="\mathcal{C}=\{g':\ D_{g',1}=D_{g,1},\ F_{g'}&gt;F_g-1+\ell\}">\mathcal{C}=\{g':\ D_{g',1}=D_{g,1},\ F_{g'}&gt;F_g-1+\ell\}</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="Y_{g,F_g-1}">Y_{g,F_g-1}</span></td><td>첫 전환 직전 기간의 결과 — 기준점</td></tr>
+<tr><td>첫 줄</td><td>그룹 g가 기준점에서 ℓ번째 기간까지 변한 양</td></tr>
+<tr><td>둘째 줄</td><td>대조군들의 같은 구간 변화 평균</td></tr>
+<tr><td><span class="tex" data-tex="\mathcal{C}">\mathcal{C}</span></td><td>대조군 집합</td></tr>
+<tr><td><span class="tex" data-tex="D_{g',1}=D_{g,1}">D_{g',1}=D_{g,1}</span></td><td>1기 처치가 같다 (같은 출발점)</td></tr>
+<tr><td><span class="tex" data-tex="F_{g'}&gt;F_g-1+\ell">F_{g'}&gt;F_g-1+\ell</span></td><td>비교 시점까지 처치가 한 번도 바뀌지 않았다</td></tr>
+<tr><td><span class="tex" data-tex="N_{\mathcal{C}}">N_{\mathcal{C}}</span></td><td>대조군 그룹 수</td></tr>
+</tbody>
+</table>
+<p>예(가상): 위의 품목 X(4월 1주 개시)의 ℓ=1 효과를 구한다. 연중 무행사 품목 Y는 1기 처치가 X와 같고(둘 다 무행사) 한 번도 바뀌지 않았으니 대조군이다. 2월에 이미 전환한 Z는 빠진다. X가 3월 마지막 주 100개에서 4월 1주 160개, Y가 100개에서 105개라면 <span class="tex" data-tex="\text{DID}_{X,1}=(160-100)-(105-100)=55">DID_{X,1}=(160−100)−(105−100)=55</span>다.</p>
+<p>같은 출발점을 유지한 대조군이 남아 있는 ℓ까지만 추정할 수 있다 (p.13). 처치가 자주 바뀌는 데이터일수록 이 대조군이 빨리 바닥난다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p><span class="tex" data-tex="T_g">T_g</span> = 같은 기준 처치를 가진 그룹 중 마지막으로 아직 전환하지 않은 시점 (p.13). 추정은 <span class="tex" data-tex="\ell\le T_g-F_g+1">\ell\le T_g-F_g+1</span>까지만 한다.</p>
+</details>
+
+<h3>5. 집계 — 꺼지는 쪽도 부호를 뒤집어 넣는다 (p.15–16)</h3>
+<p><b>뜻</b>: 그룹별 <span class="tex" data-tex="\text{DID}_{g,\ell}">\text{DID}_{g,\ell}</span>을 평균하되, 처치가 처음에 <b>줄어든</b> 그룹은 부호를 뒤집어 넣는다.</p>
+<div class="tex display" data-tex="\text{DID}_\ell=\frac{1}{N_\ell}\sum_g S_g\,\text{DID}_{g,\ell}">\text{DID}_\ell=\frac{1}{N_\ell}\sum_g S_g\,\text{DID}_{g,\ell}</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="S_g">S_g</span></td><td>첫 전환에서 처치가 늘었으면 +1, 줄었으면 −1</td></tr>
+<tr><td><span class="tex" data-tex="N_\ell">N_\ell</span></td><td>ℓ번째 효과를 계산할 수 있는 그룹 수</td></tr>
+</tbody>
+</table>
+<p>읽는 법: <b>"ℓ기간 동안 처음보다 같거나 높은 강도(weakly higher dose)에 노출된 효과"</b>의 평균이다. 처치가 1에서 0으로 꺼진 그룹(switcher-out)도 부호를 뒤집어 포함한다. 예(가상): 1기에 행사 중이던 품목 W가 5주차에 행사를 껐고, 같은 출발점(1기 행사 중) 대조군 대비 판매가 20개 줄었다. 그러면 <span class="tex" data-tex="S_W=-1">S_W=−1</span>이므로 W는 "행사를 유지한 효과 +20"으로 평균에 들어간다.</p>
+<p><b>No-crossing 조건(Restriction 2, p.15)</b>: 첫 전환 후 출발점보다 높은 강도와 낮은 강도를 <b>모두</b> 겪은 그룹은, 효과들이 음수 가중으로 결합되므로 그 (g,ℓ)을 뺀다. 처치가 0/1뿐이면 자동으로 충족된다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>No-crossing 위반 (g,ℓ)을 빼는 구현 옵션은 <code>drop_larger_lower</code>다 (fn.8).</p>
+</details>
+
+<h3>6. 정규화 효과 — 처치 1단위당으로 나눈다 (§3.2 pp.19–21)</h3>
+<p><b>뜻</b>: 그룹마다 받은 처치의 양이 다르면 <span class="tex" data-tex="\text{DID}_\ell">\text{DID}_\ell</span>을 그대로 비교하기 어렵다. 그래서 "출발점보다 더 받은 처치의 누적량"으로 나눈다.</p>
+<div class="tex display" data-tex="\delta^D_{g,\ell}=\sum_{k=0}^{\ell-1}\left(D_{g,F_g+k}-D_{g,1}\right)">\delta^D_{g,\ell}=\sum_{k=0}^{\ell-1}\left(D_{g,F_g+k}-D_{g,1}\right)</div>
+<div class="tex display" data-tex="\text{DID}^n_\ell=\frac{\text{DID}_\ell}{\delta^D_\ell}">\text{DID}^n_\ell=\frac{\text{DID}_\ell}{\delta^D_\ell}</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><span class="tex" data-tex="D_{g,F_g+k}-D_{g,1}">D_{g,F_g+k}-D_{g,1}</span></td><td>전환 후 k번째 기간에 출발점보다 더 받은 처치 (초과 강도)</td></tr>
+<tr><td><span class="tex" data-tex="\delta^D_{g,\ell}">\delta^D_{g,\ell}</span></td><td>ℓ번째 기간까지 쌓인 초과 강도 (누적 초과 dose)</td></tr>
+<tr><td><span class="tex" data-tex="\delta^D_\ell">\delta^D_\ell</span></td><td>그룹들의 누적 초과 강도 평균</td></tr>
+<tr><td><span class="tex" data-tex="\text{DID}^n_\ell">\text{DID}^n_\ell</span></td><td>정규화 효과 — 처치 1단위당 효과</td></tr>
+</tbody>
+</table>
+<p>예(가상): 출발점이 무행사(0)인 품목이 전환 후 2주 행사(1, 1)를 하고 3주차에 껐다(0). ℓ=3에서 누적 초과 강도는 1 + 1 + 0 = 2다. 이때 <span class="tex" data-tex="\text{DID}_3">\text{DID}_3</span>가 30이면 정규화 효과는 30 / 2 = 15, 즉 "행사 1주당 15개"다.</p>
+<p>이 값은 현재 처치의 효과와 첫 ℓ−1개 lag 효과의 기울기를 <b>음수 없는 가중치로</b> 평균한 것이다 (Lemma 2 p.19). 특히 처치가 첫 기간에만 켜지는 one-shot 처치라면 <span class="tex" data-tex="\text{DID}^n_\ell">\text{DID}^n_\ell</span>은 정확히 (ℓ−1)번째 lag 효과다 (p.21).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>lag별 가중치 <span class="tex" data-tex="w_{\ell,k}">w_{\ell,k}</span>를 함께 보고하라고 권한다 (p.21).</p>
+</details>
+
+<h3>7. 비용편익 δ — 처치 1단위당 총효과 (§3.3 pp.21–24)</h3>
+<p><b>뜻</b>: 모든 (g,ℓ)의 효과 <span class="tex" data-tex="\delta_{g,\ell}">\delta_{g,\ell}</span>를 더하고, 초과 강도의 합으로 나눈다. "처치 1단위당 평균 총효과"이며, 처치 시점의 효과와 그 이후 누적 효과를 모두 포함한다.</p>
+<p><b>왜 필요한가</b>: 처치 중의 증가만 보면 종료 후의 반동을 놓친다. 이 값은 반동까지 합친 순효과를 준다. 예(가상): 2주 행사의 ℓ=1~4 효과가 +30, +25, −5, −10이면 합은 40이고 초과 강도 합은 2이므로 δ = 40 / 2 = 20, 즉 "행사 1주당 순증 20개"다. 이 계산에는 1기가 가장 낮은 처치 상태여야 한다는 조건(Restriction 3)이 필요하다.</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p><span class="tex" data-tex="\delta=\sum_\ell w_\ell\,\delta_\ell">\delta=\sum_\ell w_\ell\,\delta_\ell</span> (Lemma 3 p.24).</p>
+</details>
+
+<h3>8. 추론 (§3.4 pp.24–28)</h3>
+<p>그룹끼리는 서로 독립이고(그룹 안에서 시점 간 상관은 허용), 그룹 수가 충분히 많다고 가정한다. 이렇게 만든 신뢰구간은 일반적으로 <b>보수적</b>이다(실제보다 넓게 잡힌다) (Thm 1 p.27).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>그룹 간 독립은 Assumption A4, 그룹 수 → ∞ (§3.4).</p>
+</details>
+
+<h3>9. 확장 (Web Appendix §1)</h3>
+<p>사전추세 placebo, 공변량, 그룹별 추세, 효과 이질성, 진입·이탈 효과 분리 등 여러 확장을 부록에서 다룬다. 구현은 Stata <code>did_multiplegt_dyn</code>이다 (p.2, fn.1).</p>
+<details class="src-detail"><summary>원문 세부</summary>
+<p>placebo (§1.1), 공변량 (§1.2 <code>controls</code>), 그룹별 선형추세 (§1.3), 그룹 집합 내 비교 (§1.4 <code>trends_nonparam</code>), 효과 이질성 회귀 (§1.5), Design 2에서 진입/이탈 효과 분리 (§1.6), fuzzy design (§1.7), lag ≤ k 가정과 initial conditions (§1.8), 동일-효과 검정 (§1.9 <code>effects_equal</code>), 연속형 기준 처치 (§1.10).</p>
+</details>
+
+<h3>10. Callaway–Sant'Anna와의 관계 (p.17–18)</h3>
+<p>모든 그룹이 1기에 미처치인 설계(논문의 Design 4)에서는, <span class="tex" data-tex="\text{DID}_\ell">\text{DID}_\ell</span>이 <a href="#C2">C2</a>의 event study <span class="tex" data-tex="\theta_{es}(\ell-1)">\theta_{es}(\ell-1)</span>과 <b>수치적으로 같다</b>. 이때 C2 쪽 처치는 "한 번이라도 바뀌었는가"로 이진화하고, 첫 전환 시점을 시작 시점으로 둔다 (p.17). C2의 e=0이 여기서는 ℓ=1이라 한 칸 밀린다.</p>
+<p>그러나 출발 처치가 그룹마다 다른데 무작정 이진화해서 C2를 돌리면 문제가 생긴다. "t기 처치의 효과 = t−1기 처치의 효과"라는 가정이 숨어 들어가, 이월효과와 시간에 따라 변하는 효과를 배제하게 된다 (Assumption 3, 식(3), pp.17–18).</p>
+</section>
+
+<section data-sec="example">
+<h2>쉬운 예시 (가상) — 컵라면 세 품목</h2>
+<p>4월 1주에 품목 X가 1+1 행사를 시작한다. 주간 판매량(개)은 아래와 같다.</p>
+<table>
+<thead><tr><th>품목</th><th>이력</th><th>3월 마지막 주</th><th>4월 1주</th><th>변화</th></tr></thead>
+<tbody>
+<tr><td>X (처치)</td><td>1~3월 무행사, 4월 1+1 시작</td><td>100</td><td>160</td><td>+60</td></tr>
+<tr><td>Y</td><td>연중 무행사</td><td>100</td><td>105</td><td>+5</td></tr>
+<tr><td>Z</td><td>2월 1+1, 3월 무행사</td><td>85</td><td>98</td><td>+13</td></tr>
+</tbody>
+</table>
+<p>행사가 없었다면 모든 품목이 +5 움직였다고 하자(공통 추세). 그러면 X의 진짜 효과는 160 − (100 + 5) = <b>55</b>다.</p>
+<ul>
+<li><b>Y만 대조군</b>: 60 − 5 = <b>55</b>. 정답이다.</li>
+<li><b>Z만 대조군</b>: Z는 2월 1+1 때 사재기된 재고가 소진되는 중이라 3월 말에 85개로 눌려 있다가 회복하고 있다. 2월 행사가 없었다면 100 → 105였을 것이다. 회복분 +8(= 13 − 5)이 "추세"로 오인돼 60 − 13 = <b>47</b>이 나온다. 8개 과소추정이다.</li>
+<li><b>"4월 1주에 행사가 꺼져 있는 품목 전부"</b>(Y, Z)를 대조군으로 쓰면 대조 변화가 (5 + 13) / 2 = 9다. 60 − 9 = <b>51</b>로 역시 과소추정이다.</li>
+</ul>
+<p>이 논문의 규칙에서는 Z가 2월에 이미 전환했으므로(<span class="tex" data-tex="F_Z">F_Z</span> = 2월) 4월 비교의 대조군에서 자동으로 빠진다. Y만 남아 정답 55가 나온다.</p>
+<p class="note">편향의 방향은 대조군이 이월 경로의 어디에 있느냐에 달렸다. 효과가 시간이 갈수록 줄고 종료 후 음수(구매 앞당김의 반동)로 가는 처치라면, 최근 처치가 끝난 대조군은 '회복' 구간에 있어 추세가 부풀려지고 효과는 아래로 편향된다. 반대로 대조군이 아직 처치의 잔여 상승분을 갖고 있으면 추세가 낮게 잡혀 효과가 위로 편향된다.</p>
+</section>
+
+<section data-sec="findings">
+<h2>핵심 발견</h2>
+<ul>
+<li><b>대조군은 반드시 "같은 출발 처치 + 패널 시작 이후 처치 불변"이어야 한다.</b> 이전에 처치됐다가 지금 꺼진 그룹은 이월효과 때문에 대조군이 될 수 없다 (fn.3 pp.6–7). 출발 처치가 다른 그룹을 섞으면(이진화·staggered화한 뒤 C2를 그대로 적용하면) 이월효과와 시간가변 효과를 배제하는 가정이 몰래 들어간다 (Assumption 3, 식(3), pp.17–18).</li>
+<li><b>모든 그룹이 1기에 미처치면 이 방법 = 이진화한 C2다</b> (p.17). 출발 처치가 다르더라도 처치가 출발점보다 <b>커지기만</b> 하면, 출발 처치로 나눠서 따로 돌린 C2와 같다. 출발점보다 <b>작아질 수 있으면</b> 같지 않다 (p.18).</li>
+<li><b>켜졌다 꺼지는 처치에서 <span class="tex" data-tex="\delta_\ell">\delta_\ell</span>의 해석은 여러 경로가 섞여 있다.</b> 처치가 켜졌다 다시 꺼지는 설계(논문의 Design 2)에서 ℓ이 처치 종료 이후로 넘어가면, 처치를 몇 번 받았는지·얼마나 최근에 받았는지가 그룹마다 다르다 (p.16). 저자는 처치 경로별 효과를 따로 추정하고, 경로 분포도 함께 보고하라고 권한다 (pp.16–17, fn.10).</li>
+<li><b>Panel local projection은 실증에서 심하게 왜곡됐다.</b> 원 논문(Favara &amp; Imbs)은 local projection으로 "효과가 일시적"이라고 결론 냈다. 그러나 이 논문이 local projection 계수에 숨은 가중치를 풀어 보니, 뒤 기간으로 갈수록 가중치 합이 무너져 4기 이후로는 음수가 됐다. "효과가 일시적"이라는 결론은 이 가중 붕괴가 만든 모양이었다. 이 논문의 <span class="tex" data-tex="\text{DID}_\ell">\text{DID}_\ell</span>은 오히려 효과가 기간이 지날수록 <b>누적해서 커지는</b> 모습을 보였다 (pp.38–40). 사전추세 placebo와 정규화 효과 상수성 검정은 둘 다 기각되지 않았다 (p.40). 단 저자 스스로 "placebo는 3년만 검정할 수 있는데 DID8은 8년간의 평행추세가 필요하다"고 경고한다 (p.40).</li>
+<li><b>초기 조건과 "lag ≤ k" 가정</b> (WA §1.8 p.55–56): 이월효과가 k기간 안에 사라진다고 가정하면 패널 이전 처치 문제를 우회할 수 있다. 1~k+1기 처치가 안정적인 그룹만 남기고 k+1기부터 패널을 새로 시작한 것처럼 적용한다. 단 결과가 매우 noisy할 수 있다.
+<div class="tex display" data-tex="Y_{g,t}(d_1,\dots,d_t)=Y_{g,t}(d_{t-k},\dots,d_t)">Y_{g,t}(d_1,\dots,d_t)=Y_{g,t}(d_{t-k},\dots,d_t)</div>
+<table class="sym">
+<thead><tr><th>기호</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td>왼쪽</td><td>1기부터 t기까지 경로 전체에 달린 결과</td></tr>
+<tr><td><span class="tex" data-tex="d_{t-k},\dots,d_t">d_{t-k},\dots,d_t</span></td><td>최근 k기간과 현재의 처치만</td></tr>
+<tr><td><span class="tex" data-tex="k">k</span></td><td>이월효과가 남는 최대 기간</td></tr>
+</tbody>
+</table>
+읽는 법: <b>k기간보다 오래된 처치는 지금 결과에 영향이 없다</b>. 예(가상): k=4주라면 5주 전 행사는 이번 주 판매에 흔적을 남기지 않는다. 이것이 "직전 k기간 무처치면 새 시작으로 본다"는 clean onset 아이디어(<a href="#K2">K2</a>)의 공식 근거에 가장 가까운 지점이다. 단 논문은 <b>패널 앞부분</b>을 잘라 내는 경우만 다룬다.</li>
+<li><b>처치 종료의 효과도 따로 구할 수 있다</b> (WA §1.6 p.53–54): 켜졌다 꺼지는 설계에서 진입 효과 <span class="tex" data-tex="\delta^+_\ell">\delta^+_\ell</span>은 아직 처치가 끝나지 않은 그룹들로 추정한다. 종료(이탈) 효과 <span class="tex" data-tex="\delta^-_\ell">\delta^-_\ell</span>은 <b>같은 시점에 시작했고 처치가 더 오래 유지된 그룹</b>을 대조군으로 삼아 추정한다 (Assumption 11).</li>
+<li><b>효과 이질성은 대조군 없이도 회귀로 볼 수 있다</b> (WA §1.5 p.52–53): 부호를 맞춘 각 그룹의 변화량을 그룹 특성과 (첫 전환 시점 × 출발 처치 × 부호) 칸 더미에 회귀하면, 특성별로 효과가 다른지 추정·검정할 수 있다.</li>
+</ul>
+<details class="src-detail"><summary>원문 세부</summary>
+<ul>
+<li>Local projection 가중치: <span class="tex" data-tex="\hat\beta_{lp,2}">\hat\beta_{lp,2}</span>의 가중 합 = 1.085 − 0.584, <span class="tex" data-tex="\hat\beta_{lp,3}">\hat\beta_{lp,3}</span>의 합 0.069, <span class="tex" data-tex="\hat\beta_{lp,4}">\hat\beta_{lp,4}</span> 이후 음수 (p.38–39).</li>
+<li><span class="tex" data-tex="\text{DID}_\ell">\text{DID}_\ell</span> 값: DID1 = 0.043 (s.e. 0.035), DID5 = 0.148 (s.e. 0.064) (p.39–40).</li>
+<li>placebo 결합검정 p = 0.400, 정규화 효과 상수성 검정 p = 0.328 (p.40).</li>
+<li>lag ≤ k 가정은 Assumption 12-k (WA §1.8).</li>
+<li>이질성 회귀: <span class="tex" data-tex="S_g(Y_{g,F_g-1+\ell}-Y_{g,F_g-1})">S_g(Y_{g,F_g-1+\ell}-Y_{g,F_g-1})</span>를 <span class="tex" data-tex="X_g">X_g</span>와 <span class="tex" data-tex="F_g\times D_{g,1}\times S_g">F_g\times D_{g,1}\times S_g</span> 셀 더미에 회귀 (WA §1.5).</li>
+</ul>
+</details>
+</section>
+
+<section data-sec="limits">
+<h2>한계</h2>
+<h3>저자 인정</h3>
+<ul>
+<li>복잡한 설계에서는 <span class="tex" data-tex="\delta_\ell">\delta_\ell</span>의 "구조적" 해석이 약하다. 경로마다 받은 처치량과 시점이 다르기 때문이다 (p.4, p.16).</li>
+<li>추정 대상이 설계(데이터의 처치 경로)에 의해 정해지고, 연구자가 고를 수 없다 (p.9).</li>
+<li>패널 이전의 처치(초기 조건)는 처리하지 못한다. lag ≤ k 가정이 있어야 우회할 수 있다 (p.9, WA §1.8).</li>
+<li>신뢰구간은 일반적으로 보수적이다 (Thm 1 p.27).</li>
+<li>출발 처치가 연속값인 경우의 확장은 모수적이고 점근 이론이 없다 (WA §1.10 p.58).</li>
+<li>placebo 검정은 평행추세 위반을 놓칠 수 있다 (Roth 2022 인용, p.40).</li>
+<li>처치가 너무 자주 바뀌어 모두 2기에 첫 전환을 하거나(<span class="tex" data-tex="F_g=2">F_g=2</span>), 모든 그룹이 같은 시점에 전환하면 적용할 수 없다 (p.10).</li>
+</ul>
+<h3>논문 자체에 대한 지적</h3>
+<ul>
+<li>"첫 전환"만 쓰므로 한 단위의 두 번째 이후 전환 정보는 버린다. 처치가 반복적으로 켜졌다 꺼지는 자료에서는 표본 효율이 크게 떨어진다.</li>
+<li>처치가 자주 바뀌면 출발점을 유지한 대조군이 빨리 고갈된다. 그러면 큰 ℓ은 never-treated에만 기대게 된다.</li>
+<li>실증은 카운티·연 단위다. 주 단위처럼 고빈도로 켜졌다 꺼지는 자료의 사례는 없다.</li>
+<li>처치가 그룹 안 일부에게만 적용되는 fuzzy design 확장(WA §1.7)은 "1기에 전원 미처치"여야 그대로 적용된다 (p.55).</li>
+<li>처치 유형 간 비교의 인과성은 다루지 않는다. 여러 처치는 dCDH 2023a로 넘긴다 (Prop 3 p.35).</li>
+</ul>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>원문: <a href="papers/sota/C6_dCDH_Intertemporal_2007.04267.pdf">로컬 PDF</a> · <a href="https://arxiv.org/abs/2007.04267">arXiv:2007.04267</a></li>
+<li>원본 노트: <a href="papers/notes/C6_dCDH_Intertemporal.md">정독 카드</a> · <a href="papers/notes/explain/C6.md">해설</a></li>
+<li>프로젝트 사용처: <a href="방법론_확정.md">방법론_확정.md</a> D3 · D5 · D6 · D7 · D10 · D12 · D15</li>
+<li>함께 볼 논문: <a href="#C2">C2 Callaway &amp; Sant'Anna</a> · <a href="#C7">C7 Stacked DiD</a> · Favara &amp; Imbs (2015) · Roth (2022) pre-test · de Chaisemartin &amp; D'Haultfœuille (2023a) 다중 처치</li>
+</ul>
+</section>
+</article>

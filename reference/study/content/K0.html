@@ -1,0 +1,56 @@
+<article data-id="K0" data-title="읽기 지도 — 무엇부터 볼까" data-group="0">
+<section data-sec="meta">
+<h1>읽기 지도 — 논문별로 필요한 기본지식</h1>
+<p class="byline">⓪ 기본지식 · 필독 11편을 읽기 전에 알아야 할 개념을 7개 페이지(K1–K7)로 나눴습니다.</p>
+<dl class="meta-grid">
+<dt>구성</dt><dd>K1 인과추론의 뼈대 · K2 DiD와 패널 · K3 추정량과 추론 · K4 이질적 효과와 Uplift · K5 수익·최적화·잠식 · K6 시계열 예측 · K7 실험 연구 읽기</dd>
+<dt>쓰는 법</dt><dd>논문을 읽다 모르는 용어가 나오면 아래 표에서 해당 K 페이지로 가세요. 각 개념 끝의 "나오는 곳"은 그 개념이 쓰이는 논문 페이지로 연결됩니다.</dd>
+</dl>
+</section>
+
+<section data-sec="summary">
+<h2>한 줄로</h2>
+<p>모든 논문의 공통 바닥은 <b>K1(잠재결과·식별 가정)</b>입니다. ① 묶음은 여기에 <b>K2(DiD)</b>와 <b>K3(추정·추론)</b>를, ②·③ 묶음은 <b>K4(이질적 효과)</b>와 <b>K5(최적화)</b>를, F1은 <b>K6(예측)</b>, R1은 <b>K7(실험 통계)</b>을 더 얹습니다.</p>
+</section>
+
+<section data-sec="c-map">
+<h2>논문별 필요한 기본지식</h2>
+<table>
+<thead><tr><th>논문</th><th>꼭 필요</th><th>있으면 좋음</th><th>특히 볼 개념</th></tr></thead>
+<tbody>
+<tr><td><a href="#C7">C7</a> Stacked DiD</td><td><a href="#K1">K1</a> · <a href="#K2">K2</a></td><td><a href="#K3">K3</a></td><td>staggered, clean control, 구성 균형, 클러스터 표준오차</td></tr>
+<tr><td><a href="#C2">C2</a> Callaway &amp; Sant'Anna</td><td><a href="#K1">K1</a> · <a href="#K2">K2</a> · <a href="#K3">K3</a></td><td></td><td>ATT(g,t), never/not-yet-treated, OR·IPW·DR, multiplier bootstrap</td></tr>
+<tr><td><a href="#C6">C6</a> dCDH</td><td><a href="#K1">K1</a> · <a href="#K2">K2</a></td><td><a href="#K3">K3</a></td><td>흡수적 처치, 이월(carryover), event study, placebo</td></tr>
+<tr><td><a href="#C1">C1</a> DR Staggered DiD</td><td><a href="#K1">K1</a> · <a href="#K2">K2</a> · <a href="#K3">K3</a></td><td></td><td>AIPW, nuisance, cross-fitting, 영향함수, 시변 공변량</td></tr>
+<tr><td><a href="#D1">D1</a> DoorDash</td><td><a href="#K1">K1</a> · <a href="#K3">K3</a> · <a href="#K4">K4</a></td><td><a href="#K5">K5</a></td><td>DML, 다중 arm·연속 처치, Qini·AUUC, 예산 배분</td></tr>
+<tr><td><a href="#C3">C3</a> DML 다중 처치</td><td><a href="#K1">K1</a> · <a href="#K3">K3</a></td><td><a href="#K4">K4</a></td><td>partialling-out, Neyman 직교성, 상호작용, positivity</td></tr>
+<tr><td><a href="#R1">R1</a> 증정 vs 할인</td><td><a href="#K7">K7</a></td><td><a href="#K5">K5</a></td><td>ANOVA·F, 매개·조절, 경제적 등가</td></tr>
+<tr><td><a href="#P4">P4</a> Predict-then-Optimize</td><td><a href="#K4">K4</a> · <a href="#K5">K5</a></td><td><a href="#K1">K1</a></td><td>dose-response, ILP, regret, AUUC</td></tr>
+<tr><td><a href="#P1">P1</a> FunnelCausalNet</td><td><a href="#K4">K4</a> · <a href="#K5">K5</a></td><td><a href="#K3">K3</a></td><td>hurdle 분해, conformal, Lagrangian, ΔROI</td></tr>
+<tr><td><a href="#P2">P2</a> CanniUplift</td><td><a href="#K1">K1</a> · <a href="#K4">K4</a> · <a href="#K5">K5</a></td><td></td><td>SUTVA 위반·잠식, Qini, Tweedie</td></tr>
+<tr><td><a href="#F1">F1</a> Chronos-2</td><td><a href="#K6">K6</a></td><td><a href="#K1">K1</a></td><td>known covariate, 분위수 예측, WQL, 예측 ≠ 인과</td></tr>
+</tbody>
+</table>
+</section>
+
+<section data-sec="c-order">
+<h2>추천 읽기 순서</h2>
+<ol>
+<li><a href="#K1">K1 인과추론의 뼈대</a> → <a href="#K2">K2 DiD와 패널</a></li>
+<li><a href="#C7">C7</a> → <a href="#C2">C2</a> → <a href="#C6">C6</a> (① 묶음의 큰 그림)</li>
+<li><a href="#K3">K3 추정량과 추론</a> → <a href="#C1">C1</a> (DR·영향함수가 본격적으로 나옴)</li>
+<li><a href="#D1">D1</a> → <a href="#C3">C3</a> (DML)</li>
+<li><a href="#K4">K4 이질적 효과와 Uplift</a> → <a href="#K5">K5 수익·최적화·잠식</a> → <a href="#P4">P4</a> → <a href="#P1">P1</a> → <a href="#P2">P2</a></li>
+<li><a href="#K7">K7 실험 연구 읽기</a> → <a href="#R1">R1</a></li>
+<li><a href="#K6">K6 시계열 예측</a> → <a href="#F1">F1</a></li>
+</ol>
+<p class="note">C2를 C7보다 먼저 읽어도 됩니다. C7은 회귀 하나로 끝나서 직관이 쉽고, C2는 "칸별로 구한 뒤 합친다"는 틀을 더 정식으로 보여 줍니다.</p>
+</section>
+
+<section data-sec="links">
+<h2>관련 링크</h2>
+<ul>
+<li>원본 노트: <a href="papers/notes/INDEX.md">INDEX.md</a> · <a href="선행연구_종합.md">선행연구_종합.md</a></li>
+</ul>
+</section>
+</article>
