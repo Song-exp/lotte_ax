@@ -70,6 +70,7 @@ def event_attributes(design, promo, matches):
             "settle": settles[0].split(" : ")[-1] if len(settles) == 1 else ("혼합" if settles else "미상"),
             "promo_cost": float(cost.median()) if cost.len() else None,
             "promo_price": float(regs["price"].drop_nulls().median()) if regs["price"].drop_nulls().len() else None,
+            "depth": float(regs["eff_disc"].drop_nulls().median()) if regs["eff_disc"].drop_nulls().len() else None,
             "rivals": int(any_promo[same, day].sum()),
             "order": 1 + sum(d < day for d in onsets[i]),
             "dom": start.day,
