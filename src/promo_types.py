@@ -27,8 +27,9 @@ PERIOD = ("2025-01-01", "2025-12-31")  # POS 커버리지
 PAY_PATTERN = r"카드|페이|머니|Pay|PAY|포인트|L\.?POINT|엘포인트"
 
 
-def load_promos(path="data/processed/b5_raw.parquet") -> pl.DataFrame:
-    df = pl.read_parquet(path).rename(COLS).select(COLS.values())
+def load_promos(path="data/processed/b5_raw.parquet", *, include_event_code=False) -> pl.DataFrame:
+    columns = {**COLS, "행사코드": "event_code"} if include_event_code else COLS
+    df = pl.read_parquet(path).rename(columns).select(columns.values())
     label = pl.col("type_raw").str.split(" : ").list.last().str.strip_chars()
     # N+M: 행사형태 우선, 없으면 행사명에서 (묶음할인(구간) 상당수가 실제로는 "2+1")
     nm = pl.coalesce(pl.col("form"), pl.col("name").str.extract(r"(\d+\+\d+)", 1))
@@ -61,6 +62,17 @@ def load_promos(path="data/processed/b5_raw.parquet") -> pl.DataFrame:
         .with_columns(
             # 결제수단 조건부 행사 = 본선 '카드할인'의 직접 대응
             pay_cond=pl.col("name").str.contains(PAY_PATTERN) & ~pl.col("name").str.contains("교통카드"),  # 교통카드=상품명
+            nm=nm,
+        )
+        .with_columns(
+            # S1b: 방법론 D6 arm. null = 분석 제외(콤보·구독·3+1 이상 등)
+            arm=pl.when(pl.col("sub").is_in(["combo", "combo_gift", "subscription"])).then(None)
+                  .when(pl.col("pay_cond") & (pl.col("group") == "discount")).then(pl.lit("pay"))
+                  .when(pl.col("nm") == "1+1").then(pl.lit("gift_1p1"))
+                  .when(pl.col("nm") == "2+1").then(pl.lit("gift_2p1"))
+                  .when(pl.col("group") == "gift").then(None)
+                  .when(pl.col("sub") == "single").then(pl.lit("disc_uncond"))
+                  .when(pl.col("sub").is_in(["bundle", "tiered", "basket"])).then(pl.lit("disc_cond")),
         )
         # 원본에 개시일>종료일(취소/테스트로 추정) 존재 → 제거
         .filter(pl.col("start") <= pl.col("end"), ~pl.col("name").str.contains("테스트"))
@@ -75,4 +87,7 @@ if __name__ == "__main__":
     assert (p["start"] <= p["end"]).all()
     b = p.filter(pl.col("form") == "1+1")["eff_disc"]
     assert b.len() == 0 or (b == 0.5).all()
+    assert (p.filter(pl.col("arm") == "gift_1p1")["eff_disc"] == 0.5).all()
+    assert p.filter(pl.col("arm").is_in(["disc_uncond", "disc_cond"]))["group"].eq("discount").all()
     print(p.group_by("group", "sub").len().sort("len", descending=True))
+    print(p.group_by("arm").len().sort("len", descending=True))
