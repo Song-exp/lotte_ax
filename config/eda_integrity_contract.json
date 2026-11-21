@@ -1,0 +1,64 @@
+{
+  "dataset": "세븐일레븐 프로모션 실습 자료",
+  "extract": "현재 로컬 수령본, POS 판매 2025년. 수령일과 ZIP 식별자는 미제공",
+  "files": {
+    "pos": {
+      "path": "pos_data*.parquet", "grain": "거래 안의 상품 한 줄", "affected_eda": "판매·가격·행사 반응",
+      "expected_rows": 73318904, "expected_columns": 20,
+      "required": ["영업일자", "점포코드", "POS번호", "거래번호", "거래_고유키", "상품코드", "매출수량", "매출금액", "객단가"],
+      "ids": {"상품코드": {"width": 6}, "점포코드": {"numeric_id": true}, "POS번호": {"numeric_id": true}, "거래번호": {"numeric_id": true}},
+      "dates": {"영업일자": {"format": "%Y%m%d", "required": true, "expected": {"first": "2025-01-01", "last": "2025-12-31", "distinct": 365}}},
+      "numbers": {"매출수량": {"required": true, "exceptions": {"negative": "정상 예외"}}, "매출금액": {"required": true, "exceptions": {"negative": "정상 예외"}}},
+      "distinct": {"상품코드": {"width": 6, "expected": 10579}, "점포코드": {}, "거래_고유키": {}}
+    },
+    "b5": {
+      "path": "B5_MNM_DATA.xlsx", "grain": "상품에 등록된 행사 조건 한 줄", "affected_eda": "행사 유형·기간·가격 적용",
+      "expected_rows": 59250, "expected_columns": 15,
+      "expected_header": ["행사기준", "행사정보코드", "행사코드", "행사명", "행사개시일", "행사종료일", "대분류", "상품코드", "상품명", "행사원가", "행사매가", "할인매가", "행사형태", "행사유형", "정산방식"],
+      "ids": {"상품코드": {"width": 6}},
+      "dates": {"행사개시일": {"datetime": true, "required": true}, "행사종료일": {"datetime": true, "required": true, "sentinels": ["9999-12-31", "9999-12-31 00:00:00"], "open_end": ["9999-12-31", "9999-12-31 00:00:00"], "exceptions": {"sentinel": "정상 예외"}}},
+      "numbers": {"행사원가": {"exceptions": {"negative": "확인 필요", "blank": "확인 필요"}}, "행사매가": {"exceptions": {"negative": "확인 필요", "zero": "확인 필요"}}, "할인매가": {"exceptions": {"negative": "확인 필요"}}},
+      "intervals": [{"start": "행사개시일", "end": "행사종료일"}],
+      "distinct": {"상품코드": {"width": 6}, "행사정보코드": {}, "행사코드": {}},
+      "keys": [{"columns": ["행사정보코드", "상품코드", "행사개시일", "행사종료일"]}]
+    },
+    "b4": {
+      "path": "B4_ITEM_DV_INFO.csv", "grain": "상품코드의 분류 등록 행", "affected_eda": "품목·카테고리 집계와 대조군 선택",
+      "expected_rows": 159075, "expected_columns": 5,
+      "expected_header": ["ITEM_CD", "ITEM_NM", "ITEM_LRDV_NM", "ITEM_MDDV_NM", "ITEM_SMDV_NM"],
+      "ids": {"ITEM_CD": {"width": 6}}, "keys": [{"columns": ["ITEM_CD"], "failure": "분석 보류"}]
+    },
+    "a7": {
+      "path": "A7_NP_ITEM_INFO.csv", "grain": "기준일의 신상품 등록 행", "affected_eda": "사전 가격 보조값·원가 검토",
+      "expected_rows": 1179, "expected_columns": 94,
+      "ids": {"ITEM_CD": {"width": 6}}, "keys": [{"columns": ["ITEM_CD", "ST_YMD"]}],
+      "dates": {"ST_YMD": {"format": "%Y%m%d", "required": true}},
+      "numbers": {"ST_CPM_AMT": {"grouped": true, "exceptions": {"negative": "확인 필요", "zero": "확인 필요"}}, "ST_SLEM_AMT": {"grouped": true, "exceptions": {"negative": "확인 필요", "zero": "확인 필요"}}},
+      "distinct": {"ITEM_CD": {"width": 6}}
+    },
+    "b3": {
+      "path": "B3_OLN_ODR_DLVR.csv", "grain": "온라인 주문·POS 거래 연결 기록", "affected_eda": "온라인 거래 연결 및 채널 분석",
+      "expected_rows": 907439, "expected_columns": 7,
+      "expected_header": ["STR_CD", "BUSI_YMD", "POS_NO", "DEAL_NO", "ODR_YMD", "ODR_TM", "SAL_AMT"],
+      "ids": {"STR_CD": {"numeric_id": true}, "POS_NO": {"numeric_id": true}, "DEAL_NO": {"numeric_id": true}},
+      "dates": {"BUSI_YMD": {"format": "%Y%m%d", "required": true}, "ODR_YMD": {"format": "%Y%m%d", "required": true}},
+      "numbers": {"SAL_AMT": {"required": true, "grouped": true, "exceptions": {"negative": "확인 필요"}}},
+      "keys": [{"columns": ["STR_CD", "BUSI_YMD", "POS_NO", "DEAL_NO"]}]
+    },
+    "taxonomy": {
+      "path": "*상품분류체계.xlsx", "grain": "대·중·소분류 경로 한 줄", "affected_eda": "분류 계층 해석",
+      "expected_rows": 699, "expected_columns": 4, "expand_merged_cells": true,
+      "expected_header": ["상품대분류코드", "상품대분류명", "상품중분류명", "상품소분류명"],
+      "keys": [{"columns": ["상품대분류코드", "상품중분류명", "상품소분류명"]}]
+    }
+  },
+  "joins": [
+    {"name": "POS → B4 분류", "left": "pos", "right": "b4", "left_on": ["상품코드"], "right_on": ["ITEM_CD"], "measures": {"units": "매출수량", "revenue": "매출금액"}, "affected_eda": "카테고리별 판매·대조군"},
+    {"name": "B5 → B4 상품", "left": "b5", "right": "b4", "left_on": ["상품코드"], "right_on": ["ITEM_CD"], "affected_eda": "행사의 카테고리 분류"},
+    {"name": "A7 → B4 상품", "left": "a7", "right": "b4", "left_on": ["ITEM_CD"], "right_on": ["ITEM_CD"], "affected_eda": "신상품 분류 연결"},
+    {"name": "B4 → 분류체계 경로", "left": "b4", "right": "taxonomy", "left_on": ["ITEM_LRDV_NM", "ITEM_MDDV_NM", "ITEM_SMDV_NM"], "right_on": ["상품대분류명", "상품중분류명", "상품소분류명"], "affected_eda": "분류 계층 및 버전 검토"},
+    {"name": "POS → B5 등록 기간", "kind": "interval", "left": "pos", "right": "b5", "left_on": ["상품코드"], "right_on": ["상품코드"], "left_date": "영업일자", "right_start": "행사개시일", "right_end": "행사종료일", "measures": {"units": "매출수량", "revenue": "매출금액"}, "unmatched": "정상 예외", "affected_eda": "행사 기간·겹침 진단. 테스트/제외 유형 포함 원천 등록 기준"},
+    {"name": "POS → A7 기준일 이하 최신 신상품 기록", "kind": "latest", "left": "pos", "right": "a7", "left_on": ["상품코드"], "right_on": ["ITEM_CD"], "left_date": "영업일자", "right_start": "ST_YMD", "measures": {"units": "매출수량", "revenue": "매출금액"}, "unmatched": "정상 예외", "affected_eda": "행사 전 정상가 보조 출처의 시점·범위 확인"},
+    {"name": "B3 → POS 거래 존재", "left": "b3", "right": "pos", "left_on": ["STR_CD", "BUSI_YMD", "POS_NO", "DEAL_NO"], "right_on": ["점포코드", "영업일자", "POS번호", "거래번호"], "presence_only": true, "measures": {"b3_amount": "SAL_AMT"}, "affected_eda": "온라인 거래 커버리지. 거래 안 상품 행 중복은 조인 대상이 아님"}
+  ]
+}
