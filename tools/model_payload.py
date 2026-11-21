@@ -1,0 +1,67 @@
+"""Export notebook-08 predictions as dashboard/model-data.js (compact arrays keyed by SKU)."""
+
+import json
+from datetime import timedelta
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+from src.causal_experiment import START
+from src.causal_model import DASHBOARD_ARMS
+
+
+def _r(x, digits=0):
+    return None if x is None or not np.isfinite(x) else round(float(x), digits)
+
+
+def build(root, names, panel_values, index):
+    d = Path(root) / "data/processed/causal_model"
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    scen = pl.read_parquet(d / "scenario.parquet")
+    hist = pl.read_parquet(d / "history.parquet")
+    decision = (pl.Series([meta["decision_day"]]).str.to_date()[0] - START).days
+    items = []
+    for (item,), g in scen.sort("item").group_by("item", maintain_order=True):
+        r = g.row(0, named=True)
+        i = index[item]
+        weeks = panel_values[i, decision - 28:decision, 0].reshape(4, 7).sum(axis=1)
+        by_arm = {row["arm"]: row for row in g.iter_rows(named=True)}
+        items.append({
+            "id": item, "name": names.get(item, item), "category": r["category"], "large": r["large"],
+            "base": [_r(r["base_units"]), _r(r["base_revenue"])], "price": _r(r["price"]),
+            "cost": _r(r["unit_cost"]), "costSource": r["cost_source"], "weeks": [_r(w) for w in weeks],
+            # per arm: units, revenue, p10, p80, p90, support code
+            "arms": [[_r(a["units"]), _r(a["revenue"]), _r(a["units_p10"]), _r(a["units_p80"]), _r(a["units_p90"]),
+                      ["모델 예측", "대분류 사례 없음", "근거 부족"].index(a["support"])]
+                     for a in (by_arm[x] for x in DASHBOARD_ARMS)],
+        })
+    keep = set(scen["item"])
+    history = {}
+    for r in hist.filter(pl.col("item").is_in(list(keep))).sort("day").iter_rows(named=True):
+        history.setdefault(r["item"], []).append([
+            (START + timedelta(days=r["day"])).isoformat(), r["arm"], _r(r["actual_units"]), _r(r["cf_units"]),
+            _r(r["pred_units"])])
+    by_arm = pl.read_parquet(d / "rolling_by_arm.parquet")
+    by_month = pl.read_parquet(d / "rolling_by_month.parquet")
+    coverage = pl.read_parquet(d / "coverage.parquet")
+    trained = pl.read_parquet(d / "events.parquet").filter(pl.col("day") + 28 <= decision)
+    did = {a: [_r(100 * (u - 1), 1), _r(100 * (r - 1), 1)] for a, u, r in trained.group_by("arm").agg(
+        pl.col("actual_units").sum() / pl.col("cf_units").sum(),
+        pl.col("actual_revenue").sum() / pl.col("cf_revenue").sum()).iter_rows()}
+    return {
+        "didLift": did,
+        "arms": DASHBOARD_ARMS, "meta": meta, "items": items, "history": history,
+        "validation": {
+            "byArm": by_arm.select("arm", "events", "wape_units", "wape_revenue").to_dicts(),
+            "byMonth": by_month.select("month", "model", "events", "wape_units").to_dicts(),
+            "coverage": coverage.to_dicts(),
+        },
+    }
+
+
+def write(root, payload):
+    out = Path(root) / "dashboard/md-promo-site/dist/model-data.js"
+    out.write_text("window.MODEL_DATA = " + json.dumps(payload, ensure_ascii=False, allow_nan=False,
+                                                       separators=(",", ":")) + ";\n", encoding="utf-8")
+    return out.stat().st_size

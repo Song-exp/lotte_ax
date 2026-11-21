@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT))
 from src.causal_experiment import START, read_daily  # noqa: E402
 from src.causal_pos_panel import input_stamp  # noqa: E402
 sys.path.insert(0, str(ROOT / "tools"))
+import model_payload  # noqa: E402
 import proxy_cards  # noqa: E402
 
 
@@ -82,6 +83,9 @@ def export():
     out.write_text("window.PROMO_DATA = " + json.dumps(payload, ensure_ascii=False, allow_nan=False) + ";\n",
                    encoding="utf-8")
     print(f"Exported {lookup.height:,} aggregate results and {len(examples)} matching examples.")
+    full_panel = read_daily(paths, items, include_unclassified=True)
+    size = model_payload.write(ROOT, model_payload.build(ROOT, names, full_panel.values, index))
+    print(f"Exported model predictions ({size / 1e6:.1f} MB).")
 
 
 if __name__ == "__main__":
