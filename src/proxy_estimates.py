@@ -1,5 +1,7 @@
 """Estimates for notebook 07: effect variants on the 06 design and forecast experiments."""
 
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 from threadpoolctl import threadpool_limits
@@ -220,6 +222,18 @@ def error_decomposition(base_pred, full_pred, actual, counterfactual):
     return pl.DataFrame(rows)
 
 
+def item_first_last(root):
+    """First and last POS date of every valid SKU (any row), cached; built from the 06 daily panel cache."""
+    root = Path(root)
+    path = root / "data/processed/pos_item_firstlast.parquet"
+    if not path.exists():
+        (pl.scan_parquet(sorted((root / "data/processed/causal_experiment").glob("pos_q*.parquet"))).filter("valid_item")
+         .with_columns(d=pl.col("day").cast(pl.String).str.to_date("%Y%m%d"))
+         .group_by("item").agg(f=pl.col("d").min(), l=pl.col("d").max()).sort("item")
+         .collect().write_parquet(path))
+    return pl.read_parquet(path)
+
+
 def new_item_experiment(design, root, codes):
     """P1: first-28-day units of A7-registered new items launched Feb–Oct; train Feb–Aug, test Sep–Oct."""
     num = lambda c: pl.col(c).str.replace_all(",", "").cast(pl.Float64, strict=False)  # noqa: E731
@@ -230,7 +244,7 @@ def new_item_experiment(design, root, codes):
                   launch_promo=pl.col("MNM_EVN_STA_YMD").str.replace_all("-", "").str.to_date("%Y%m%d", strict=False)))
     index = {c: i for i, c in enumerate(codes)}
     v, cov = design.panel.values[:, :, 0], design.panel.coverage
-    frame = (pl.read_parquet(root / "data/processed/pos_item_firstlast.parquet")
+    frame = (item_first_last(root)
              .filter(pl.col("f").is_between(pl.date(2025, 2, 1), pl.date(2025, 10, 31)), pl.col("item").is_in(list(index)))
              .join(a7, on="item", how="inner")
              .with_columns(d=(pl.col("f") - pl.lit(START)).dt.total_days()))
