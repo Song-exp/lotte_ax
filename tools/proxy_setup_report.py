@@ -15,6 +15,7 @@ from src.causal_experiment import (HOLDOUT_STOP, MAIN_ARMS, START, TRAIN_STOP, r
 from src.causal_experiment_checks import _training_frame  # noqa: E402
 from src.causal_pos_panel import build_pos_panel  # noqa: E402
 from src.pos_extended_panel import build_extended_panel  # noqa: E402
+from src.proxy_estimates import item_first_last  # noqa: E402
 from src.proxy_experiments import (PROXY_ARMS, PROXY_AXES, build_design, category_total_panel,  # noqa: E402
                                    day_mask_panel, event_attributes, representative, zero_fill)
 
@@ -101,7 +102,7 @@ def main():
     daily = panel.values[ev["i"], ev["day"]:ev["day"] + 28, 0]
     report["forecast"]["P4_example"] = {**r, "cum_day1_3_7_28": [float(daily[:k].sum()) for k in (1, 3, 7, 28)]}
 
-    first = pl.read_parquet(ROOT / "data/processed/pos_item_firstlast.parquet")
+    first = item_first_last(ROOT)
     a7 = set(pl.read_csv(ROOT / "data/raw/A7_NP_ITEM_INFO.csv", infer_schema_length=0)["ITEM_CD"]
              .str.strip_chars().str.zfill(6))
     new = first.filter(pl.col("f").is_between(pl.date(2025, 2, 1), pl.date(2025, 10, 31))).with_columns(

@@ -47,12 +47,36 @@ def _read_master(root):
             ))
 
 
+B5_SCHEMA = {"행사기준": pl.String, "행사정보코드": pl.String, "행사코드": pl.Int64, "행사명": pl.String,
+             "행사개시일": pl.Datetime("us"), "행사종료일": pl.Datetime("us"), "대분류": pl.String, "상품코드": pl.String,
+             "상품명": pl.String, "행사원가": pl.Float64, "행사매가": pl.Int64, "할인매가": pl.Float64,
+             "행사형태": pl.String, "행사유형": pl.String, "정산방식": pl.String}
+
+
+def convert_b5(source, target):
+    """B5 Excel → parquet with fixed column types (codes stay text so leading zeros survive)."""
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(source, read_only=True, data_only=True)
+    try:
+        rows = [row for sheet in workbook.worksheets for row in sheet.iter_rows(min_row=2, values_only=True)]
+        head = next(workbook.worksheets[0].iter_rows(max_row=1, values_only=True))
+    finally:
+        workbook.close()
+    assert list(head) == list(B5_SCHEMA), f"unexpected B5 columns: {head}"
+    frame = pl.DataFrame({h: pl.Series(h, [r[k] for r in rows], dtype=t, strict=False) for k, (h, t) in enumerate(B5_SCHEMA.items())})
+    target.parent.mkdir(parents=True, exist_ok=True)
+    frame.write_parquet(target)
+
+
 def load_inputs(root, paths):
     from openpyxl import load_workbook
 
     root = Path(root)
     source, = (root / "data/raw").glob("B5*.xlsx")
     converted = root / "data/processed/b5_raw.parquet"
+    if not converted.exists():
+        convert_b5(source, converted)
     workbook = load_workbook(source, read_only=True, data_only=True)
     try:
         source_rows = sum(sheet.max_row - 1 for sheet in workbook.worksheets if sheet.max_row)
