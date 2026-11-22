@@ -20,6 +20,8 @@ MIN_ARM_EVENTS = 30
 SHRINK_K = 100          # ponytail: fixed pseudo-count for shrinking GBM to the arm mean; tune if rolling WAPE says so
 CLIP = (.01, .99)
 NUMERIC = ["depth", "log_price", "log_base", "trend", "log_stores", "month", "festival", "rivals", "order", "cost_ratio"]
+SLOTS = ["06–10시", "11–15시", "16–21시", "22–05시"]
+SLOT_FEATURES = [f"slot_{k}{s}" for k in ("u", "r") for s in range(len(SLOTS))]
 
 
 def month_start(m):
@@ -50,6 +52,30 @@ def event_table(design, effects, attrs):
             "actual_units": actual[0], "actual_revenue": actual[1], "cf_units": cf[0], "cf_revenue": cf[1],
         })
     return pl.DataFrame(rows, infer_schema_length=None)
+
+
+# ---------------------------------------------------------------- pre-period purchase-time features
+
+def slot_panel(paths, items):
+    """(items, DAYS, slot, [net units, purchase receipts]) from the 07 extended panel, every store."""
+    data = (pl.scan_parquet(paths).filter("valid_item", pl.col("slot") < len(SLOTS))
+            .group_by("item", "day", "slot").agg(pl.col("units").sum(), pl.col("receipts").sum())
+            .collect(engine="streaming").join(items.select("item", "i"), on="item", validate="m:1")
+            .with_columns(d=(pl.col("day").cast(pl.String).str.to_date("%Y%m%d") - pl.lit(START)).dt.total_days()))
+    out = np.zeros((items.height, 365, len(SLOTS), 2))
+    out[data["i"].to_numpy(), data["d"].to_numpy(), data["slot"].to_numpy()] = data.select("units", "receipts").to_numpy()
+    return out
+
+
+def slot_shares(slots, rows):
+    """Share of the 28 days before onset that fell in each slot, for units and receipts. rows: (i, day)."""
+    result = []
+    for i, day in rows:
+        w = np.maximum(slots[i, day - 28:day].sum(axis=0), 0)       # (slot, 2); returns can make a slot negative
+        total = w.sum(axis=0)
+        share = np.divide(w, total, out=np.full_like(w, np.nan), where=total > 0)
+        result.append(dict(zip(SLOT_FEATURES, share.T.ravel())))
+    return pl.DataFrame(result, schema={c: pl.Float64 for c in SLOT_FEATURES})
 
 
 # ---------------------------------------------------------------- stage 1: baseline
@@ -98,8 +124,8 @@ def _ratio(frame, outcome):
 class Effect:
     """Stage-2 candidates fitted on training events. `predict(frame)` returns {method: lift (n, 2)}."""
 
-    def __init__(self, train):
-        self.train = train
+    def __init__(self, train, numeric=NUMERIC):
+        self.train, self.numeric = train, numeric
         self.arm_lift = {(a, o): _ratio(g, o) for (a,), g in train.group_by("arm") for o in OUTCOMES}
         self.arm_n = dict(train.group_by("arm").len().iter_rows())
         self.cuts = np.quantile(train["log_base"].to_numpy(), [1 / 3, 2 / 3])
@@ -137,7 +163,7 @@ class Effect:
 
     def _x(self, frame):
         cat = [np.array([self.codes[n].get(v, np.nan) for v in frame[n]], dtype=float) for n in ("arm", "category", "large")]
-        num = [frame[c].cast(pl.Float64).fill_null(np.nan).to_numpy() for c in NUMERIC]
+        num = [frame[c].cast(pl.Float64).fill_null(np.nan).to_numpy() for c in self.numeric]
         return np.column_stack([*cat, *num])
 
     def predict(self, frame):
@@ -165,8 +191,10 @@ class Effect:
 
 # ---------------------------------------------------------------- rolling validation
 
-def rolling_validation(design, events, months=range(3, 12)):
-    """For each month m: train on events/windows fully observed before m-01, predict events starting in m."""
+def rolling_validation(design, events, months=range(3, 12), feature_sets=None):
+    """For each month m: train on events/windows fully observed before m-01, predict events starting in m.
+    feature_sets {suffix: numeric columns} fits one stage-2 per set on the same folds (suffix joins the model name)."""
+    feature_sets = feature_sets or {"": NUMERIC}
     rows, preds = [], []
     for m in months:
         start, stop = month_start(m), month_start(m + 1) if m < 12 else 365
@@ -177,7 +205,8 @@ def rolling_validation(design, events, months=range(3, 12)):
         assert (train["day"] + 28 <= start).all()
         base = Baseline(design, start)
         b = base.predict(zip(test["i"], test["day"]))
-        lifts = Effect(train).predict(test)
+        lifts = {name + suffix: v for suffix, cols in feature_sets.items()
+                 for name, v in Effect(train, cols).predict(test).items()}
         actual = test.select("actual_units", "actual_revenue").to_numpy()
         effect = actual - test.select("cf_units", "cf_revenue").to_numpy()
         for bm, bv in b.items():
