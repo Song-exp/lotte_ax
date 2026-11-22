@@ -1,0 +1,12 @@
+# Python 3.13 · install: uv venv --python 3.13 && uv pip install -r requirements.txt
+polars==2.1.0
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+threadpoolctl==3.8.0
+pyarrow==26.0.1
+openpyxl==3.1.5
+matplotlib==3.11.2
+nbformat==5.11.1
+nbconvert==7.17.2
+ipykernel==7.4.0
