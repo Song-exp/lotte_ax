@@ -133,4 +133,20 @@ def build(root):
          EFFECT_HEAD, _effect_rows(units.filter(pl.col("experiment") == "R2", pl.col("supported"))), "2025년 안의 차수. 1월 이전 행사는 보이지 않는다.")
     card("R3", "같은 중분류의 다른 상품 판매에서 뚜렷한 잠식은 보이지 않았다. 기타 N+M은 오히려 늘었는데, 같은 중분류 동시 행사의 영향일 수 있다.",
          EFFECT_HEAD, _effect_rows(units.filter(pl.col("experiment") == "R3")), "같은 중분류 합계에서 행사 상품을 뺀 판매수량.")
+    # Multiple-testing verdicts (tools/advanced_checks.py e3_fdr, docs/실험결과_기록.md 13.2)
+    fdr_path = root / "data/processed/advanced_checks/e3_fdr.parquet"
+    if fdr_path.exists():
+        fam = {r["family"].split()[0]: r for r in pl.read_parquet(fdr_path).iter_rows(named=True)}
+        other, e8 = fam.get("나머지"), fam.get("E8")
+        for key in ("E3", "E7", "E11", "E12", "R2"):
+            if key in cards and other:
+                hits = [h.split(" ", 1)[1] for h in other["examples"].split("; ") if h.startswith(key + " ")]
+                head = (f"다중비교 보정(BH q=0.10): 요일·경쟁·명절·차수·조건 유형 {other['cells']}칸 중 "
+                        f"{other['bh_q10_discoveries']}칸만 통과(우연히 기대되는 p<0.05 {other['expected_false_at_p05']}칸). ")
+                head += f"이 카드에서 통과한 칸: {', '.join(hits)}. 나머지 차이는 확인 안 됨. " if hits else "이 카드의 차이는 확인 안 됨. "
+                cards[key]["note"] = (head + cards[key]["note"]).strip()
+                cards[key]["evidence"] = "탐색(일부 차이)" if hits else "탐색(차이 없음)"
+        if "E8" in cards and e8:
+            cards["E8"]["note"] = (f"다중비교 보정 후에도 차이 있음: {e8['cells']}칸 중 BH(q=0.10) 통과 {e8['bh_q10_discoveries']}칸. "
+                                   + cards["E8"]["note"]).strip()
     return [cards[k] for k in spec if k in cards]

@@ -305,7 +305,7 @@ function renderProxy() {
     const title = element("div");
     title.append(element("h2", card.id + " · " + card.pain),
       element("p", card.stage + " · 편의점 실험: " + card.proxy));
-    head.append(title, badge(card.evidence, card.evidence === "기술" ? "warn" : null));
+    head.append(title, badge(card.evidence, card.evidence === "기술" || card.evidence.includes("차이 없음") ? "warn" : null));
     const id = "proxy-table-" + card.id;
     const scroll = element("div", null, "table-scroll");
     scroll.id = id;

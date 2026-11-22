@@ -113,7 +113,8 @@ function rankingNote(item, rows) {
   const d = item.decision;  // [best, second, P(best), gap low, gap high, candidates] at the default unit cost
   if (d && d[0] === top.arm && d[1] === next.arm && numberInput("unit-cost") === item.cost) {
     text += " 재학습 100회 중 1순위 유지 " + decimal.format(100 * d[2]) + "%, 1·2순위 차이 95% 구간 " + wonSigned(d[3]) + " ~ " + wonSigned(d[4])
-      + (d[3] <= 0 ? " → 차이 불확실, 두 안을 함께 검토하세요." : ".");
+      + (d[3] <= 0 ? " → 차이 불확실, 두 안을 함께 검토하세요." : ".")
+      + " (모델 재학습 기준이며, 계층적 축소로 계산하면 더 불확실하게 나옵니다.)";
   } else {
     text += " (안정성 수치는 기본 원가로 계산한 순위에만 있어 표시하지 않습니다.)";
   }
