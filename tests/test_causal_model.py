@@ -49,3 +49,17 @@ def test_slot_shares_use_only_the_28_days_before_onset():
     assert abs(row["slot_r0"] - .5) < 1e-12 and abs(row["slot_r2"] - .5) < 1e-12
     empty = slot_shares(np.zeros((1, 365, 4, 2)), [(0, 38)]).row(0, named=True)
     assert all(np.isnan(v) for v in empty.values())
+
+
+def test_carry_uses_only_blocks_that_ended_before_onset():
+    from types import SimpleNamespace
+    from src.causal_model import carry
+    promo = np.zeros((1, 365), bool)
+    promo[0, 10:20] = True
+    promo[0, 50:60] = True
+    programs = SimpleNamespace(any_promo=promo, events=[{"i": 0, "end_day": 19, "arm": "gift_1p1"},
+                                                        {"i": 0, "end_day": 59, "arm": "gift_2p1"}])
+    design = SimpleNamespace(programs=programs)
+    assert carry(design, 0, 40) == {"gap_days": 20.0, "prev_1p1": 1.0}
+    assert carry(design, 0, 80) == {"gap_days": 20.0, "prev_1p1": 0.0}
+    assert carry(design, 0, 5) == {"gap_days": 400.0, "prev_1p1": 0.0}
