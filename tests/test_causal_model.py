@@ -35,3 +35,17 @@ def test_breakeven_lift():
     # base 100 units at 1,000 won, cost 600 → margin 40,000; promo revenue 800/unit → 200/unit → need 200 units.
     assert abs(breakeven_lift(100, 100_000, 600, 800) - 1.0) < 1e-12
     assert breakeven_lift(100, 100_000, 600, 500) is None
+
+
+def test_slot_shares_use_only_the_28_days_before_onset():
+    from src.causal_model import slot_shares
+    slots = np.zeros((1, 365, 4, 2))
+    slots[0, 10:38, 0] = [3, 1]        # pre-window: morning 3 units / 1 receipt a day
+    slots[0, 10:38, 2] = [1, 1]        # evening 1 unit / 1 receipt
+    slots[0, 37, 3] = [-50, 0]         # a return must not make a share negative
+    slots[0, 38:, 1] = [99, 99]        # onset day and later must be ignored
+    row = slot_shares(slots, [(0, 38)]).row(0, named=True)
+    assert abs(row["slot_u0"] - .75) < 1e-12 and row["slot_u1"] == 0 and row["slot_u3"] == 0
+    assert abs(row["slot_r0"] - .5) < 1e-12 and abs(row["slot_r2"] - .5) < 1e-12
+    empty = slot_shares(np.zeros((1, 365, 4, 2)), [(0, 38)]).row(0, named=True)
+    assert all(np.isnan(v) for v in empty.values())
