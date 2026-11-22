@@ -20,12 +20,18 @@ def build(root, names, panel_values, index):
     meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
     scen = pl.read_parquet(d / "scenario.parquet")
     hist = pl.read_parquet(d / "history.parquet")
-    decision = (pl.Series([meta["decision_day"]]).str.to_date()[0] - START).days
+    checks = Path(root) / "data/processed/decision_checks"     # tools/decision_checks.py (A1, A3)
+    in_range = {(r["item"], r["arm"]): r["in_support"]
+                for r in pl.read_parquet(checks / "a3_scenario_flags.parquet").iter_rows(named=True)}
+    decision = {r["item"]: [r["best"], r["second"], _r(r["p_best"], 3), _r(r["gap_low"]), _r(r["gap_high"]),
+                            int(r["candidates"])]
+                for r in pl.read_parquet(checks / "a1_items.parquet").filter(pl.col("scope") == "지원 범위 안").iter_rows(named=True)}
+    decision_day = (pl.Series([meta["decision_day"]]).str.to_date()[0] - START).days
     items = []
     for (item,), g in scen.sort("item").group_by("item", maintain_order=True):
         r = g.row(0, named=True)
         i = index[item]
-        weeks = panel_values[i, decision - 28:decision, 0].reshape(4, 7).sum(axis=1)
+        weeks = panel_values[i, decision_day - 28:decision_day, 0].reshape(4, 7).sum(axis=1)
         by_arm = {row["arm"]: row for row in g.iter_rows(named=True)}
         items.append({
             "id": item, "name": names.get(item, item), "category": r["category"], "large": r["large"],
@@ -35,6 +41,10 @@ def build(root, names, panel_values, index):
             "arms": [[_r(a["units"]), _r(a["revenue"]), _r(a["units_p10"]), _r(a["units_p80"]), _r(a["units_p90"]),
                       ["모델 예측", "대분류 사례 없음", "근거 부족"].index(a["support"])]
                      for a in (by_arm[x] for x in DASHBOARD_ARMS)],
+            # A3: 1 if the benefit has comparable past cases (propensity ≥ 2%), per DASHBOARD_ARMS
+            "range": [int(in_range.get((item, x), False)) for x in DASHBOARD_ARMS],
+            # A1 within range: best, second, P(best stays best), gap 95% low/high, candidates (None if no cost)
+            "decision": decision.get(item),
         })
     keep = set(scen["item"])
     history = {}
@@ -45,7 +55,7 @@ def build(root, names, panel_values, index):
     by_arm = pl.read_parquet(d / "rolling_by_arm.parquet")
     by_month = pl.read_parquet(d / "rolling_by_month.parquet")
     coverage = pl.read_parquet(d / "coverage.parquet")
-    trained = pl.read_parquet(d / "events.parquet").filter(pl.col("day") + 28 <= decision)
+    trained = pl.read_parquet(d / "events.parquet").filter(pl.col("day") + 28 <= decision_day)
     did = {a: [_r(100 * (u - 1), 1), _r(100 * (r - 1), 1)] for a, u, r in trained.group_by("arm").agg(
         pl.col("actual_units").sum() / pl.col("cf_units").sum(),
         pl.col("actual_revenue").sum() / pl.col("cf_revenue").sum()).iter_rows()}

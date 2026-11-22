@@ -23,10 +23,11 @@ function unitPrice(item) {
 
 function options(item) {
   // Row per alternative: units, revenue, P10, P80, P90, support code.
-  const rows = [{ arm: "none", units: item.base[0], revenue: item.base[1], p10: null, p80: item.base[0], p90: null, support: null }];
+  const rows = [{ arm: "none", units: item.base[0], revenue: item.base[1], p10: null, p80: item.base[0], p90: null, support: null, inRange: true }];
   model.arms.forEach((arm, k) => {
     const [units, revenue, p10, p80, p90, support] = item.arms[k];
-    rows.push({ arm, units, revenue, p10, p80, p90, support });
+    // inRange: comparable past cases exist (propensity ≥ 2%, decision_checks A3); otherwise the value is an extrapolation.
+    rows.push({ arm, units, revenue, p10, p80, p90, support, inRange: Boolean(item.range?.[k]) });
   });
   const cost = numberInput("unit-cost");
   const price = unitPrice(item);
@@ -84,7 +85,7 @@ function renderOptions(item, rows) {
     line.append(element("div", armNames[row.arm], "chart-label"), plot, element("div", amount(gain, "units", true), "chart-value"));
     return line;
   }));
-  table("options-table", ["혜택", "예상 판매", "P10–P90", "예상 매출", "증분 매출총이익", "현재안 대비 판매", "현재안 대비 이익", "근거"],
+  table("options-table", ["혜택", "예상 판매", "P10–P90", "예상 매출", "증분 매출총이익", "현재안 대비 판매", "현재안 대비 예상 이익 차이", "근거", "비교 범위"],
     rows.map(row => [
       armNames[row.arm] + (row.arm === view.plan ? " (현재안)" : ""), amount(row.units, "units"),
       row.p10 == null ? "—" : number.format(row.p10) + " ~ " + number.format(row.p90),
@@ -92,11 +93,31 @@ function renderOptions(item, rows) {
       amount(row.units - current.units, "units", true),
       row.gain == null || current.gain == null ? "—" : wonSigned(row.gain - current.gain),
       row.support == null ? badge("기준", null) : badge(...supportLabels[row.support]),
+      row.arm === "none" ? "—" : row.inRange ? badge("범위 안", "good") : badge("참고(외삽)", "warn"),
     ]), [1, 2, 3, 4, 5, 6]);
-  const ranked = rows.filter(row => row.gain != null && row.support === 0).sort((a, b) => b.gain - a.gain);
-  byId("options-note").textContent = (ranked.length
-    ? "근거 있는 대안 중 증분 매출총이익 최대: " + armNames[ranked[0].arm] + " (" + wonSigned(ranked[0].gain) + "). "
-    : "") + "원가 출처: " + (item.cost != null ? item.costSource : "미상 → 정상가의 70%로 가정") + ". 구간은 롤링 검증 잔차의 P10·P90입니다.";
+  byId("options-note").textContent = rankingNote(item, rows) + " 원가 출처: " + (item.cost != null ? item.costSource : "미상 → 정상가의 70%로 가정")
+    + ". 구간은 롤링 검증 잔차의 P10·P90입니다. 금액은 현재안 대비 예상 차이이며 이익 개선을 보장하지 않습니다.";
+}
+
+function rankingNote(item, rows) {
+  // Rank only benefits with comparable past cases; say "uncertain" when the A1 gap interval covers 0.
+  const ranked = rows.filter(row => row.arm !== "none" && row.gain != null && row.support === 0 && row.inRange)
+    .sort((a, b) => b.gain - a.gain);
+  const outside = rows.filter(row => row.arm !== "none" && !row.inRange).map(row => armNames[row.arm]);
+  const tail = outside.length ? " 비교 사례가 없어 순위에서 뺀 혜택(참고): " + outside.join(", ") + "." : "";
+  if (!ranked.length) return "비교 가능 범위 안의 근거 있는 대안이 없습니다. 각 혜택 값은 참고로만 보세요." + tail;
+  if (ranked.length === 1) return "비교 가능 범위 안 대안이 " + armNames[ranked[0].arm] + " 하나뿐이라 대안 비교 근거가 없습니다." + tail;
+  const [top, next] = ranked;
+  let text = "비교 가능 범위 안 1순위 " + armNames[top.arm] + " (" + wonSigned(top.gain) + "), 2순위 " + armNames[next.arm]
+    + ", 차이 " + wonSigned(top.gain - next.gain) + ".";
+  const d = item.decision;  // [best, second, P(best), gap low, gap high, candidates] at the default unit cost
+  if (d && d[0] === top.arm && d[1] === next.arm && numberInput("unit-cost") === item.cost) {
+    text += " 재학습 100회 중 1순위 유지 " + decimal.format(100 * d[2]) + "%, 1·2순위 차이 95% 구간 " + wonSigned(d[3]) + " ~ " + wonSigned(d[4])
+      + (d[3] <= 0 ? " → 차이 불확실, 두 안을 함께 검토하세요." : ".");
+  } else {
+    text += " (안정성 수치는 기본 원가로 계산한 순위에만 있어 표시하지 않습니다.)";
+  }
+  return text + tail;
 }
 
 function renderLimits(item, rows) {

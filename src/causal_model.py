@@ -20,6 +20,7 @@ MIN_ARM_EVENTS = 30
 SHRINK_K = 100          # ponytail: fixed pseudo-count for shrinking GBM to the arm mean; tune if rolling WAPE says so
 CLIP = (.01, .99)
 NUMERIC = ["depth", "log_price", "log_base", "trend", "log_stores", "month", "festival", "rivals", "order", "cost_ratio"]
+CARRY = ["gap_days", "prev_1p1"]   # carryover: days since the SKU's last promotion, previous promotion was 1+1
 SLOTS = ["06–10시", "11–15시", "16–21시", "22–05시"]
 SLOT_FEATURES = [f"slot_{k}{s}" for k in ("u", "r") for s in range(len(SLOTS))]
 
@@ -29,6 +30,20 @@ def month_start(m):
 
 
 # ---------------------------------------------------------------- event table
+
+def carry(design, i, day):
+    """Onset-time carryover features from B5 blocks that ended before `day`."""
+    if not hasattr(design, "_blocks"):
+        design._blocks = {}
+        for e in design.programs.events:
+            design._blocks.setdefault(e["i"], []).append((e["end_day"], e["arm"]))
+    before = np.flatnonzero(design.programs.any_promo[i, :day])
+    ended = [arm for end, arm in sorted(design._blocks.get(int(i), [])) if end < day]
+    # No earlier promotion in 2025 → gap 400 days (past the panel), previous 1+1 = 0. Explicit values, not NaN:
+    # early rolling folds would otherwise see an all-missing column.
+    return {"gap_days": float(day - before.max() - 1) if len(before) else 400.0,
+            "prev_1p1": float(ended[-1] == "gift_1p1") if ended else 0.0}
+
 
 def event_table(design, effects, attrs):
     """One row per estimated event: onset-time features and 28-day actual / DiD counterfactual."""
@@ -50,6 +65,7 @@ def event_table(design, effects, attrs):
             "pre28_units": float(np.nansum(design.panel.values[i, r["day"] - 28:r["day"], 0])),
             "pre28_revenue": float(np.nansum(design.panel.values[i, r["day"] - 28:r["day"], 1])),
             "actual_units": actual[0], "actual_revenue": actual[1], "cf_units": cf[0], "cf_revenue": cf[1],
+            **carry(design, i, r["day"]),
         })
     return pl.DataFrame(rows, infer_schema_length=None)
 
@@ -269,7 +285,8 @@ def scenario_frame(design, events, items, day, costs):
                          "rivals": float(rivals[c] - design.programs.any_promo[i, day]),
                          "order": float(1 + onset_counts.get(int(i), 0)),
                          "cost_ratio": (own / np.exp(feat[i, 2])) if own and np.isfinite(feat[i, 2]) else cost_ratio.get(arm),
-                         "unit_cost": own, "price": float(np.exp(feat[i, 2])) if np.isfinite(feat[i, 2]) else None})
+                         "unit_cost": own, "price": float(np.exp(feat[i, 2])) if np.isfinite(feat[i, 2]) else None,
+                         **carry(design, i, day)})
     return pl.DataFrame(rows, infer_schema_length=None)
 
 

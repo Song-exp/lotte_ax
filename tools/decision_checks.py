@@ -53,6 +53,8 @@ def a1(events, scen, flags, b=100):
     bu, br, c = (scen[k].to_numpy() for k in ("base_units", "base_revenue", "unit_cost"))
     support = scen.select("i", "arm").join(flags.select("i", "arm", "in_support"), on=["i", "arm"], how="left")[
         "in_support"].fill_null(False).to_numpy().reshape(n_items, len(arms))
+    # Same candidate set as the dashboard: comparable cases (A3) AND the 08 evidence badge "모델 예측".
+    support &= (scen["support"] == "모델 예측").to_numpy().reshape(n_items, len(arms))
 
     def profit(model):
         p, _ = increments(scen, model.predict(scen)[MODEL], bu, br, c)
@@ -169,29 +171,31 @@ def a3(events, scen):
 
 # ---------------------------------------------------------------- A4
 
-def a4(events, events_prop, months=range(6, 12)):
+def policy_frame(events, events_prop, months=range(6, 12)):
+    """Test events (6~11월, cost known) and the (units, revenue) lift of every benefit from the month's model."""
     arms = sorted(DASHBOARD_ARMS)
     ev = events.filter(pl.col("arm").is_in(DASHBOARD_ARMS), pl.col("promo_cost").is_not_null(), pl.col("promo_cost") > 0)
     ev = ev.join(events_prop, on="id")
-    rows = []
+    tests, lifts, types = [], [], []
     for m in months:
         test = ev.filter(pl.col("month") == m)
         if not test.height:
             continue
         model = Effect(events.filter(pl.col("day") + 28 <= month_start(m)))
-        cost, bu, br = (test[k].to_numpy() for k in ("promo_cost", "pre28_units", "pre28_revenue"))
-        prof, unit, tprof = [], [], []
-        for a in arms:
-            pred = model.predict(test.with_columns(arm=pl.lit(a)))
-            pp, uu = increments(test, pred[MODEL], bu, br, cost)
-            tp, _ = increments(test, pred["유형 평균"], bu, br, cost)
-            prof.append(pp), unit.append(uu), tprof.append(tp)
-        rows.append({"test": test, "profit": np.column_stack(prof), "units": np.column_stack(unit),
-                     "type_profit": np.column_stack(tprof)})
-    test = pl.concat([r["test"] for r in rows])
-    mhat = np.vstack([r["profit"] for r in rows])
-    units_hat = np.vstack([r["units"] for r in rows])
-    type_hat = np.vstack([r["type_profit"] for r in rows])
+        preds = [model.predict(test.with_columns(arm=pl.lit(a))) for a in arms]
+        tests.append(test)
+        lifts.append(np.stack([p[MODEL] for p in preds], axis=1))
+        types.append(np.stack([p["유형 평균"] for p in preds], axis=1))
+    return pl.concat(tests), np.vstack(lifts), np.vstack(types)
+
+
+def a4(events, events_prop, frame=None):
+    arms = sorted(DASHBOARD_ARMS)
+    test, lift, tlift = frame or policy_frame(events, events_prop)
+    cost, bu, br = (test[k].to_numpy()[:, None] for k in ("promo_cost", "pre28_units", "pre28_revenue"))
+    mhat = br * lift[:, :, 1] - bu * lift[:, :, 0] * cost
+    units_hat = bu * lift[:, :, 0]
+    type_hat = br * tlift[:, :, 1] - bu * tlift[:, :, 0] * cost
     a = np.array([arms.index(v) for v in test["arm"]])
     cost = test["promo_cost"].to_numpy()
     y_obs = (test["actual_revenue"] - test["cf_revenue"]).to_numpy() - (test["actual_units"] - test["cf_units"]).to_numpy() * cost
@@ -230,9 +234,72 @@ def a4(events, events_prop, months=range(6, 12)):
                     "events_out_of_support_pct": 100 * float((~in_sup[idx_all, v]).mean()),
                     "chosen": ", ".join(f"{ARM_NAMES[arms[c]]} {100 * np.mean(v == c):.0f}%" for c in np.unique(v))})
     calib = float(np.corrcoef(mhat[np.arange(n), a], y_obs)[0, 1])
-    meta = {"events": n, "months": list(months), "logged_value_raw_mean": float(y_obs.mean()),
+    meta = {"events": n, "months": sorted(set(test["month"])), "logged_value_raw_mean": float(y_obs.mean()),
             "calibration_corr": calib, "min_propensity": float(p.min()), "clipped_pct": float(100 * np.mean(p <= .02))}
     return pl.DataFrame(out), meta
+
+
+# ---------------------------------------------------------------- A5: A4 with a fuller objective
+
+def a5(events, events_prop, frame, b=500):
+    """Supplier share s of discount spend, 06 after-28 effects, and a spend budget equal to the MD total."""
+    arms = sorted(DASHBOARD_ARMS)
+    test, lift, _ = frame
+    n = test.height
+    cost, bu, br = (test[k].to_numpy()[:, None] for k in ("promo_cost", "pre28_units", "pre28_revenue"))
+    price = np.exp(test["log_price"].to_numpy())[:, None]
+    units_a, rev_a = bu * (1 + lift[:, :, 0]), br * (1 + lift[:, :, 1])
+    spend_a = np.maximum(units_a * price - rev_a, 0)                       # discount + free units at regular price
+    base_hat = br * lift[:, :, 1] - bu * lift[:, :, 0] * cost
+    a = np.array([arms.index(v) for v in test["arm"]])
+    rows = np.arange(n)
+    y_base = ((test["actual_revenue"] - test["cf_revenue"]) - (test["actual_units"] - test["cf_units"]) * test["promo_cost"]).to_numpy()
+    spend_obs = np.maximum(test["actual_units"].to_numpy() * price[:, 0] - test["actual_revenue"].to_numpy(), 0)
+    after = (pl.read_parquet(ROOT / "data/processed/causal_experiment/after_effects.parquet")
+             .filter(pl.col("axis") == "전체", pl.col("period") == "after_28"))
+    lift_after = {(r["arm"], r["outcome"]): r["lift_pct"] / 100 for r in after.iter_rows(named=True)}
+    after_a = np.column_stack([br[:, 0] * lift_after.get((x, "revenue"), 0) - bu[:, 0] * lift_after.get((x, "units"), 0) * cost[:, 0]
+                               for x in arms])
+    p_all = test.select([f"p_{x}" for x in arms]).to_numpy()
+    p = np.clip(p_all[rows, a], SUPPORT_MIN, 1)
+    in_sup = p_all >= SUPPORT_MIN
+    budget = spend_obs.sum()
+    boots = [RNG.integers(0, n, n) for _ in range(b)]
+    out = []
+    for share in (0.0, 0.3, 0.5):
+        for with_after in (False, True):
+            mhat = base_hat + share * spend_a + (after_a if with_after else 0)
+            y = y_base + share * spend_obs + (after_a[rows, a] if with_after else 0)
+
+            def dr(choice, idx):
+                hit = choice[idx] == a[idx]
+                return np.mean(mhat[idx, choice[idx]] + hit / p[idx] * (y[idx] - mhat[idx, a[idx]]))
+
+            def choose(lam):
+                return np.where(in_sup, mhat - lam * spend_a, -np.inf).argmax(axis=1)
+
+            lo, hi = 0.0, 10.0
+            if spend_a[rows, choose(0.0)].sum() > budget:
+                for _ in range(40):
+                    mid = (lo + hi) / 2
+                    lo, hi = (mid, hi) if spend_a[rows, choose(mid)].sum() > budget else (lo, mid)
+                lam = hi
+            else:
+                lam = 0.0
+            md = np.array([y[i].mean() for i in boots])
+            policies = {"전부 2+1": np.full(n, arms.index("gift_2p1")), "모델(범위 안)": choose(0.0),
+                        "모델(범위 안, 예산 = MD 총 혜택액)": choose(lam)}
+            out.append({"supplier_share": share, "after_effect": with_after, "policy": "실제 MD 선택",
+                        "value_won": float(y.mean()), "vs_md_won": 0.0, "vs_md_low": 0.0, "vs_md_high": 0.0,
+                        "spend_vs_md_pct": 100.0, "share_1p1_pct": 100 * float(np.mean(a == arms.index("gift_1p1")))})
+            for name, c in policies.items():
+                diff = np.array([dr(c, i) for i in boots]) - md
+                out.append({"supplier_share": share, "after_effect": with_after, "policy": name,
+                            "value_won": float(dr(c, rows)), "vs_md_won": float(dr(c, rows) - y.mean()),
+                            "vs_md_low": float(np.percentile(diff, 2.5)), "vs_md_high": float(np.percentile(diff, 97.5)),
+                            "spend_vs_md_pct": 100 * float(spend_a[rows, c].sum() / budget),
+                            "share_1p1_pct": 100 * float(np.mean(c == arms.index("gift_1p1")))})
+    return pl.DataFrame(out)
 
 
 def main():
@@ -242,16 +309,18 @@ def main():
     s3, flag3, prop3 = a3(events, scen)
     items, s1, o1 = a1(events, scen, flag3)
     t2, persistence, pairs = a2(events)
-    t4, meta4 = a4(events, prop3)
+    frame4 = policy_frame(events, prop3)
+    t4, meta4 = a4(events, prop3, frame4)
+    t5 = a5(events, prop3, frame4)
     files = {"a1_items": items, "a1_by_best": s1, "a1_overall": o1, "a2_swap_validation": t2, "a2_pairs": pairs,
-             "a3_support": s3, "a3_scenario_flags": flag3, "a4_policy_value": t4}
+             "a3_support": s3, "a3_scenario_flags": flag3, "a4_policy_value": t4, "a5_policy_objective": t5}
     for name, frame in files.items():
         frame.write_parquet(OUT / f"{name}.parquet")
     (OUT / "meta.json").write_text(json.dumps({"model": MODEL, "a2_persistence": persistence, "a4": meta4,
                                                "support_min": SUPPORT_MIN},
                                               ensure_ascii=False, indent=1), encoding="utf-8")
     with pl.Config(tbl_rows=40, tbl_cols=16, tbl_width_chars=230, float_precision=3, fmt_str_lengths=60):
-        for name in ("a1_overall", "a1_by_best", "a2_swap_validation", "a3_support", "a4_policy_value"):
+        for name in ("a1_overall", "a1_by_best", "a2_swap_validation", "a3_support", "a4_policy_value", "a5_policy_objective"):
             print(f"\n== {name}\n{files[name]}")
         print("\nmeta", json.dumps(json.loads((OUT / "meta.json").read_text(encoding="utf-8")), ensure_ascii=False))
 
