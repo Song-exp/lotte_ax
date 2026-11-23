@@ -121,7 +121,7 @@ function chatRounds(liftA, liftB) {
 }
 // --- end of demo engine ---
 
-const chat = { limits: { stock: null, budget: null }, server: false, conversation: null, sentItem: null, dirty: new Set() };
+const chat = { limits: { stock: null, budget: null }, server: false, conversation: null, sentItem: null, dirty: new Set(), view: "home", feature: null };
 
 // --- server mode: the agent reads the question; this page only sends, renders and mirrors the condition ---
 function chatScreen() {
@@ -165,70 +165,243 @@ function chatApply(condition) {
   if (share == null && numberInput("supplier-share") != null) chatSetInput("supplier-share", "");
 }
 
+// --- screen parts ---
+const chatIconPaths = {
+  mark: '<path d="M3 5a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6l7.8 7.8a2 2 0 0 1 0 2.8l-7.2 7.2a2 2 0 0 1-2.8 0L3.6 13.6A2 2 0 0 1 3 12.2z"/><circle cx="8" cy="8" r="1.8" fill="#fff"/><path d="m16 10.5-5.5 5.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  more: '<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  send: '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/>',
+  down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  compare: '<path d="M3 21h18M6 21v-8M12 21V4M18 21v-12"/>',
+  sliders: '<path d="M3 7h11M20 7h1M3 17h3M12 17h9"/><circle cx="17" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/>',
+  evidence: '<path d="M11 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8l5 5v3M8 9h3M8 13h3"/><circle cx="16.5" cy="16.5" r="3.2"/><path d="m19 19 2 2"/>',
+  tv: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="m8 3 4 4 4-4"/>',
+  flask: '<path d="M9 3h6M10 3v6l-5.2 8.8A2.1 2.1 0 0 0 6.6 21h10.8a2.1 2.1 0 0 0 1.8-3.2L14 9V3M7.5 15h9"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+};
+const chatFeatures = [
+  { id: "compare", icon: "compare", name: "혜택 비교하기", note: "1+1·2+1·할인 중 유리한 안 찾기" },
+  { id: "limits", icon: "sliders", name: "재고·예산 바꿔 보기" },
+  { id: "evidence", icon: "evidence", name: "추천 근거 확인하기" },
+  { id: "home", icon: "tv", name: "홈쇼핑 손익 계산하기" },
+  { id: "test", icon: "flask", name: "시험 규모 알아보기" },
+];
+const chatBold = /[12]순위는 (?:단품할인|조건부할인|1\+1|2\+1|콤보증정|기타 N\+M|카드 할인|사은품|동시 제공|무행사)|[+-]?[\d,]+(?:\.\d+)?만 원|[\d,]+회차|차이가 불확실합니다|0 밖입니다/g;
+
+function chatIcon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("chat-icon");
+  svg.innerHTML = chatIconPaths[name];
+  return svg;
+}
+
+function chatMark() {
+  const mark = element("span", null, "chat-mark");
+  mark.append(chatIcon("mark"));
+  return mark;
+}
+
+function chatIconButton(icon, label, onClick, className) {
+  const button = element("button", null, className);
+  button.type = "button";
+  button.setAttribute("aria-label", label);
+  button.append(chatIcon(icon));
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function chatRich(text) {
+  // Text nodes only: answers are never parsed as HTML.
+  const nodes = [];
+  let at = 0;
+  for (const match of text.matchAll(chatBold)) {
+    if (match.index > at) nodes.push(document.createTextNode(text.slice(at, match.index)));
+    nodes.push(element("strong", match[0]));
+    at = match.index + match[0].length;
+  }
+  if (at < text.length) nodes.push(document.createTextNode(text.slice(at)));
+  return nodes;
+}
+
+function chatLead(text) {
+  const line = element("p", null, "chat-conclusion");
+  line.append(...chatRich(text));
+  return line;
+}
+
+function chatChips(asks, before) {
+  const picks = element("div", null, "chat-chips");
+  for (const [label, question] of asks) {
+    const button = element("button", label);
+    button.type = "button";
+    button.addEventListener("click", () => {
+      before?.();
+      chatAsk(question ?? label);
+    });
+    picks.append(button);
+  }
+  return picks;
+}
+
+function chatTag(label) {
+  return element("span", label, "chat-tag" + (/손익분기|소수 상품|가정/.test(label) ? " soft" : ""));
+}
+
+function chatNameCell(name, badges = [], current = false) {
+  const cell = element("div", null, "chat-name");
+  cell.append(element("strong", name));
+  if (current) cell.append(element("span", "현재안", "chat-tag now"));
+  cell.append(...badges.map(chatTag));
+  return cell;
+}
+
+function chatNotes(lines) {
+  const box = element("ul", null, "chat-notes");
+  box.append(...lines.map(line => element("li", line)));
+  return box;
+}
+
+function chatVerdict(summary) {
+  // The call at a glance: top two benefits, how sure the order is, and the gap's interval drawn against zero.
+  if (!summary?.best) return null;
+  const card = element("div", null, "chat-verdict");
+  const top = element("div", null, "chat-verdict-top");
+  const tone = { "차이 확실": " good", "차이 불확실": " warn" }[summary.certainty] ?? "";
+  top.append(element("span", "무행사 대비 예상 증분 이익"), element("span", summary.certainty, "chat-pill" + tone));
+  card.append(top);
+  [[1, summary.best, summary.best_gain, "first"], [2, summary.second, summary.second_gain, "second"]].forEach(([place, name, gain, kind]) => {
+    if (!name) return;
+    const row = element("div", null, "chat-place " + kind);
+    row.append(element("span", String(place), "chat-rank" + (place === 1 ? " top" : "")), element("b", name), element("em", gain));
+    card.append(row);
+  });
+  if (summary.second) {
+    const gap = element("div", null, "chat-gap");
+    const line = element("div");
+    line.append(element("span", "1·2순위 차이"), element("strong", summary.gap));
+    gap.append(line);
+    if (summary.range) {
+      const [low, point, high] = summary.range;
+      const min = Math.min(0, low, point);
+      const max = Math.max(0, high, point);
+      const at = value => String(100 * (value - min) / (max - min || 1)) + "%";
+      const bar = element("div", null, "chat-range");
+      bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", "차이의 95% 구간 " + summary.low + " ~ " + summary.high);
+      const band = element("i");
+      band.style.left = at(low);
+      band.style.width = String(100 * (high - low) / (max - min || 1)) + "%";
+      const dot = element("b");
+      dot.style.left = at(point);
+      const zero = element("u");
+      zero.style.left = at(0);
+      bar.append(band, zero, dot);
+      const ends = element("div", null, "chat-ends");
+      ends.append(element("span", summary.low), element("span", "95% 구간"), element("span", summary.high));
+      gap.append(bar, ends);
+    }
+    card.append(gap);
+  }
+  return card;
+}
+
+function chatBenefits(rows) {
+  // Ranked benefits and the no-promotion baseline up front; benefits kept out of the ranking fold away as reference.
+  const showVs = rows.some(row => row.current && row.arm !== "none");
+  const headers = ["순위", "혜택", "예상 판매", "증분 이익", ...(showVs ? ["현재안 대비"] : [])];
+  const numeric = showVs ? [2, 3, 4] : [2, 3];
+  const line = row => [row.rank == null ? "—" : element("span", String(row.rank), "chat-rank" + (row.rank === 1 ? " top" : "")),
+    chatNameCell(row.name, row.badges, row.current), row.units, row.gain, ...(showVs ? [row.vs] : [])];
+  const ranked = rows.filter(row => row.rank != null).sort((a, b) => a.rank - b.rank);
+  const base = rows.filter(row => row.arm === "none");
+  const others = rows.filter(row => row.rank == null && row.arm !== "none");
+  const nodes = [element("h4", "혜택별 예상 결과 (첫 28일)", "chat-h"), chatTable(headers, [...ranked, ...base].map(line), numeric)];
+  if (others.length) {
+    const more = element("details", null, "chat-more");
+    more.open = others.some(row => row.current);
+    more.append(element("summary", "순위에서 뺀 혜택 " + others.length + "개 (참고)"), chatTable(headers, others.map(line), numeric));
+    nodes.push(more);
+  }
+  return nodes;
+}
+
+function chatHomeTable(rows) {
+  return [element("h4", "혜택별 가정 손익", "chat-h"), chatTable(["혜택", "순주문", "증분 공헌이익", "이익률"],
+    rows.map(row => [chatNameCell(row.name, row.badges), row.orders, row.delta, row.margin]), [1, 2, 3])];
+}
+
+function chatFollow() {
+  const item = chatCurrent();
+  const asks = [["왜 그런지 근거는?"], ["분담률 30%로 바꾸면?"]];
+  if (item) asks.splice(1, 0, ["재고 " + number.format(Math.round(item.base[0] * 2)) + "개면?"]);
+  const picks = chatChips(asks);
+  picks.classList.add("chat-follow");
+  return picks;
+}
+
+function chatFeedback(turn) {
+  // Whether the answer helped is kept with the turn; unhelpful ones seed the next evaluation set.
+  const ask = element("div", null, "chat-chips");
+  for (const [label, helpful] of [["도움이 됐어요", true], ["아니에요", false]]) {
+    const button = element("button", label);
+    button.type = "button";
+    button.addEventListener("click", async () => {
+      const done = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ turn_id: turn, helpful }) }).then(response => response.ok).catch(() => false);
+      ask.replaceChildren(element("span", done ? "기록했습니다." : "기록하지 못했습니다.", "chat-meta"));
+    });
+    ask.append(button);
+  }
+  return ask;
+}
+
 function chatRender(reply) {
   if (reply.error || reply.type === "error") return chatSay("bot", element("p", reply.error ?? reply.text));
   if (reply.type === "clarify") {
-    const picks = element("div", null, "chat-chips");
-    for (const item of reply.candidates ?? []) {
-      const button = element("button", item.name);
-      button.type = "button";
-      button.addEventListener("click", () => chatAsk(item.id));
-      picks.append(button);
-    }
-    return chatSay("bot", element("p", reply.text), picks);
+    const asks = (reply.candidates ?? []).map(item => [item.name, item.id]);
+    return chatSay("bot", element("p", reply.text), asks.length ? chatChips(asks) : null);
   }
   const answer = reply.answer;
-  const parts = [element("p", answer.conclusion, "chat-conclusion"), ...answer.reasons.map(text => element("p", text))];
-  if (reply.title) parts.unshift(element("p", reply.title, "chat-meta"));
+  const parts = [reply.title ? element("p", reply.title, "chat-meta") : null, chatLead(answer.conclusion),
+    ...answer.reasons.map(text => element("p", text)), chatVerdict(answer.summary)];
   for (const quote of answer.quotes ?? []) {
     // A method question is answered with document sections quoted as written, and how the review says to read them now.
     parts.push(element("p", quote.doc + " · " + quote.heading, "chat-meta"), element("div", quote.text + (quote.truncated ? " …" : ""), "chat-quote"));
     for (const fix of quote.corrections) parts.push(element("p", "검토 뒤 고쳐 읽기: " + fix.now, "chat-fix"));
   }
-  const marks = row => {
-    const holder = element("span");
-    holder.append(...row.badges.map(label => badge(label, label === "가정" ? null : "warn")));
-    if (!row.badges.length && row.arm !== "none") holder.append(badge("범위 안", "good"));
-    return holder;
-  };
   if (answer.table.length && "orders" in answer.table[0]) {
-    parts.push(chatTable(["혜택", "순주문", "증분 공헌이익", "공헌이익률", "표시"],
-      answer.table.map(row => [row.name, row.orders, row.delta, row.margin, marks(row)]), [1, 2, 3]));
+    parts.push(...chatHomeTable(answer.table.map(row => ({ name: row.name, orders: row.orders, delta: row.delta, margin: row.margin, badges: row.badges }))));
   } else if (answer.table.length) {
-    parts.push(chatTable(["혜택", "순위", "예상 판매", "증분 이익", "현재안 대비", "표시"],
-      answer.table.map(row => [row.name + (row.current ? " (현재안)" : ""), row.rank ?? "—", row.units, row.gain, row.vs_current, marks(row)]), [1, 2, 3, 4]));
+    parts.push(...chatBenefits(answer.table.map(row => ({ arm: row.arm, name: row.name, rank: row.rank, current: row.current,
+      units: row.units, gain: row.gain, vs: row.vs_current, badges: row.badges }))));
   }
   if (answer.evidence) {
     // An evidence question also gets this product's past events and the diagnosis of the top benefits.
     if (answer.evidence.history.length) {
-      parts.push(element("p", "이 상품의 과거 분석 행사 (실제 효과 = 실제 판매 − 무행사 추정)", "chat-meta"),
-        chatTable(["개시일", "혜택", "실제 판매", "실제 효과", "예측 오차"],
-          answer.evidence.history.map(row => [row.start, row.name, row.units, row.effect, row.pred_error]), [2, 3, 4]));
+      parts.push(element("h4", "이 상품의 과거 행사", "chat-h"), chatTable(["개시일", "혜택", "실제 판매", "실제 효과", "예측 오차"],
+        answer.evidence.history.map(row => [row.start, row.name, row.units, row.effect, row.pred_error]), [2, 3, 4]),
+      element("p", "실제 효과 = 실제 판매 − 무행사 추정", "chat-meta"));
     } else parts.push(element("p", answer.evidence.note));
     for (const line of answer.evidence.diagnosis) parts.push(element("p", line, "chat-meta"));
   }
-  parts.push(element("p", [...answer.caveats, "데이터 " + reply.data_version].join(" · "), "chat-notes"));
-  if (reply.turn_id != null) {
-    // Whether the answer helped is kept with the turn; unhelpful ones seed the next evaluation set.
-    const ask = element("div", null, "chat-chips");
-    for (const [label, helpful] of [["도움이 됐어요", true], ["아니에요", false]]) {
-      const button = element("button", label);
-      button.type = "button";
-      button.addEventListener("click", async () => {
-        const done = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ turn_id: reply.turn_id, helpful }) }).then(response => response.ok).catch(() => false);
-        ask.replaceChildren(element("span", done ? "기록했습니다." : "기록하지 못했습니다.", "chat-meta"));
-      });
-      ask.append(button);
-    }
-    parts.push(ask);
-  }
+  if (answer.caveats.length) parts.push(chatNotes([...answer.caveats, "데이터 " + reply.data_version]));
+  if (reply.turn_id != null) parts.push(chatFeedback(reply.turn_id));
+  if (answer.summary && !reply.title) parts.push(chatFollow());
   return chatSay("bot", ...parts);
 }
 
 async function chatServer(text) {
-  const waiting = element("div", "답을 만들고 있습니다…", "chat-msg chat-bot chat-meta");
+  const waiting = element("div", null, "chat-msg chat-bot");
+  waiting.setAttribute("role", "status");
+  waiting.setAttribute("aria-label", "답을 만들고 있습니다");
+  const dots = element("span", null, "chat-dots");
+  dots.append(element("i"), element("i"), element("i"));
+  waiting.append(chatMark(), dots);
   byId("chat-log").append(waiting);
+  chatDown();
   try {
     const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ conversation_id: chat.conversation, message: text, screen: chatScreen() }) });
@@ -237,6 +410,7 @@ async function chatServer(text) {
     if (reply.conversation_id) chat.conversation = reply.conversation_id;
     const bubble = chatRender(reply);
     for (const extra of reply.more ?? []) chatRender({ type: "answer", answer: extra.answer, title: extra.item, data_version: reply.data_version });
+    if (reply.more?.length) chatScrollTo(bubble.previousElementSibling ?? bubble);
     if (reply.condition) chatApply(reply.condition);
     if (reply.wording === "pending" && bubble) {
       // The table is already on screen; the LLM wording replaces the template sentence when it arrives.
@@ -244,8 +418,8 @@ async function chatServer(text) {
         body: JSON.stringify({ turn_id: reply.turn_id }) }).then(response => response.ok ? response.json() : null).catch(() => null);
       const line = bubble.querySelector(".chat-conclusion");
       if (later?.wording && line) {
-        line.textContent = later.wording.conclusion;
-        line.after(...later.wording.reasons.map(text => element("p", text)));
+        line.replaceChildren(...chatRich(later.wording.conclusion));
+        line.after(...later.wording.reasons.map(reason => element("p", reason)));
       }
     }
   } catch (error) {
@@ -254,20 +428,35 @@ async function chatServer(text) {
   }
 }
 
+function chatScrollTo(node) {
+  const log = byId("chat-log");
+  log.scrollTop = node.offsetTop - 8;
+  chatDown();
+}
+
+function chatDown() {
+  const log = byId("chat-log");
+  byId("chat-down").hidden = chat.view !== "talk" || log.scrollHeight - log.scrollTop - log.clientHeight < 90;
+}
+
 function chatSay(role, ...nodes) {
   const bubble = element("div", null, "chat-msg chat-" + role);
-  bubble.append(...nodes);
+  if (role === "bot") bubble.append(chatMark());
+  bubble.append(...nodes.flat().filter(Boolean));
   byId("chat-log").append(bubble);
-  bubble.scrollIntoView({ block: "end" });
+  // An answer opens at the question it replies to, so a long table is read from its start.
+  const before = bubble.previousElementSibling;
+  chatScrollTo(role === "bot" && before?.classList.contains("chat-user") ? before : bubble);
   return bubble;
 }
 
 function chatTable(headers, rows, numeric) {
   const holder = element("div", null, "table-scroll chat-table");
-  holder.id = "chat-table-" + byId("chat-log").children.length;
+  holder.id = "chat-table-" + (chat.tables = (chat.tables ?? 0) + 1);
   byId("chat-log").append(holder);
   table(holder.id, headers, rows, numeric);
   holder.remove();
+  holder.removeAttribute("id");
   return holder;
 }
 
@@ -276,23 +465,21 @@ function chatSetInput(id, value) {
   byId(id).dispatchEvent(new Event(id.endsWith("select") || id === "current-plan" ? "change" : "input"));
 }
 
+function chatCurrent() {
+  return model.items.find(row => row.id === byId("item-select").value) ?? null;
+}
+
 function chatStore(parsed) {
   // Leftover words count as a product name only when they match one, or when the question is a plain comparison.
   const found = parsed.itemQuery ? chatFind(model.items, parsed.itemQuery, parsed.text) : [];
   if (parsed.itemQuery && (found.length || parsed.intent === "compare")) {
     if (!found.length) {
-      return chatSay("bot", element("p", "\"" + parsed.itemQuery + "\"은(는) 대시보드 범위(" + model.meta.decision_day + " 기준 "
-        + number.format(model.items.length) + "개)에서 찾지 못했습니다. 신상품이거나 직전 28일 판매·사전 조건을 충족하지 못한 상품일 수 있어, 기준수요 근거가 없습니다."));
+      return chatSay("bot", element("p", "\"" + parsed.itemQuery + "\"와(과) 이름이 맞는 상품을 대시보드 범위(" + model.meta.decision_day + " 기준 "
+        + number.format(model.items.length) + "개)에서 찾지 못했습니다. 이름 일부나 상품 코드로 다시 찾아 주세요. 이름이 맞다면 신상품이거나 직전 28일 판매·사전 조건을 충족하지 못해 기준수요 근거가 없는 상품입니다."));
     }
     if (found.length > 1) {
-      const picks = element("div", null, "chat-chips");
-      for (const item of found.slice(0, 6)) {
-        const button = element("button", item.name);
-        button.type = "button";
-        button.addEventListener("click", () => chatAsk(item.id));
-        picks.append(button);
-      }
-      return chatSay("bot", element("p", "어느 상품인가요? (" + found.length + "개 중 판매가 많은 순)"), picks);
+      return chatSay("bot", element("p", "어느 상품인가요? (" + found.length + "개 중 판매가 많은 순)"),
+        chatChips(found.slice(0, 6).map(item => [item.name, item.id])));
     }
     byId("item-category").value = "전체";
     byId("item-search").value = found[0].name;      // the product list shows 300 rows at most; search so this one is in it
@@ -300,7 +487,7 @@ function chatStore(parsed) {
     chatSetInput("item-select", found[0].id);
     chat.limits = { stock: null, budget: null };
   }
-  const item = model.items.find(row => row.id === byId("item-select").value);
+  const item = chatCurrent();
   if (!item) return chatSay("bot", element("p", "어떤 상품을 볼까요? 상품 이름이나 코드를 알려 주세요."));
   if (parsed.plan) chatSetInput("current-plan", parsed.plan);
   for (const [field, id] of [["unitCost", "unit-cost"], ["sharePct", "supplier-share"], ["stock", "stock"], ["budget", "budget"]]) {
@@ -311,8 +498,8 @@ function chatStore(parsed) {
     if (parsed.patch[field] != null) chat.limits[field] = parsed.patch[field];
     if (parsed.clear.includes(field)) chat.limits[field] = null;
   }
-  const rows = options(item);
   if (parsed.clear.includes("sharePct")) chatSetInput("supplier-share", "");
+  const rows = options(item);
   // Stability numbers hold for the payload cost and an empty share input (each benefit's own default share).
   const defaults = numberInput("unit-cost") === item.cost && numberInput("supplier-share") == null;
   const verdict = chatJudge(item, rows, chat.limits, defaults);
@@ -334,13 +521,10 @@ function chatStore(parsed) {
   if (verdict.belowNoPromo) lines.push("1순위 대안도 무행사보다 예상 이익이 낮습니다.");
   const current = by[byId("current-plan").value];
   const rank = Object.fromEntries(verdict.ranked.map((arm, index) => [arm, index + 1]));
-  const answer = chatTable(["혜택", "순위", "예상 판매", "증분 이익", "현재안 대비", "표시"], rows.map(row => {
-    const marks = element("span");
-    marks.append(...(verdict.badges[row.arm] ?? []).map(label => badge(label, "warn")));
-    if (row.arm !== "none" && !(verdict.badges[row.arm] ?? []).length) marks.append(badge("범위 안", "good"));
-    return [armNames[row.arm] + (row === current ? " (현재안)" : ""), rank[row.arm] ?? "—", amount(row.units, "units"),
-      row.gain == null ? "—" : wonSigned(row.gain), row.gain == null || current.gain == null ? "—" : wonSigned(row.gain - current.gain), marks];
-  }), [1, 2, 3, 4]);
+  const summary = { certainty: verdict.certainty, best: verdict.best && armNames[verdict.best], second: verdict.second && armNames[verdict.second],
+    best_gain: verdict.best && wonSigned(by[verdict.best].gain), second_gain: verdict.second && wonSigned(by[verdict.second].gain),
+    gap: verdict.second && wonSigned(verdict.gap), low: verdict.stable && wonSigned(verdict.stable.low), high: verdict.stable && wonSigned(verdict.stable.high),
+    range: verdict.stable ? [verdict.stable.low, verdict.gap, verdict.stable.high] : null };
   const assumed = item.cost == null && unitPrice(item) ? Math.round(unitPrice(item) * .7) : null;
   const notes = ["원가 출처: " + (numberInput("unit-cost") === item.cost ? item.costSource : numberInput("unit-cost") === assumed ? "가정(정상가의 70%)" : "사용자 입력"),
     "협력사 분담률(가정): " + shareText(),
@@ -348,14 +532,20 @@ function chatStore(parsed) {
     chat.limits.stock == null && chat.limits.budget == null ? "제약 미입력" : "제약: " + [chat.limits.stock != null ? "재고 " + amount(chat.limits.stock, "units") : null,
       chat.limits.budget != null ? "예산 " + won(chat.limits.budget) : null].filter(Boolean).join(", "),
     "금액은 예상 차이이며 이익 개선을 보장하지 않습니다."];
-  const parts = [element("p", item.name + " · 기준일 " + model.meta.decision_day, "chat-meta"), element("p", lines.join(" ")), answer];
+  const parts = [element("p", item.name + " · 기준일 " + model.meta.decision_day, "chat-meta"), chatLead(lines.join(" ")), chatVerdict(summary),
+    ...chatBenefits(rows.map(row => ({ arm: row.arm, name: armNames[row.arm], rank: rank[row.arm] ?? null, current: row === current,
+      units: amount(row.units, "units"), gain: row.gain == null ? "—" : wonSigned(row.gain),
+      vs: row.gain == null || current.gain == null ? "—" : wonSigned(row.gain - current.gain), badges: verdict.badges[row.arm] ?? [] })))];
   if (parsed.intent === "evidence") {
     const history = model.history[item.id] ?? [];
-    parts.push(element("p", history.length
-      ? "이 상품의 2025년 분석 행사 " + history.length + "건: " + history.map(([start, arm, actual, cf]) => start + " " + (armNames[arm] ?? arm) + " " + amount(actual - cf, "units", true)).join(", ") + " (실제 − DiD 무행사 추정). 화면 ④ 근거에 대조 내용이 있습니다."
-      : "이 상품의 2025년 분석 행사가 없어, 같은 중분류·대분류 행사로 학습한 모델 값입니다. 화면 ④ 근거를 참고해 주세요."));
+    if (history.length) {
+      parts.push(element("h4", "이 상품의 과거 행사", "chat-h"), chatTable(["개시일", "혜택", "실제 판매", "실제 효과", "예측 오차"],
+        history.map(([start, arm, actual, cf, pred]) => [start, armNames[arm] ?? arm, amount(actual, "units"), amount(actual - cf, "units", true),
+          actual > 0 ? percent(100 * (pred / actual - 1)) : "—"]), [2, 3, 4]),
+      element("p", "실제 효과 = 실제 판매 − 무행사 추정. 대조 내용은 화면 ④ 근거에 있습니다.", "chat-meta"));
+    } else parts.push(element("p", "이 상품의 2025년 분석 행사가 없어, 같은 중분류·대분류 행사로 학습한 모델 값입니다. 화면 ④ 근거를 참고해 주세요."));
   }
-  parts.push(element("p", notes.join(" · "), "chat-notes"));
+  parts.push(chatNotes(notes), chatFollow());
   chatSay("bot", ...parts);
 }
 
@@ -372,83 +562,242 @@ function chatHome(parsed) {
   const text = !ranked.length ? "재고·예산·최소 공헌이익률을 모두 충족하는 대안이 없습니다."
     : "제약을 충족한 대안 중 1순위는 " + ranked[0].name + "이고 증분 공헌이익은 " + amount(ranked[0].delta, "revenue", true) + "입니다."
       + (ranked[1] ? " 차선안 " + ranked[1].name + "과의 차이는 " + amount(ranked[0].delta - ranked[1].delta, "revenue", true) + "입니다." : "");
-  const answer = chatTable(["혜택", "순주문", "증분 공헌이익", "공헌이익률", "제약"], rows.map(row => [row.name, number.format(row.orders) + "건",
-    amount(row.delta, "revenue", true), row.margin === null ? "—" : decimal.format(row.margin) + "%",
-    row.blockers.length ? badge(row.blockers.join("·") + " 미충족", "warn") : badge("충족", "good")]), [1, 2, 3]);
   chatSay("bot", element("p", "홈쇼핑 가정 모드 · 기준 순주문 " + number.format(input.baseline) + "건 · 판매가 " + number.format(input.price) + "원", "chat-meta"),
-    element("p", text), answer,
-    element("p", "모든 숫자는 입력 가정으로 계산한 값입니다 · 증가율 상태: 편의점 가정(카드 " + input.cardLift + "%, 사은품 " + input.giftLift + "%, 동시 " + input.combinedLift + "%) · 반품은 반영하지 않습니다.", "chat-notes"));
+    chatLead(text), ...chatHomeTable(rows.map(row => ({ name: row.name, orders: number.format(row.orders) + "건", delta: amount(row.delta, "revenue", true),
+      margin: row.margin === null ? "—" : decimal.format(row.margin) + "%", badges: row.blockers.length ? [row.blockers.join("·") + " 미충족"] : [] }))),
+    chatNotes(["모든 숫자는 입력 가정으로 계산한 값입니다.", "증가율 상태: 편의점 가정(카드 " + input.cardLift + "%, 사은품 " + input.giftLift + "%, 동시 " + input.combinedLift + "%)", "반품은 반영하지 않습니다."]));
 }
 
 function chatAsk(text) {
   if (!text.trim()) return;
+  chatShow("talk");
+  byId("chat-log").querySelectorAll(".chat-follow").forEach(node => node.remove());
   chatSay("user", element("p", text));
   if (chat.server) return chatServer(text);
   const mode = document.querySelector('input[name="mode"]:checked').value;
   const parsed = chatParse(text, mode);
   if (parsed.intent === "unsupported") return chatSay("bot", element("p", parsed.unsupported));
-  if (parsed.mode && parsed.mode !== mode) {
-    document.querySelector('input[name="mode"][value="' + parsed.mode + '"]').checked = true;
-    setMode(parsed.mode);
-  }
+  if (parsed.mode && parsed.mode !== mode) chatMode(parsed.mode);
   switchView("compare", false);
   ((parsed.mode ?? mode) === "home" ? chatHome : chatStore)(parsed);
 }
 
+// --- home, functions sheet, panel ---
+function chatMode(mode) {
+  const radio = document.querySelector('input[name="mode"][value="' + mode + '"]');
+  if (!radio.checked) {
+    radio.checked = true;
+    setMode(mode);
+  }
+  switchView("compare", false);
+}
+
+function chatGuide(id) {
+  const item = chatCurrent();
+  const name = item?.name ?? "지금 보는 상품";
+  if (id === "compare") {
+    const top = [...model.items].filter(row => row.decision).sort((a, b) => b.base[0] - a.base[0]).slice(0, 3);
+    const picks = [...new Map([item, ...top].filter(Boolean).map(row => [row.id, row])).values()].slice(0, 4);
+    return ["어떤 상품의 혜택을 비교할까요? 상품 이름을 입력하거나 아래에서 고르세요.", picks.map(row => [row.name, row.name + " 혜택 뭐로 할까?"])];
+  }
+  if (id === "limits") {
+    const budget = item ? Math.max(1, Math.round(item.base[1] * .15 / 10000)) : 50;
+    const asks = [["재고 " + number.format(Math.round((item?.base[0] ?? 1000) * 2)) + "개면?"], ["예산 " + number.format(budget) + "만 원이면?"], ["분담률 30%로 바꾸면?"]];
+    if (item?.cost) asks.push(["원가 " + number.format(Math.round(item.cost * 1.1 / 10) * 10) + "원이면?"]);
+    return [name + "에 조건을 넣어 볼게요. 바꾼 값은 왼쪽 화면에도 반영됩니다.", asks];
+  }
+  if (id === "evidence") return [name + "의 추천 근거를 볼게요.", [["왜 그런지 근거는?"], ["이 상품 과거 행사는 어땠어?"]]];
+  if (id === "home") {
+    return ["카드 할인, 사은품, 동시 제공의 손익을 가정값으로 계산해요. 기준 주문, 판매가, 원가, 할인율을 말해 주세요.",
+      [["홈쇼핑 카드 할인이랑 사은품 중 뭐가 나아?"], ["홈쇼핑 카드 할인율 7%, 사은품 원가 5천원이면?"], ["홈쇼핑 기준 주문 2천 건, 판매가 5만 원, 원가 3만 원"]]];
+  }
+  return ["1·2순위 차이가 불확실할 때 두 안을 구분하는 데 필요한 시험 회차를 계산해요.", [["몇 번 시험해야 구분돼?"]]];
+}
+
+function chatStart(id) {
+  chat.feature = id;
+  chatSheet(false);
+  chatMode(id === "home" ? "home" : "store");
+  chatShow("talk");
+  byId("chat-log").querySelectorAll(".chat-follow").forEach(node => node.remove());
+  const [text, asks] = chatGuide(id);
+  const picks = chatChips(asks);
+  picks.classList.add("chat-follow");
+  chatSay("bot", element("p", text), picks);
+}
+
+function chatRenderHome() {
+  const item = chatCurrent();
+  byId("chat-now-name").textContent = item?.name ?? "상품을 먼저 골라 주세요";
+  byId("chat-now-go").disabled = !item;
+  byId("chat-resume").hidden = !byId("chat-log").children.length;
+}
+
+function chatShow(view) {
+  chat.view = view;
+  byId("chat-home").hidden = view !== "home";
+  byId("chat-log").hidden = view !== "talk";
+  byId("chat-title").hidden = view !== "talk";
+  if (view === "home") chatRenderHome();
+  chatDown();
+}
+
+function chatReset() {
+  byId("chat-log").replaceChildren();
+  chat.conversation = null;
+  chat.limits = { stock: null, budget: null };
+  chat.feature = null;
+  chatSheet(false);
+  chatShow("home");
+}
+
+function chatSheet(open) {
+  const scrim = byId("chat-scrim");
+  scrim.hidden = !open;
+  if (!open) return;
+  const sheet = element("div", null, "chat-sheet");
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-label", "프로모션 AI 기능");
+  sheet.append(element("div", null, "chat-grip"), element("h3", "프로모션 AI"));
+  const inUse = chat.view === "talk" ? chat.feature ?? "compare" : null;
+  const addRow = (icon, name, label, disabled, onClick) => {
+    const row = element("div", null, "chat-sheet-row");
+    const tile = element("span", null, "chat-tile");
+    tile.append(chatIcon(icon));
+    const button = element("button", label);
+    button.type = "button";
+    button.disabled = disabled;
+    button.setAttribute("aria-label", name + " " + label);
+    button.addEventListener("click", onClick);
+    row.append(tile, element("span", name), button);
+    sheet.append(row);
+  };
+  for (const feature of chatFeatures) {
+    addRow(feature.icon, feature.name, feature.id === inUse ? "사용중" : "대화하기", feature.id === inUse, () => chatStart(feature.id));
+  }
+  addRow("plus", "새 대화 시작", "시작", !byId("chat-log").children.length, chatReset);
+  const rules = element("ul");
+  rules.append(...[
+    "숫자는 분석 결과에서 계산하고, AI는 질문을 읽고 설명만 합니다.",
+    chat.server ? "같은 질문도 대화 문맥에 따라 문장이 달라질 수 있습니다."
+      : "지금은 데모입니다. 서버와 AI 없이 규칙으로 질문을 읽어, 문장을 바꾸면 못 알아들을 수 있습니다.",
+    "금액은 예상 차이이며 이익 개선을 보장하지 않습니다.",
+    "입력창에는 개인정보를 입력하지 마세요." + (chat.server ? " 질문 문장은 AI 공급자에게 전달됩니다." : ""),
+    "기준일 " + model.meta.decision_day + " · 상품 " + number.format(model.items.length) + "개",
+  ].map(line => element("li", line)));
+  sheet.append(rules);
+  scrim.replaceChildren(sheet);
+  sheet.querySelector("button:not(:disabled)")?.focus();
+}
+
+function chatOpen(open) {
+  byId("chat-panel").hidden = !open;
+  byId("chat-toggle").hidden = open;
+  document.body.classList.toggle("chat-open", open);
+  if (!open) return chatSheet(false);
+  chatShow(chat.view ?? "home");
+  if (matchMedia("(min-width: 641px)").matches) byId("chat-input").focus();
+}
+
 function initChat() {
-  const style = element("style", `
-    .chat-toggle{position:fixed;right:20px;bottom:20px;z-index:30;padding:12px 18px;border:0;border-radius:999px;background:var(--accent);color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 6px 18px #1e325033}
-    .chat-panel{position:fixed;right:20px;bottom:76px;z-index:30;width:min(460px,calc(100vw - 32px));height:min(640px,calc(100vh - 110px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px #1e325033;overflow:hidden}
-    .chat-panel[hidden]{display:none}
-    .chat-head{padding:12px 16px;background:var(--nav);color:#fff}.chat-head strong{display:block}.chat-head span{font-size:12px;opacity:.8}
-    #chat-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--canvas)}
-    .chat-msg{max-width:100%;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.55}.chat-msg p{margin:0 0 6px}.chat-msg p:last-child{margin:0}
-    .chat-user{align-self:flex-end;background:var(--accent);color:#fff}.chat-bot{align-self:stretch;background:var(--surface);border:1px solid var(--line)}
-    .chat-meta{font-size:12px;color:var(--muted)}.chat-notes{font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px}
-    .chat-table{margin:6px 0;font-size:12px}.chat-table th,.chat-table td{padding:5px 6px;white-space:nowrap}
-    .chat-quote{white-space:pre-wrap;font-size:12px;border-left:3px solid var(--line);padding:4px 0 4px 10px;margin:4px 0;max-height:220px;overflow:auto}
-    .chat-fix{font-size:12px;color:var(--warn);background:var(--warn-soft);padding:4px 8px;border-radius:6px}
-    .chat-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px;border-top:1px solid var(--line)}.chat-msg .chat-chips{padding:6px 0 0;border:0}
-    .chat-chips button{padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
-    .chat-form{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}.chat-form input{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
-    .chat-form button{padding:9px 14px;border:0;border-radius:8px;background:var(--data);color:#fff;font:inherit;font-weight:700;cursor:pointer}`);
-  document.head.append(style);
-  const toggle = element("button", "프로모션 챗봇 (데모)", "chat-toggle");
+  const toggle = element("button", null, "chat-toggle");
+  toggle.id = "chat-toggle";
   toggle.type = "button";
+  const toggleLabel = element("span", "프로모션 AI (데모)");
+  toggle.append(chatMark(), toggleLabel);
+  toggle.addEventListener("click", () => chatOpen(true));
+
   const panel = element("section", null, "chat-panel");
+  panel.id = "chat-panel";
   panel.hidden = true;
-  panel.setAttribute("aria-label", "프로모션 비교 챗봇");
-  const head = element("div", null, "chat-head");
-  head.append(element("strong", "프로모션 비교 챗봇"), element("span", "데모 · 서버와 LLM 없이 규칙으로 질문을 읽고, 화면과 같은 계산식으로 답합니다"));
+  panel.setAttribute("aria-label", "프로모션 AI");
+
+  const top = element("header", null, "chat-top");
+  const heading = element("div", null, "chat-heading");
+  const title = element("span", "프로모션 AI");
+  title.id = "chat-title";
+  const demo = element("span", "데모", "chat-demo");
+  heading.append(title, demo);
+  top.append(chatIconButton("back", "뒤로", () => (chat.view === "talk" ? chatShow("home") : chatOpen(false))), heading,
+    chatIconButton("more", "기능 더 보기", () => chatSheet(true)), chatIconButton("close", "닫기", () => chatOpen(false)));
+
+  const home = element("div", null, "chat-home");
+  home.id = "chat-home";
+  const brand = element("div", null, "chat-brand");
+  brand.append(chatMark(), element("span", "프로모션 AI"));
+  const menu = element("div", null, "chat-menu");
+  chatFeatures.forEach((feature, index) => {
+    const button = element("button", null, index === 0 ? "lead" : null);
+    button.type = "button";
+    button.append(chatIcon(feature.icon), element("span", feature.name));
+    if (feature.note) button.append(element("small", feature.note));
+    button.addEventListener("click", () => chatStart(feature.id));
+    menu.append(button);
+  });
+  const resume = element("button", "진행 중인 대화로 돌아가기", "chat-resume");
+  resume.id = "chat-resume";
+  resume.type = "button";
+  resume.addEventListener("click", () => chatShow("talk"));
+  const now = element("div", null, "chat-now");
+  const nowText = element("div");
+  const nowName = element("strong");
+  nowName.id = "chat-now-name";
+  nowText.append(element("span", "지금 보는 상품"), nowName);
+  const nowGo = element("button", "비교하기");
+  nowGo.id = "chat-now-go";
+  nowGo.type = "button";
+  nowGo.addEventListener("click", () => {
+    chat.feature = "compare";
+    chatMode("store");
+    chatAsk(chatCurrent().name + " 혜택 뭐로 할까?");
+  });
+  now.append(nowText, nowGo);
+  home.append(brand, element("h2", "어떤 혜택을 검토할까요?"), menu, resume, element("div", null, "chat-home-gap"), now);
+
   const log = element("div");
   log.id = "chat-log";
+  log.hidden = true;
   log.setAttribute("aria-live", "polite");
-  const chips = element("div", null, "chat-chips");
-  const top = [...model.items].filter(item => item.decision).sort((a, b) => b.base[0] - a.base[0])[0] ?? model.items[0];
-  for (const text of [top.name + " 혜택 뭐로 할까?", "재고 " + number.format(Math.round(top.base[0] * 2)) + "개면?", "왜 그런지 근거는?", "몇 번 시험해야 구분돼?",
-    "분담률 30%로 바꾸면?", "홈쇼핑 카드 할인율 7%, 사은품 원가 5천원이면?", "쇼호스트 바꾸면?"]) {
-    const button = element("button", text);
-    button.type = "button";
-    button.addEventListener("click", () => chatAsk(text));
-    chips.append(button);
-  }
+  log.addEventListener("scroll", chatDown, { passive: true });
+  const down = chatIconButton("down", "맨 아래로", () => { log.scrollTop = log.scrollHeight; }, "chat-down");
+  down.id = "chat-down";
+  down.hidden = true;
+  const stage = element("div", null, "chat-stage");
+  stage.append(home, log, down);
+
   const form = element("form", null, "chat-form");
   const input = element("input");
-  input.placeholder = "예: 상품 이름 + 혜택 뭐로 할까?";
+  input.id = "chat-input";
+  input.placeholder = "상품이나 혜택을 물어보세요";
+  input.autocomplete = "off";
   input.setAttribute("aria-label", "질문 입력");
-  const send = element("button", "보내기");
+  const send = element("button");
+  send.setAttribute("aria-label", "보내기");
+  send.append(chatIcon("send"));
   form.append(input, send);
+  input.addEventListener("input", () => form.classList.toggle("ready", Boolean(input.value.trim())));
   form.addEventListener("submit", event => {
     event.preventDefault();
     chatAsk(input.value);
     input.value = "";
+    form.classList.remove("ready");
   });
-  panel.append(head, log, chips, form);
-  toggle.addEventListener("click", () => {
-    panel.hidden = !panel.hidden;
-    if (!panel.hidden) input.focus();
+
+  const scrim = element("div", null, "chat-scrim");
+  scrim.id = "chat-scrim";
+  scrim.hidden = true;
+  scrim.addEventListener("click", event => { if (event.target === scrim) chatSheet(false); });
+  panel.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (!scrim.hidden) chatSheet(false);
+    else chatOpen(false);
   });
+
+  panel.append(top, stage, form, scrim);
   document.body.append(panel, toggle);
+  chatShow("home");
+  byId("item-select").addEventListener("change", () => { if (chat.view === "home") chatRenderHome(); });
   for (const id of ["current-plan", "stock", "budget", "unit-cost", "supplier-share"]) {
     const mark = event => { if (event.isTrusted) chat.dirty.add(id); };      // typed by the user, not set by this script
     byId(id).addEventListener("input", mark);
@@ -458,10 +807,9 @@ function initChat() {
   fetch("/api/meta").then(response => response.ok ? response.json() : null).then(meta => {
     if (!meta?.llm) return;
     chat.server = true;
-    toggle.textContent = "프로모션 챗봇";
-    head.lastChild.textContent = "에이전트 연결됨 · 숫자는 화면과 같은 분석 결과에서 나옵니다";
+    toggleLabel.textContent = "프로모션 AI";
+    demo.hidden = true;
   }).catch(() => {});
-  chatSay("bot", element("p", "상품 하나의 혜택 대안을 비교합니다. 아래 예시를 누르거나 직접 물어보세요. 답의 숫자는 왼쪽 화면과 같은 계산이고, 채팅에서 바꾼 조건은 화면 입력칸에도 반영됩니다."));
 }
 
 if (window.MODEL_DATA?.items?.length) initChat();
