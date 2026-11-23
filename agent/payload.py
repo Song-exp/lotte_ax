@@ -40,6 +40,16 @@ class Payload:
         buys). 1 when the payload does not carry it, which is the older all-units basis."""
         return float((self.meta.get("goods_per_paid") or {}).get(arm, 1.0))
 
+    def few_items(self, arm: str) -> bool:
+        """True when one product moves the benefit's overall lift by more than a fifth (the dashboard's
+        "소수 상품에 민감" label). The type-level effect of such a benefit rests on a handful of products."""
+        return bool(((self.model.get("influence") or {}).get(arm) or {}).get("sensitive"))
+
+    def stock_per_paid(self, arm: str) -> float:
+        """Units that leave the shelf per paid unit of a benefit: the recorded quantity plus the free units of
+        post-settled gifts, which the POS does not record. 1 when the payload does not carry it."""
+        return float((self.meta.get("stock_per_paid") or {}).get(arm, 1.0))
+
     @classmethod
     def from_dir(cls, directory: Path) -> "Payload":
         model = _body(directory / "model-data.js", MODEL_PREFIX)
