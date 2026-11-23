@@ -30,7 +30,7 @@ from src.causal_experiment import estimate  # noqa: E402
 from src.causal_model import DASHBOARD_ARMS, Effect, month_start  # noqa: E402
 from src.causal_pos_panel import build_pos_panel  # noqa: E402
 from src.proxy_experiments import ARM_NAMES, PROXY_ARMS, build_design  # noqa: E402
-from decision_checks import MODEL, SUPPORT_MIN, a3, policy_arrays, policy_frame, scenario_price  # noqa: E402
+from decision_checks import MODEL, SUPPORT_MIN, a3, goods_ratio, policy_arrays, policy_frame, scenario_price  # noqa: E402
 from src.profit import benefit_value, incremental_profit, supplier_shares  # noqa: E402
 
 DATA = ROOT / "data/processed/causal_model"
@@ -183,9 +183,11 @@ def e1_eb_pbest(events, scen, flags):
     rho = float(np.corrcoef(centred["u"].to_numpy(), centred["r"].to_numpy())[0, 1])
 
     share = supplier_shares(scen["arm"].to_list())
+    ratio = goods_ratio(scen["arm"].to_list())        # recorded quantity per paid unit (the lifts are in paid units)
 
     def profit(lu, lr):
-        return incremental_profit(br * lr, bu * lu, c, benefit_value(bu * (1 + lu), br * (1 + lr), price), share) \
+        goods = bu * (1 + lu) * ratio
+        return incremental_profit(br * lr, goods - bu, c, benefit_value(goods, br * (1 + lr), price), share) \
             .reshape(n_items, len(ARMS))
 
     draws = []

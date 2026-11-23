@@ -20,13 +20,14 @@ sys.path.insert(0, str(ROOT / "tools"))
 from advanced_checks import ARMS, DATA, EB, label  # noqa: E402
 from decision_checks import a3  # noqa: E402
 from src.causal_model import month_start  # noqa: E402
+from src.unit_basis import recorded_basis  # noqa: E402
 
 OUT = ROOT / "data/processed/review_checks/b13"
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    events = pl.read_parquet(DATA / "events.parquet")
+    events = recorded_basis(pl.read_parquet(DATA / "events.parquet"))
     scen = pl.read_parquet(DATA / "scenario.parquet")
     _, flags, _ = a3(events, scen)
     yu, yr = label(events, "units"), label(events, "revenue")

@@ -29,6 +29,7 @@ from src.causal_experiment import START  # noqa: E402
 from src.causal_model import DASHBOARD_ARMS  # noqa: E402
 from src.promo_types import load_promos  # noqa: E402
 from src.proxy_experiments import ARM_NAMES, proxy_promos  # noqa: E402
+from src.unit_basis import recorded_basis  # noqa: E402
 
 OUT = ROOT / "data/processed/review_checks/a"
 RULE = {"gift_1p1": 2.0, "gift_2p1": 1.5, "disc_uncond": 1 / .60, "disc_cond": 1 / .59}
@@ -112,7 +113,7 @@ def evaluate(test, lift, cost, share, label, boots):
 
 
 def main():
-    events = pl.read_parquet(DATA / "events.parquet")
+    events = recorded_basis(pl.read_parquet(DATA / "events.parquet"))
     scen = pl.read_parquet(DATA / "scenario.parquet")
     _, _, prop = a3(events, scen)
     test, lift, _ = policy_frame(events, prop)

@@ -83,6 +83,68 @@ def profit_summary(effects, attrs, groups, regular, share=None):
     return pl.DataFrame(rows)
 
 
+def paid_units_summary(effects, free, groups):
+    """Units effect in paid units (src/unit_basis.py): the free units a pre-settled gift event records are taken
+    out of its quantity. The counterfactual does not change; free units exist only while the benefit runs.
+    Same bootstrap as summarize."""
+    rows = []
+    for (arm, axis, context), idx in sorted(groups.items()):
+        idx = np.asarray(idx)
+        f = np.array([free.get(effects.events[k]["id"], 0.0) for k in idx])
+        treated = np.array([effects.events[k]["i"] for k in idx])
+        n_t = len(np.unique(treated))
+        n_c = len(np.unique(np.concatenate([effects.controls[k] for k in idx])))
+        style = _style(effects, idx)
+        recorded = effects.point[idx, FIRST].sum(axis=1)[:, 0]
+        base = effects.counterfactual[idx, FIRST].sum(axis=1)[:, 0]
+        point = recorded - f
+        supported = n_t >= 5 and n_c >= 5 and base.sum() > 0
+        low = high = None
+        if supported:
+            boot = (effects.boot_category if style == "중분류" else effects.boot_sku)[idx][:, :, FIRST].sum(axis=2)[:, :, 0]
+            weights = (effects.draws_category if style == "중분류" else effects.draws_sku)[treated]
+            draws = (boot - f[:, None] * weights).sum(axis=0) / weights.sum(axis=0)
+            low, high = np.quantile(draws, [.025, .975]).tolist()
+        scale = 100 / base.mean() if supported else None
+        rows.append({"arm": arm, "axis": axis, "context": context, "events": len(idx), "treated_skus": n_t,
+                     "control_skus": n_c, "supported": supported, "free_units": float(f.mean()),
+                     "baseline": float(base.mean()),
+                     "recorded_lift_pct": float(100 * recorded.sum() / base.sum()) if base.sum() > 0 else None,
+                     "effect": float(point.mean()) if supported else None, "low": low, "high": high,
+                     "lift_pct": float(point.mean() * scale) if supported else None,
+                     "lift_low_pct": float(low * scale) if supported else None,
+                     "lift_high_pct": float(high * scale) if supported else None})
+    return pl.DataFrame(rows)
+
+
+def influence_summary(effects, threshold=.2):
+    """How much one item moves a benefit's first-28-day units lift (recorded quantity, Σ actual ÷ Σ counterfactual − 1).
+
+    sensitive: leaving one item out changes the lift by more than `threshold` of its size. top5_share_pct: the five
+    items with the largest increment as a share of the benefit's increment (docs/실험결과_기록.md 14.1)."""
+    by_arm = {}
+    for k, r in enumerate(effects.events):
+        by_arm.setdefault(r["arm"], []).append(k)
+    rows = []
+    for arm, idx in sorted(by_arm.items()):
+        idx = np.asarray(idx)
+        _, g = np.unique([effects.events[k]["i"] for k in idx], return_inverse=True)
+        actual = np.bincount(g, effects.actual[idx, FIRST].sum(axis=1)[:, 0])
+        cf = np.bincount(g, effects.counterfactual[idx, FIRST].sum(axis=1)[:, 0])
+        if len(actual) < 2 or cf.sum() <= 0:
+            continue
+        lift = actual.sum() / cf.sum() - 1
+        loo = (actual.sum() - actual) / (cf.sum() - cf) - 1
+        change = float(np.abs(loo - lift).max() / abs(lift)) if lift else float("inf")
+        increment = actual - cf
+        rows.append({"arm": arm, "events": len(idx), "items": len(actual), "lift_pct": float(100 * lift),
+                     "loo_min_pct": float(100 * loo.min()), "loo_max_pct": float(100 * loo.max()),
+                     "max_relative_change_pct": 100 * change,
+                     "top5_share_pct": float(100 * np.sort(increment)[::-1][:5].sum() / increment.sum()),
+                     "sensitive": change > threshold})
+    return pl.DataFrame(rows)
+
+
 def ratio_summary(num, den, groups):
     """E10b: other-item revenue per receipt, actual vs counterfactual (point estimate only)."""
     rows = []

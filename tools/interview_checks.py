@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT))
 from src.causal_experiment import estimate, read_daily  # noqa: E402
 from src.causal_pos_panel import build_pos_panel  # noqa: E402
 from src.proxy_experiments import ARM_NAMES, PROXY_ARMS, build_design  # noqa: E402
+from src.unit_basis import recorded_basis  # noqa: E402
 
 OUT = ROOT / "data/processed/interview_checks"
 SAME_ITEM = ["gift_1p1", "gift_2p1", "gift_nm"]
@@ -151,7 +152,7 @@ def x3_returns(design, matches):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    events = pl.read_parquet(ROOT / "data/processed/causal_model/events.parquet")
+    events = recorded_basis(pl.read_parquet(ROOT / "data/processed/causal_model/events.parquet"))
     cuts = np.quantile(events["log_price"].drop_nans().to_numpy(), [1 / 3, 2 / 3])
     events = events.with_columns(ptile=pl.Series(np.searchsorted(cuts, events["log_price"].to_numpy())).clip(0, 2))
     x1 = x1_same_item_vs_combo(events)

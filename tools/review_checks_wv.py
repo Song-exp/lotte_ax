@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from src.causal_pos_panel import build_pos_panel  # noqa: E402
 from src.proxy_experiments import build_design  # noqa: E402
+from src.unit_basis import recorded_basis  # noqa: E402
 from verify_findings import arm_fit  # noqa: E402
 from within_sku_checks import REF, dummies, fit, prepare  # noqa: E402
 
@@ -66,7 +67,7 @@ def main():
     paths, _ = build_pos_panel(ROOT)
     config = json.loads((ROOT / "config/promo_control_categories.json").read_text(encoding="utf-8"))
     _, _, design, _ = build_design(ROOT, paths, config)
-    ev = prepare(pl.read_parquet(ROOT / "data/processed/causal_model/events.parquet"), design)
+    ev = prepare(recorded_basis(pl.read_parquet(ROOT / "data/processed/causal_model/events.parquet")), design)
     ev = ev.with_columns(true_prev=pl.Series(benefit_before_gap(design, ev), dtype=pl.String))
     rep = (ev.sort("item", "day")
            .with_columns(next_arm=pl.col("arm").shift(-1).over("item"), analysed_prev=pl.col("arm").shift().over("item"))

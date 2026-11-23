@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT))
 from src.causal_experiment import START  # noqa: E402
 from src.profit import supplier_shares  # noqa: E402
 from src.proxy_experiments import ARM_NAMES  # noqa: E402
+from src.unit_basis import recorded_basis  # noqa: E402
 
 OUT = ROOT / "data/processed/free_unit_check"
 PAID_PER_FREE = {"gift_1p1": 1, "gift_2p1": 2}
@@ -53,7 +54,7 @@ def free_units(events):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    events = (pl.read_parquet(ROOT / "data/processed/causal_model/events.parquet")
+    events = (recorded_basis(pl.read_parquet(ROOT / "data/processed/causal_model/events.parquet"))
               .join(pl.read_parquet(ROOT / "data/processed/proxy_experiments/event_attributes.parquet").select("id", "settle"), on="id")
               .filter(pl.col("arm").is_in(list(PAID_PER_FREE))))
     free = free_units(events)

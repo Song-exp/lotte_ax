@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from src.causal_experiment import estimate  # noqa: E402
 from src.causal_pos_panel import build_pos_panel  # noqa: E402
 from src.proxy_experiments import ARM_NAMES, PROXY_ARMS, build_design  # noqa: E402
+from src.unit_basis import recorded_basis  # noqa: E402
 from within_sku_checks import REF, demean, dummies, fit, ols, prepare  # noqa: E402
 
 OUT = ROOT / "data/processed/verify_findings"
@@ -286,7 +287,7 @@ def main():
     paths, _ = build_pos_panel(ROOT)
     config = json.loads((ROOT / "config/promo_control_categories.json").read_text(encoding="utf-8"))
     _, _, design, _ = build_design(ROOT, paths, config)
-    ev = prepare(pl.read_parquet(ROOT / "data/processed/causal_model/events.parquet"), design)
+    ev = prepare(recorded_basis(pl.read_parquet(ROOT / "data/processed/causal_model/events.parquet")), design)
     matches, _ = design.matches(arm_set=PROXY_ARMS, control_scope="other_category", profile_matching=True)
     full = estimate(design.panel, matches, design.category, n_boot=0)
     a, b, c = v1(ev)

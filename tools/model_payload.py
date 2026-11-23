@@ -15,6 +15,18 @@ def _r(x, digits=0):
     return None if x is None or not np.isfinite(x) else round(float(x), digits)
 
 
+def influence(root):
+    """{benefit: sensitive to a few items?, share of the top five items, largest change from leaving one out}
+    from the 07 notebook (src/proxy_estimates.py influence_summary)."""
+    path = Path(root) / "data/processed/proxy_experiments/influence.parquet"
+    if not path.exists():
+        return {}
+    return {r["arm"]: {"sensitive": bool(r["sensitive"]), "top5_share_pct": _r(r["top5_share_pct"], 1),
+                       "max_change_pct": _r(r["max_relative_change_pct"], 1), "events": int(r["events"]),
+                       "items": int(r["items"])}
+            for r in pl.read_parquet(path).iter_rows(named=True)}
+
+
 def build(root, names, panel_values, index):
     d = Path(root) / "data/processed/causal_model"
     meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
@@ -61,6 +73,7 @@ def build(root, names, panel_values, index):
         pl.col("actual_revenue").sum() / pl.col("cf_revenue").sum()).iter_rows()}
     return {
         "didLift": did,
+        "influence": influence(root),
         "arms": DASHBOARD_ARMS, "meta": meta, "items": items, "history": history,
         "validation": {
             "byArm": by_arm.select("arm", "events", "wape_units", "wape_revenue").to_dicts(),

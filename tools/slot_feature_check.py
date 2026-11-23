@@ -32,7 +32,9 @@ def main():
     items, promo, design, _ = build_design(ROOT, paths, config)
     matches, _ = design.matches(arm_set=PROXY_ARMS, control_scope="other_category", profile_matching=True)
     attrs, _ = event_attributes(design, promo, matches)
-    events = event_table(design, estimate(design.panel, matches, design.category, n_boot=0), attrs)
+    from src.unit_basis import recorded_free_units
+    free = recorded_free_units(ROOT, promo, matches, dict(zip(attrs["id"], attrs["settle"])))     # paid units, as in 08
+    events = event_table(design, estimate(design.panel, matches, design.category, n_boot=0), attrs, free=free)
 
     slots = slot_panel(ext_paths, items)
     # Same store scope as the 08 panel: slot units must add back to its daily units wherever 08 is observed.
