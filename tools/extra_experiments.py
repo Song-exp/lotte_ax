@@ -10,13 +10,15 @@ G2  Settlement assumptions: the A4 policy gaps over the supplier share and the p
 D3  Deadline and length: last week against the middle weeks, 7~14-day events against the first week of month-long
     ones, and the after-promotion effect net of the drift a fake onset shows at the same horizon.
 D4  Decisions from early sales: spotting an under-performing event on day 1 · 3 · 7 and re-setting the stock.
+G5  Cannibalisation closer in: promotion-free items of the same small category and of the same brand, with the
+    R07-7 design (ratio scale, promotion-free items only).
 G4  The benefit contrasts on units (W1 same item, V1c adjacent switches, X1 same-item gift − combo) in paid units,
     next to the recorded quantity the W · V · X scripts keep.
 
 The counterfactual of an event does not change with the unit basis (free units exist only while the benefit runs),
 so G3 and D1 reuse the stored 08 event table and change the treated outcome only.
 
-Run: .venv/Scripts/python.exe tools/extra_experiments.py [g1] [g2] [g3] [g4] [d1] [d2] [d3] [d4]   (all when none is named)
+Run: .venv/Scripts/python.exe tools/extra_experiments.py [g1] [g2] [g3] [g4] [g5] [d1] [d2] [d3] [d4]   (all when none is named)
      writes data/processed/extra_experiments/*.parquet
 """
 
@@ -623,7 +625,8 @@ def d3_ranges(r, layer):
     pre = [(day + e * 7, day + (e + 1) * 7) for e in range(-4, 0)]
     if "true_end" in r:
         stop = r["true_end"] + 1
-        return pre + [(day, day + 7), (day + 7, stop), (stop, stop + 7), (stop + 7, stop + 14)]
+        after = [(stop, stop), (stop, stop)] if r.get("in_event_only") else [(stop, stop + 7), (stop + 7, stop + 14)]
+        return pre + [(day, day + 7), (day + 7, stop)] + after
     if layer == "A":
         return pre + [(day + e * 7, day + (e + 1) * 7) for e in range(4)]
     stop = r["end_day"] + 1
@@ -717,6 +720,16 @@ def d3(design):
         shorter.programs = dataclasses.replace(programs, events=short_events)
         short, audit_short = shorter.matches(arm_set=D3_ARMS, **rule)
         e_short = ce.estimate(panel, short, design.category)
+        # The same events with the clean window ending at the event's own end. The standard rule asks for 28 clean,
+        # observed days from the onset, which drops December onsets and narrows the control pool. Passing the layer-B
+        # checks with end_day − 28 makes the window [onset − 28, event end]; read inside the event only.
+        wide_events = [{**r, "true_end": r["end_day"], "true_duration": r["duration"], "in_event_only": True,
+                        "duration": 28, "gap_after": 28, "end_day": r["end_day"] - 28}
+                       for r in programs.events if r["arm"] in D3_ARMS and r["pure28"] and 7 <= r["duration"] <= 14]
+        wider = copy.copy(design)
+        wider.programs = dataclasses.replace(programs, events=wide_events)
+        wide, audit_wide = wider.matches(layer="B", arm_set=D3_ARMS, **rule)
+        e_wide = ce.estimate(panel, wide, design.category)
         long, _ = design.matches(arm_set=D3_ARMS, **rule)
         e_long = ce.estimate(panel, long, design.category)
         c_real, c_fake = control_values(cumulative, e_real, "B"), control_values(cumulative, e_fake, "B")
@@ -731,6 +744,8 @@ def d3(design):
             .with_columns(pl.col("short_used", "end_window_used").fill_null(0), arm=pl.col("arm").replace(ARM_NAMES)).sort("blocks", descending=True))
     show("D3-0 표본: 단일 유형 행사 묶음의 길이와 쓰인 행사 수", flow, "d3_sample")
     show("D3-0 7~14일 행사의 탈락 사유", audit_short.group_by("reason").len().sort("len", descending=True))
+    show("D3-0 7~14일 행사의 탈락 사유(무행사·관측 창을 행사 종료일까지로 줄였을 때)",
+         audit_wide.group_by("reason").len().sort("len", descending=True))
 
     # ---- (a) last week against the middle weeks
     def profile(effects, controls, label):
@@ -797,57 +812,82 @@ def d3(design):
     show("D3-3 종료 뒤 4주 효과 − 같은 상품의 가짜 개시 5~8주 차이(반사실 대비 %)", pl.DataFrame(after).sort("outcome", "events_paired", descending=[False, True]),
          "d3_after_net")
 
-    # ---- (b) short events against the first week(s) of month-long events of the same benefit and large category
+    # ---- (b) short events against the first week(s) of month-long events of the same large categories
     large = design.large_category
-    n_s, n_l = len(e_short.events), len(e_long.events)
-    dur_s = np.array([r["true_duration"] for r in e_short.events], float)
-    gap_after = np.array([r["gap_after"] for r in e_short.events])
-    first_s, whole_s, post_s = np.zeros((n_s, 8)), np.zeros((n_s, 8)), np.zeros((n_s, 8))
-    first_s[:, 4] = 1
-    whole_s[:, 4:6] = 1 / (dur_s / 7)[:, None]
-    post_s[:, 6:8] = .5
+    n_l = len(e_long.events)
     first_l, two_l = np.zeros((n_l, 8)), np.zeros((n_l, 8))
     first_l[:, 4] = 1
     two_l[:, 4:6] = .5
-    rows = []
-    for m, outcome in enumerate(OUTCOMES):
-        base_s1 = e_short.counterfactual[:, 4, m]
-        base_sw = e_short.counterfactual[:, 4:6, m].sum(axis=1) / (dur_s / 7)
-        base_sp = e_short.counterfactual[:, 6:8, m].sum(axis=1) / 2
-        base_l1 = e_long.counterfactual[:, 4, m]
-        base_l2 = e_long.counterfactual[:, 4:6, m].sum(axis=1) / 2
-        for arm, idx in by_arm(e_short.events).items():
-            idx = np.asarray(idx)
-            if len(idx) < D3_SHORT_MIN:
-                continue
-            cats = {large[e_short.events[k]["i"]] for k in idx}
-            same = np.array([k for k, r in enumerate(e_long.events) if arm in ("전체", r["arm"]) and large[r["i"]] in cats])
-            s1, d_s1 = combo(e_short, idx, first_s, base_s1, m)
-            sw, d_sw = combo(e_short, idx, whole_s, base_sw, m)
-            row = {"arm": ARM_NAMES.get(arm, arm), "outcome": outcome, "short_events": len(idx),
-                   "short_items": len({e_short.events[k]["i"] for k in idx}), "median_days": float(np.median(dur_s[idx])),
-                   "short_first_week_pct": s1, "s1_low": ci(d_s1)[0], "s1_high": ci(d_s1)[1],
-                   "short_per_week_pct": sw, "sw_low": ci(d_sw)[0], "sw_high": ci(d_sw)[1], "long_events": len(same)}
-            if len(same) >= D3_MIN:
-                l1, d_l1 = combo(e_long, same, first_l, base_l1, m)
-                l2, d_l2 = combo(e_long, same, two_l, base_l2, m)
-                row.update(long_first_week_pct=l1, l1_low=ci(d_l1)[0], l1_high=ci(d_l1)[1], long_two_weeks_pct=l2,
-                           first_week_gap_pp=s1 - l1, gap_low=ci(d_s1 - d_l1)[0], gap_high=ci(d_s1 - d_l1)[1],
-                           per_week_gap_pp=sw - l2, pw_low=ci(d_sw - d_l2)[0], pw_high=ci(d_sw - d_l2)[1])
-            quiet = idx[gap_after[idx] >= 14]
-            if len(quiet) >= D3_SHORT_MIN:
-                sp, d_sp = combo(e_short, quiet, post_s, base_sp, m)
-                row.update(after_events=len(quiet), after_two_weeks_pct=sp, after_low=ci(d_sp)[0], after_high=ci(d_sp)[1])
-            rows.append(row)
-    mix = pl.DataFrame([{"arm": ARM_NAMES[r["arm"]], "days": r["true_duration"], "gap_after": r["gap_after"]} for r in e_short.events])
-    show("D3-2 쓰인 7~14일 행사의 구성", mix.group_by("arm").agg(events=pl.len(), median_days=pl.col("days").median(),
-                                                          quiet_14_after=(pl.col("gap_after") >= 14).sum()).sort("events", descending=True))
-    if rows:
-        show("D3-2 7~14일 행사와 한 달 행사 첫 주(같은 대분류)의 주당 효과(%)", pl.DataFrame(rows).sort("outcome", "short_events", descending=[False, True]),
-             "d3_short_events")
-    else:
-        print()
-        print(f"## D3-2 7~14일 행사: 적격 {n_s}건이라 추정하지 않았다(기준 {D3_SHORT_MIN}건)")
+
+    def compare_short(e_s, title, name, after):
+        n_s = len(e_s.events)
+        dur_s = np.array([r["true_duration"] for r in e_s.events], float)
+        onset = np.array([(START + timedelta(days=r["day"])).month for r in e_s.events])
+        gap_after = np.array([r["gap_after"] for r in e_s.events])
+        first_s, whole_s, post_s = np.zeros((n_s, 8)), np.zeros((n_s, 8)), np.zeros((n_s, 8))
+        first_s[:, 4] = 1
+        whole_s[:, 4:6] = 1 / (dur_s / 7)[:, None]
+        post_s[:, 6:8] = .5
+        rows = []
+        for m, outcome in enumerate(OUTCOMES):
+            base_s1 = e_s.counterfactual[:, 4, m]
+            base_sw = e_s.counterfactual[:, 4:6, m].sum(axis=1) / (dur_s / 7)
+            base_sp = e_s.counterfactual[:, 6:8, m].sum(axis=1) / 2
+            base_l1 = e_long.counterfactual[:, 4, m]
+            base_l2 = e_long.counterfactual[:, 4:6, m].sum(axis=1) / 2
+            for arm, idx in by_arm(e_s.events).items():
+                idx = np.asarray(idx)
+                if len(idx) < D3_SHORT_MIN:
+                    continue
+                cats = {large[e_s.events[k]["i"]] for k in idx}
+                same = np.array([k for k, r in enumerate(e_long.events) if arm in ("전체", r["arm"]) and large[r["i"]] in cats])
+                s1, d_s1 = combo(e_s, idx, first_s, base_s1, m)
+                sw, d_sw = combo(e_s, idx, whole_s, base_sw, m)
+                row = {"arm": ARM_NAMES.get(arm, arm), "outcome": outcome, "short_events": len(idx),
+                       "short_items": len({e_s.events[k]["i"] for k in idx}), "median_days": float(np.median(dur_s[idx])),
+                       "december_onsets": int((onset[idx] == 12).sum()),
+                       "short_first_week_pct": s1, "s1_low": ci(d_s1)[0], "s1_high": ci(d_s1)[1],
+                       "short_per_week_pct": sw, "sw_low": ci(d_sw)[0], "sw_high": ci(d_sw)[1], "long_events": len(same)}
+                if len(same) >= D3_MIN:
+                    l1, d_l1 = combo(e_long, same, first_l, base_l1, m)
+                    l2, d_l2 = combo(e_long, same, two_l, base_l2, m)
+                    row.update(long_first_week_pct=l1, l1_low=ci(d_l1)[0], l1_high=ci(d_l1)[1], long_two_weeks_pct=l2,
+                               first_week_gap_pp=s1 - l1, gap_low=ci(d_s1 - d_l1)[0], gap_high=ci(d_s1 - d_l1)[1],
+                               per_week_gap_pp=sw - l2, pw_low=ci(d_sw - d_l2)[0], pw_high=ci(d_sw - d_l2)[1])
+                if arm == "전체":
+                    # month-long events re-weighted to the benefit mix of the short ones (by first-week baseline)
+                    mix, total, parts = {}, base_s1[idx].sum(), []
+                    for k in idx:
+                        mix[e_s.events[k]["arm"]] = mix.get(e_s.events[k]["arm"], 0.0) + base_s1[k] / total
+                    for a, w in mix.items():
+                        pool = np.array([k for k, r in enumerate(e_long.events) if r["arm"] == a and large[r["i"]] in cats])
+                        if len(pool) >= D3_MIN:
+                            parts.append((w, *combo(e_long, pool, first_l, base_l1, m)))
+                    covered = sum(p[0] for p in parts)
+                    if covered > .8:
+                        matched = sum(p[0] * p[1] for p in parts) / covered
+                        d_matched = sum(p[0] * p[2] for p in parts) / covered
+                        row.update(mix_matched_long_first_week_pct=matched, mix_covered_pct=100 * covered,
+                                   mix_matched_gap_pp=s1 - matched, mm_low=ci(d_s1 - d_matched)[0], mm_high=ci(d_s1 - d_matched)[1])
+                quiet = idx[gap_after[idx] >= 14]
+                if after and len(quiet) >= D3_SHORT_MIN:
+                    sp, d_sp = combo(e_s, quiet, post_s, base_sp, m)
+                    row.update(after_events=len(quiet), after_two_weeks_pct=sp, after_low=ci(d_sp)[0], after_high=ci(d_sp)[1])
+                rows.append(row)
+        mix = pl.DataFrame([{"arm": ARM_NAMES[r["arm"]], "days": r["true_duration"], "gap_after": r["gap_after"],
+                             "month": (START + timedelta(days=r["day"])).month} for r in e_s.events])
+        show(title + ": 쓰인 행사의 구성", mix.group_by("arm").agg(events=pl.len(), median_days=pl.col("days").median(),
+                                                            december=(pl.col("month") == 12).sum(),
+                                                            quiet_14_after=(pl.col("gap_after") >= 14).sum()).sort("events", descending=True))
+        if rows:
+            show(title + ": 한 달 행사 첫 주(같은 대분류)와의 주당 효과 비교(%)",
+                 pl.DataFrame(rows).sort("outcome", "short_events", descending=[False, True]), name)
+        else:
+            print()
+            print(f"## {title}: 적격 {n_s}건이라 추정하지 않았다(기준 {D3_SHORT_MIN}건)")
+
+    compare_short(e_short, "D3-2 7~14일 행사", "d3_short_events", after=True)
+    compare_short(e_wide, "D3-2b 7~14일 행사(창을 행사 종료일까지로 줄임)", "d3_short_events_wide", after=False)
 
 
 # ---------------------------------------------------------------- D4
@@ -967,11 +1007,75 @@ def g4(design):
     show("G4 유형 간 수량 대비: 기록 수량과 돈 낸 수량", wide, "g4_contrasts_by_basis")
 
 
+# ---------------------------------------------------------------- G5
+
+def g5(design):
+    """Does a promotion take sales from close substitutes? log(first 28 days ÷ 28 days before) of promotion-free
+    items inside a scope around the promoted item, minus the same for promotion-free items of the other middle
+    categories of its large category (tools/review_checks_07b.py R07-7; the first scope reproduces it)."""
+    b4 = (pl.read_csv(ROOT / "data/raw/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
+          .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6), name=pl.col("ITEM_NM"),
+                  small=pl.col("ITEM_SMDV_NM").str.strip_chars())
+          .group_by("item").agg(pl.col("name").drop_nulls().sort().first(), pl.col("small").drop_nulls().sort().first()))
+    info = {r["item"]: r for r in b4.iter_rows(named=True)}
+    codes = design.items["item"].to_list()
+    small = np.array([(info.get(c) or {}).get("small") or "" for c in codes])
+    names = [(info.get(c) or {}).get("name") or "" for c in codes]
+    brand = np.array([n.split(")")[0].strip() if ")" in n[:14] else "" for n in names])     # "농심)신라면" → 농심
+    matches, _ = design.matches(arm_set=PROXY_ARMS, control_scope="other_category", profile_matching=True)
+    units = np.nan_to_num(design.panel.values[:, :, 0])
+    cum = np.pad(units.cumsum(axis=1), ((0, 0), (1, 0)))
+    promo = np.pad(design.programs.any_promo.cumsum(axis=1), ((0, 0), (1, 0)))
+    missing = np.pad((~np.isfinite(design.panel.values).all(axis=2)).cumsum(axis=1), ((0, 0), (1, 0)))
+    middle, large = design.category, design.large_category
+    scopes = {"같은 중분류(R07-7)": lambda i: middle == middle[i],
+              "같은 소분류": lambda i: (middle == middle[i]) & (small == small[i]) & (small[i] != ""),
+              "같은 소분류, 다른 브랜드": lambda i: (middle == middle[i]) & (small == small[i]) & (small[i] != "") & (brand != brand[i]),
+              "같은 중분류, 같은 브랜드": lambda i: (middle == middle[i]) & (brand == brand[i]) & (brand[i] != "")}
+    by_day, rows = {}, []
+    for r in matches:
+        day, i = r["day"], r["i"]
+        if day not in by_day:
+            clean = ((promo[:, day + 28] - promo[:, day - 28]) == 0) & ((missing[:, day + 28] - missing[:, day - 28]) == 0)
+            by_day[day] = (clean, cum[:, day] - cum[:, day - 28], cum[:, day + 28] - cum[:, day])
+        clean, pre, post = by_day[day]
+        other = (large == large[i]) & (middle != middle[i]) & clean
+        if pre[other].sum() <= 0 or post[other].sum() <= 0:
+            continue
+        reference = np.log(post[other].sum() / pre[other].sum())
+        for scope, mask in scopes.items():
+            own = mask(i) & clean
+            own[i] = False
+            if pre[own].sum() <= 0 or post[own].sum() <= 0:
+                continue
+            rows.append({"scope": scope, "arm": r["arm"], "category": middle[i], "clean_items": int(own.sum()),
+                         "effect": float(np.log(post[own].sum() / pre[own].sum()) - reference)})
+    frame = pl.DataFrame(rows)
+    out = []
+    for (scope, arm), group in frame.group_by(["scope", "arm"], maintain_order=True):
+        effect = group["effect"].to_numpy()
+        cats, code = np.unique(group["category"].to_numpy(), return_inverse=True)
+        draws = []
+        for _ in range(999):                                   # resample middle categories
+            w = np.bincount(RNG.integers(0, len(cats), len(cats)), minlength=len(cats))[code]
+            if w.sum():
+                draws.append(np.average(effect, weights=w))
+        lo, hi = np.quantile(draws, [.025, .975])
+        out.append({"scope": scope, "arm": ARM_NAMES[arm], "events": len(effect), "categories": len(cats),
+                    "clean_items_median": float(group["clean_items"].median()),
+                    "mean_pct": float(100 * np.expm1(effect.mean())), "low_pct": float(100 * np.expm1(lo)),
+                    "high_pct": float(100 * np.expm1(hi)), "excludes_zero": bool(lo > 0 or hi < 0)})
+    order = {s: k for k, s in enumerate(scopes)}
+    table = pl.DataFrame(out).with_columns(o=pl.col("scope").replace_strict(order)).sort("o", "events", descending=[False, True]).drop("o")
+    print(f"브랜드 표기(이름 앞 ')')가 있는 상품 {int((brand != '').sum()):,}/{len(codes):,}, 소분류가 있는 상품 {int((small != '').sum()):,}")
+    show("G5 가까운 대체재의 판매 변화(무행사 상품만, 다른 중분류 무행사 상품 대비 %)", table, "g5_cannibalisation_scope", rows=80)
+
+
 def main():
-    known = ("g1", "g2", "g3", "g4", "d1", "d2", "d3", "d4")
+    known = ("g1", "g2", "g3", "g4", "g5", "d1", "d2", "d3", "d4")
     steps = [s for s in sys.argv[1:] if s in known] or list(known)
     events = load_events()
-    design = load_design() if {"g1", "g3", "g4", "d2", "d3", "d4"} & set(steps) else None
+    design = load_design() if {"g1", "g3", "g4", "g5", "d2", "d3", "d4"} & set(steps) else None
     bases = hist = None
     if {"g3", "d1", "d2"} & set(steps):
         totals, hist = receipts(events, refresh="--refresh" in sys.argv)
@@ -990,6 +1094,8 @@ def main():
         g2()
     if "g4" in steps:
         g4(design)
+    if "g5" in steps:
+        g5(design)
     if "d3" in steps:
         d3(design)
     if "d4" in steps:
