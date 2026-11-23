@@ -157,6 +157,7 @@ def _store(turn: _Turn, intent: str, parsed: dict, message: str) -> dict:
     worded = turn.compose == "always" or (turn.compose == "why" and intent in ("evidence", "test_plan"))
     answer = (_compose(turn, message, said) if worded else None) or _template(turn.results)
     answer["table"], answer["item"] = _table(compare, verdict), compare["item"]["name"]
+    answer["summary"] = _summary(compare, verdict)
     if intent == "evidence":
         answer["evidence"] = _evidence(turn.results["evidence"], verdict)
     extras = {}
@@ -285,6 +286,19 @@ def _template(results: dict) -> dict:
         lines.append("두 안을 구분하려면 혜택당 {{plan.required_rounds}}의 시험이 필요합니다(편의점 잡음 수준을 쓴 가정).")
     return {"conclusion": render(" ".join(lines), results)[0], "reasons": [], "fallback": True,
             "caveats": [*verdict["notes"], "금액은 예상 차이이며 이익 개선을 보장하지 않습니다."]}
+
+
+def _summary(compare: dict, verdict: dict) -> dict:
+    """The verdict card of the chat panel: the top two benefits, how sure the order is, and the gap's interval."""
+    arms, best, second = compare["arms"], verdict["best"], verdict["second"]
+    low, high = verdict.get("gap_low"), verdict.get("gap_high")
+    return {"certainty": verdict["certainty"], "best": verdict["best_name"], "second": verdict["second_name"],
+            "best_gain": format_value("gain", arms[best]["gain"]) if best else None,
+            "second_gain": format_value("gain", arms[second]["gain"]) if second else None,
+            "gap": format_value("gap", verdict["gap"]) if second else None,
+            "low": None if low is None else format_value("gap_low", low),
+            "high": None if high is None else format_value("gap_high", high),
+            "range": None if low is None else [low, verdict["gap"], high]}
 
 
 def _table(compare: dict, verdict: dict) -> list[dict]:
