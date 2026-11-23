@@ -54,6 +54,8 @@ def judge(compare: dict, limits: dict | None = None) -> dict:
                      "basis": "모델 재학습 기준"}
     profit = compare["profit_def"]
     notes = [f"협력사 분담률 {profit['share_source']}", f"원가 출처: {profit['cost_source']}"]
+    if profit.get("unit_basis") == "paid":
+        notes.append("예상 판매는 돈을 낸 수량입니다(증정분 제외)")
     if limits is None:
         notes.append("제약 미입력")
     elif limits["unchecked"]:

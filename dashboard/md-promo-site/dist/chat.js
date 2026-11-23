@@ -177,7 +177,13 @@ function chatRender(reply) {
     return chatSay("bot", element("p", reply.text), picks);
   }
   const answer = reply.answer;
-  const parts = [element("p", answer.conclusion), ...answer.reasons.map(text => element("p", text))];
+  const parts = [element("p", answer.conclusion, "chat-conclusion"), ...answer.reasons.map(text => element("p", text))];
+  if (reply.title) parts.unshift(element("p", reply.title, "chat-meta"));
+  for (const quote of answer.quotes ?? []) {
+    // A method question is answered with document sections quoted as written, and how the review says to read them now.
+    parts.push(element("p", quote.doc + " · " + quote.heading, "chat-meta"), element("div", quote.text + (quote.truncated ? " …" : ""), "chat-quote"));
+    for (const fix of quote.corrections) parts.push(element("p", "검토 뒤 고쳐 읽기: " + fix.now, "chat-fix"));
+  }
   const marks = row => {
     const holder = element("span");
     holder.append(...row.badges.map(label => badge(label, label === "가정" ? null : "warn")));
@@ -191,8 +197,32 @@ function chatRender(reply) {
     parts.push(chatTable(["혜택", "순위", "예상 판매", "증분 이익", "현재안 대비", "표시"],
       answer.table.map(row => [row.name + (row.current ? " (현재안)" : ""), row.rank ?? "—", row.units, row.gain, row.vs_current, marks(row)]), [1, 2, 3, 4]));
   }
+  if (answer.evidence) {
+    // An evidence question also gets this product's past events and the diagnosis of the top benefits.
+    if (answer.evidence.history.length) {
+      parts.push(element("p", "이 상품의 과거 분석 행사 (실제 효과 = 실제 판매 − 무행사 추정)", "chat-meta"),
+        chatTable(["개시일", "혜택", "실제 판매", "실제 효과", "예측 오차"],
+          answer.evidence.history.map(row => [row.start, row.name, row.units, row.effect, row.pred_error]), [2, 3, 4]));
+    } else parts.push(element("p", answer.evidence.note));
+    for (const line of answer.evidence.diagnosis) parts.push(element("p", line, "chat-meta"));
+  }
   parts.push(element("p", [...answer.caveats, "데이터 " + reply.data_version].join(" · "), "chat-notes"));
-  chatSay("bot", ...parts);
+  if (reply.turn_id != null) {
+    // Whether the answer helped is kept with the turn; unhelpful ones seed the next evaluation set.
+    const ask = element("div", null, "chat-chips");
+    for (const [label, helpful] of [["도움이 됐어요", true], ["아니에요", false]]) {
+      const button = element("button", label);
+      button.type = "button";
+      button.addEventListener("click", async () => {
+        const done = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ turn_id: reply.turn_id, helpful }) }).then(response => response.ok).catch(() => false);
+        ask.replaceChildren(element("span", done ? "기록했습니다." : "기록하지 못했습니다.", "chat-meta"));
+      });
+      ask.append(button);
+    }
+    parts.push(ask);
+  }
+  return chatSay("bot", ...parts);
 }
 
 async function chatServer(text) {
@@ -204,8 +234,19 @@ async function chatServer(text) {
     const reply = await response.json();
     waiting.remove();
     if (reply.conversation_id) chat.conversation = reply.conversation_id;
-    chatRender(reply);
+    const bubble = chatRender(reply);
+    for (const extra of reply.more ?? []) chatRender({ type: "answer", answer: extra.answer, title: extra.item, data_version: reply.data_version });
     if (reply.condition) chatApply(reply.condition);
+    if (reply.wording === "pending" && bubble) {
+      // The table is already on screen; the LLM wording replaces the template sentence when it arrives.
+      const later = await fetch("/api/wording", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ turn_id: reply.turn_id }) }).then(response => response.ok ? response.json() : null).catch(() => null);
+      const line = bubble.querySelector(".chat-conclusion");
+      if (later?.wording && line) {
+        line.textContent = later.wording.conclusion;
+        line.after(...later.wording.reasons.map(text => element("p", text)));
+      }
+    }
   } catch (error) {
     waiting.remove();
     chatSay("bot", element("p", "서버에 닿지 못했습니다. 잠시 뒤 다시 시도해 주세요."));
@@ -217,6 +258,7 @@ function chatSay(role, ...nodes) {
   bubble.append(...nodes);
   byId("chat-log").append(bubble);
   bubble.scrollIntoView({ block: "end" });
+  return bubble;
 }
 
 function chatTable(headers, rows, numeric) {
@@ -301,6 +343,7 @@ function chatStore(parsed) {
   const assumed = item.cost == null && unitPrice(item) ? Math.round(unitPrice(item) * .7) : null;
   const notes = ["원가 출처: " + (numberInput("unit-cost") === item.cost ? item.costSource : numberInput("unit-cost") === assumed ? "가정(정상가의 70%)" : "사용자 입력"),
     "협력사 분담률(가정): " + shareText(),
+    ...(model.meta.unit_basis === "paid" ? ["예상 판매는 돈을 낸 수량입니다(증정분 제외)"] : []),
     chat.limits.stock == null && chat.limits.budget == null ? "제약 미입력" : "제약: " + [chat.limits.stock != null ? "재고 " + amount(chat.limits.stock, "units") : null,
       chat.limits.budget != null ? "예산 " + won(chat.limits.budget) : null].filter(Boolean).join(", "),
     "금액은 예상 차이이며 이익 개선을 보장하지 않습니다."];
@@ -362,6 +405,8 @@ function initChat() {
     .chat-user{align-self:flex-end;background:var(--accent);color:#fff}.chat-bot{align-self:stretch;background:var(--surface);border:1px solid var(--line)}
     .chat-meta{font-size:12px;color:var(--muted)}.chat-notes{font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px}
     .chat-table{margin:6px 0;font-size:12px}.chat-table th,.chat-table td{padding:5px 6px;white-space:nowrap}
+    .chat-quote{white-space:pre-wrap;font-size:12px;border-left:3px solid var(--line);padding:4px 0 4px 10px;margin:4px 0;max-height:220px;overflow:auto}
+    .chat-fix{font-size:12px;color:var(--warn);background:var(--warn-soft);padding:4px 8px;border-radius:6px}
     .chat-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px;border-top:1px solid var(--line)}.chat-msg .chat-chips{padding:6px 0 0;border:0}
     .chat-chips button{padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
     .chat-form{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}.chat-form input{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}

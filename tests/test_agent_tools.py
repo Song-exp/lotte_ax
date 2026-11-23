@@ -63,6 +63,18 @@ def test_each_benefit_uses_its_own_default_share_until_one_is_given():
     assert tools.compare_benefits("000001", payload=type(old).from_dicts(old.model, old.analysis))["arms"]["gift_2p1"]["share_pct"] == 0
 
 
+def test_cost_and_benefit_use_the_recorded_quantity_when_units_are_paid_units():
+    p = one_item()
+    p.meta.update({"unit_basis": "paid", "goods_per_paid": {"gift_1p1": 1.25}})
+    out = tools.compare_benefits("000001", payload=p)
+    one, two = out["arms"]["gift_1p1"], out["arms"]["gift_2p1"]
+    # 200 paid units record 250 goods: benefit 250,000 − 110,000, cost 250 × 600, half of the benefit comes back.
+    assert (one["goods"], one["benefit"], one["profit"], one["gain"]) == (250, 140000, 30000, -10000)
+    assert math.isclose(one["breakeven_pct"], 100 * (40000 / (150 * 100) - 1)) and one["lift_pct"] == 100
+    assert (two["goods"], two["gain"]) == (150, 5000) and out["arms"]["none"]["goods"] == 100
+    assert out["profit_def"]["unit_basis"] == "paid"
+
+
 def test_ranking_keeps_only_supported_benefits_in_range():
     out = tools.compare_benefits("000001", current_plan="gift_1p1", payload=one_item())
     assert out["ranking"] == {"ranked": ["gift_2p1", "gift_nm", "gift_1p1"], "outside": ["disc_uncond"],

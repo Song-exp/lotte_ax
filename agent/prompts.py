@@ -2,7 +2,14 @@
 
 from agent.schema import ARMS, GIFT_KINDS
 
-VERSION = "2026-11-23.1"
+VERSION = "2026-11-23.3"
+
+SELECT_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["ids"],
+                 "properties": {"ids": {"type": "array", "items": {"type": "string"}}}}
+SELECT_SYSTEM = """당신은 질문에 답이 들어 있을 문서 단락을 고르는 사서입니다. 답을 쓰지 않습니다.
+sections의 각 줄은 "id | 문서 | 절 제목"입니다. 질문과 가장 관련 있는 절의 id를 관련 높은 순서로 최대 3개 고릅니다.
+맞는 절이 없으면 빈 목록을 냅니다. 목록에 없는 id를 만들지 않습니다.
+JSON 하나만 출력합니다: {"ids": [...]}"""
 INTENTS = ("compare", "change", "evidence", "test_plan", "proxy", "explain", "unsupported")
 TOPICS = ("broadcast", "installment", "beats_md", "portfolio", "returns", "other")
 # Flat patch field -> (condition group, field). None in the answer means "the user did not say it".
@@ -37,6 +44,7 @@ INTERPRET_SCHEMA = {
         "hs_gift_kind": _nullable("string", enum=list(GIFT_KINDS)),
         **{name: _nullable("number") for name in PATCH_FIELDS},
         "clear": {"type": "array", "items": {"type": "string", "enum": list(PATCH_FIELDS)}},
+        "more_items": {"type": "array", "items": {"type": "string"}},
     },
 }
 INTERPRET_SCHEMA["required"] = list(INTERPRET_SCHEMA["properties"])
@@ -64,12 +72,15 @@ topic (unsupported일 때만, 아니면 null)
 규칙
 - 사용자가 말하지 않은 값은 반드시 null입니다. 짐작해서 채우지 않습니다.
 - 상품 이름이나 코드가 나오면 item_query에 그대로 적습니다. 지금 보는 상품을 가리키면 null입니다.
+- 상품을 둘 이상 말하면 첫 상품은 item_query에, 나머지는 more_items에 넣습니다(최대 3개). 하나뿐이면 more_items는 빈 목록입니다.
 - 금액과 수량은 원, 개 단위의 숫자로 적습니다. "2천 개"는 2000, "50만 원"은 500000입니다.
 - 비율(supplier_share, hs_card_rate, hs_card_take_up, hs_company_share, hs_return_rate)은 0~1입니다. "30%"는 0.3입니다.
 - min_margin_pct와 *_lift_pct는 퍼센트 숫자입니다. "30%"는 30입니다.
 - 혜택 코드: none 무행사, disc_uncond 단품할인, disc_cond 조건부할인, gift_1p1 1+1, gift_2p1 2+1, gift_combo 콤보증정, gift_nm 기타 N+M
 - 홈쇼핑 가정(카드 할인, 사은품, 동시 제공 손익)을 물으면 mode는 homeshop이고 hs_ 항목을 씁니다.
   hs_gift_kind는 본품 추가면 extra_unit, 별도 사은품이면 separate_gift입니다.
+- recent는 직전 대화의 질문과 판정 요약(1순위, 2순위, 확실성)입니다. "아까 그 안", "두 번째 안으로" 같은 말은
+  여기서 찾아 current_plan이나 alternatives로 옮깁니다. recent에 없는 내용을 지어내지 않습니다.
 - 사용자가 조건을 없애 달라고 하면 그 항목 이름을 clear에 넣습니다.
 - experiment는 proxy일 때 물은 내용의 핵심어입니다. doc_query는 explain·evidence일 때 찾을 내용입니다."""
 

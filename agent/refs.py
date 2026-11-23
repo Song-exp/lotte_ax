@@ -7,7 +7,7 @@ import re
 from decimal import ROUND_HALF_UP, Decimal
 
 REF = re.compile(r"\{\{\s*([^{}\s]+)\s*\}\}")
-QTY = {"units", "p10", "p80", "p90", "stock_short", "vs_current_units", "did_baseline_units", "effect_units",
+QTY = {"units", "goods", "p10", "p80", "p90", "stock_short", "vs_current_units", "did_baseline_units", "effect_units",
        "low_units", "high_units", "rolling_pred_units", "w1", "w2", "w3", "w4", "stock"}
 MONEY = {"revenue", "benefit", "profit", "gain", "vs_current_gain", "budget_over", "gap", "gap_low", "gap_high",
          "gross", "benefit_cost", "delta", "budget", "effect", "low", "high"}

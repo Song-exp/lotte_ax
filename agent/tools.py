@@ -72,6 +72,7 @@ def _profit_inputs(payload: Payload, item: dict, unit_cost: float | None, suppli
         "formula": PROFIT_FORMULA, "price": price, "unit_cost": cost, "cost_source": cost_source,
         # No share given: each benefit uses its own default share. A given share applies to every benefit.
         "share_source": "유형별 기본값(가정)" if supplier_share is None else "모든 혜택에 사용자 입력값",
+        "unit_basis": payload.meta.get("unit_basis"),
         "supplier_share": supplier_share,
         # A1 stability numbers exist only for the payload cost and the default shares.
         "default_inputs": item["cost"] is not None and cost == item["cost"] and supplier_share is None,
@@ -91,13 +92,13 @@ def _rows(payload: Payload, item: dict, cost: float | None, given_share: float |
         units, revenue = row["units"], row["revenue"]
         share = 0.0 if arm == "none" else payload.default_share(arm) if given_share is None else given_share
         row["share_pct"] = 100 * share
-        row["benefit"] = 0.0 if arm == "none" else None if price is None else max(units * price - revenue, 0)
-        row["profit"] = None if cost is None else revenue - units * cost + share * (row["benefit"] or 0)
+        # Units are paid units. Cost and benefit use the recorded quantity = paid units × goods per paid unit.
+        goods = row["goods"] = units if arm == "none" else units * payload.goods_per_paid(arm)
+        row["benefit"] = 0.0 if arm == "none" else None if price is None else max(goods * price - revenue, 0)
+        row["profit"] = None if cost is None else revenue - goods * cost + share * (row["benefit"] or 0)
         row["gain"] = None if row["profit"] is None else row["profit"] - base_profit
         row["lift_pct"] = 100 * (units / base_units - 1) if base_units > 0 else None
-        per_unit = revenue / units if units > 0 else None
-        margin_unit = None if cost is None or per_unit is None else (
-            per_unit - cost + share * (0 if price is None else max(price - per_unit, 0)))
+        margin_unit = None if row["profit"] is None or not units > 0 else row["profit"] / units    # per paid unit
         row["breakeven_pct"] = None if (margin_unit is None or margin_unit <= 0 or base_units <= 0
                                         or arm == "none") else 100 * (base_profit / (margin_unit * base_units) - 1)
     return rows

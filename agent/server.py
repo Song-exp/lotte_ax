@@ -22,7 +22,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from agent import llm as llm_module
-from agent.orchestrator import run_turn
+from agent.orchestrator import run_turn, word_turn
 from agent.payload import DEFAULT_DIR, ROOT, load
 from agent.schema import ConditionError, new_condition, patched
 
@@ -45,7 +45,7 @@ TABLES = """
 create table if not exists conversations (id text primary key, user text not null, started_at real not null, condition text not null);
 create table if not exists turns (id integer primary key autoincrement, conversation_id text not null, at real not null,
     question text not null, kind text not null, intent text, condition text not null, data_version text not null,
-    answer text, verdict text, log text not null, seconds real not null);
+    answer text, verdict text, log text not null, seconds real not null, feedback integer);
 """
 
 
@@ -59,14 +59,44 @@ def read_env(path: Path) -> None:
             os.environ.setdefault(name.strip(), value.strip())
 
 
+class Limiter:
+    """At most `limit` events per `seconds` for each key, kept in memory (one process serves everyone)."""
+
+    def __init__(self, limit: int, seconds: float):
+        self.limit, self.seconds, self.events, self.lock = limit, seconds, {}, threading.Lock()
+
+    def _recent(self, key: str) -> list:
+        now = time.monotonic()
+        kept = self.events[key] = [at for at in self.events.get(key, ()) if now - at < self.seconds]
+        return kept
+
+    def blocked(self, key: str) -> bool:
+        with self.lock:
+            return len(self._recent(key)) >= self.limit
+
+    def add(self, key: str) -> bool:
+        """Records one event. False when the key was already at its limit (the event is not recorded)."""
+        with self.lock:
+            kept = self._recent(key)
+            if len(kept) >= self.limit:
+                return False
+            kept.append(time.monotonic())
+            return True
+
+
 class App:
-    def __init__(self, site: Path, database: Path, llm=None, invite_codes=(), secret: str = ""):
-        self.site, self.database, self.llm = Path(site), Path(database), llm
+    def __init__(self, site: Path, database: Path, llm=None, invite_codes=(), secret: str = "", compose: str = "always",
+                 chat_per_minute: int = 20, login_delay: float = 1.0):
+        self.site, self.database, self.llm, self.compose = Path(site), Path(database), llm, compose
+        # Five wrong codes from one address lock its logins for ten minutes; each user gets a per-minute chat allowance.
+        self.login_failures, self.chat_limit, self.login_delay = Limiter(5, 600), Limiter(chat_per_minute, 60), login_delay
         self.codes = {code.strip() for code in invite_codes if code.strip()}
         self.secret = (secret or uuid.uuid4().hex).encode("utf-8")
         self.lock = threading.Lock()
         with self.connect() as db:
             db.executescript(TABLES)
+            with contextlib.suppress(sqlite3.OperationalError):     # a record file from before the feedback column
+                db.execute("alter table turns add column feedback integer")
 
     @contextlib.contextmanager
     def connect(self):
@@ -93,6 +123,18 @@ class App:
         return user if session and hmac.compare_digest(session.value, self.cookie(user)) else None
 
     # --- chat ---
+    def history(self, conversation: str) -> list[dict]:
+        """The last two turns as labels only (question, intent, ranks, certainty): what "that one" can refer to."""
+        with self.connect() as db:
+            rows = db.execute("select question, intent, verdict from turns where conversation_id = ? order by id desc limit 2",
+                              (conversation,)).fetchall()
+        recent = []
+        for question, intent, verdict in reversed(rows):
+            verdict = json.loads(verdict) if verdict else None
+            recent.append({"question": question, "intent": intent, "best": verdict and verdict["best_name"],
+                           "second": verdict and verdict["second_name"], "certainty": verdict and verdict["certainty"]})
+        return recent
+
     def chat(self, user: str, body: dict) -> dict:
         message = str(body.get("message") or "").strip()
         if not message:
@@ -108,20 +150,51 @@ class App:
         # What the user changed on the screen since the last message takes effect before the question is read.
         condition = patched(condition, body.get("screen") or {}, source=SCREEN)
         started = time.time()
-        reply = run_turn(message, condition, self.llm, load(self.site))
+        reply = run_turn(message, condition, self.llm, load(self.site), self.history(conversation) if row else [], self.compose)
         seconds = time.time() - started
         log = reply.pop("log")
         with self.lock, self.connect() as db:
             db.execute("update conversations set condition = ? where id = ?",
                        (json.dumps(reply["condition"], ensure_ascii=False), conversation))
-            db.execute("insert into turns (conversation_id, at, question, kind, intent, condition, data_version, answer, verdict, log, seconds)"
+            turn_id = db.execute("insert into turns (conversation_id, at, question, kind, intent, condition, data_version, answer, verdict, log, seconds)"
                        " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                        (conversation, started, message, reply["type"], reply.get("intent"),
                         json.dumps(reply["condition"], ensure_ascii=False), reply["data_version"],
                         json.dumps(reply.get("answer"), ensure_ascii=False), json.dumps(reply.get("verdict"), ensure_ascii=False),
-                        json.dumps(log, ensure_ascii=False), seconds))
+                        json.dumps(log, ensure_ascii=False), seconds)).lastrowid
         reply.pop("verdict", None)
-        return {"conversation_id": conversation, **reply}
+        return {"conversation_id": conversation, "turn_id": turn_id, **reply}
+
+    def wording(self, user: str, body: dict) -> dict:
+        """The LLM wording for an answer that was first sent from the fixed template (COMPOSE=later)."""
+        turn_id = body.get("turn_id")
+        with self.connect() as db:
+            row = db.execute("select t.question, t.intent, t.condition, t.data_version, t.answer from turns t"
+                             " join conversations c on c.id = t.conversation_id where t.id = ? and c.user = ?",
+                             (turn_id, user)).fetchone()
+        if row is None:
+            raise ValueError("해당하는 답변이 없습니다")
+        payload = load(self.site)
+        if self.llm is None or row[3] != payload.data_version:      # the data changed since: the table shown is stale too
+            return {"wording": None}
+        wording = word_turn(row[0], json.loads(row[2]), row[1], self.llm, payload)
+        if wording:
+            with self.lock, self.connect() as db:
+                db.execute("update turns set answer = ? where id = ?",
+                           (json.dumps({**json.loads(row[4]), **wording}, ensure_ascii=False), turn_id))
+        return {"wording": wording}
+
+    def feedback(self, user: str, body: dict) -> dict:
+        """Whether an answer helped, kept with the turn so the unhelpful ones can seed the next evaluation set."""
+        helpful, turn_id = body.get("helpful"), body.get("turn_id")
+        if not isinstance(helpful, bool) or not isinstance(turn_id, int) or isinstance(turn_id, bool):
+            raise ValueError("turn_id와 helpful(true 또는 false)이 필요합니다")
+        with self.lock, self.connect() as db:
+            done = db.execute("update turns set feedback = ? where id = ? and conversation_id in"
+                              " (select id from conversations where user = ?)", (int(helpful), turn_id, user)).rowcount
+        if not done:
+            raise ValueError("해당하는 답변이 없습니다")
+        return {"ok": True}
 
     def meta(self) -> dict:
         return {"data_version": load(self.site).data_version, "llm": self.llm is not None,
@@ -143,7 +216,9 @@ def handler_for(app: App):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             if cookie:
-                self.send_header("Set-Cookie", f"session={cookie}; Path=/; HttpOnly; SameSite=Lax")
+                # Behind an HTTPS proxy or load balancer the cookie must never travel over plain HTTP.
+                secure = "; Secure" if self.headers.get("X-Forwarded-Proto", "").lower() == "https" else ""
+                self.send_header("Set-Cookie", f"session={cookie}; Path=/; HttpOnly; SameSite=Lax{secure}")
             self.end_headers()
             self.wfile.write(data)
 
@@ -177,18 +252,26 @@ def handler_for(app: App):
                     raise ValueError("JSON 객체가 아닙니다")
             except ValueError:
                 return self.send_json({"error": "JSON 형식이 아닙니다"}, HTTPStatus.BAD_REQUEST)
+            client = self.headers.get("X-Forwarded-For", "").split(",")[0].strip() or self.client_address[0]
             if path == "/api/login":
+                if app.login_failures.blocked(client):
+                    return self.send_json({"error": "로그인 시도가 많습니다. 10분 뒤 다시 시도해 주세요"}, HTTPStatus.TOO_MANY_REQUESTS)
                 user = app.user_for(str(body.get("code") or ""))
                 if user is None:
+                    app.login_failures.add(client)
+                    time.sleep(app.login_delay)
                     return self.send_json({"error": "코드를 확인해 주세요"}, HTTPStatus.UNAUTHORIZED)
                 return self.send_json({"ok": True}, cookie=app.cookie(user))
             user = app.user_of(self.headers.get("Cookie"))
             if user is None:
                 return self.send_json({"error": "로그인이 필요합니다"}, HTTPStatus.UNAUTHORIZED)
-            if path != "/api/chat":
+            action = {"/api/chat": app.chat, "/api/feedback": app.feedback, "/api/wording": app.wording}.get(path)
+            if action is None:
                 return self.send_json({"error": "없는 경로입니다"}, HTTPStatus.NOT_FOUND)
+            if path != "/api/feedback" and not app.chat_limit.add(user):      # both of these call the LLM
+                return self.send_json({"error": "질문이 많습니다. 잠시 뒤 다시 시도해 주세요"}, HTTPStatus.TOO_MANY_REQUESTS)
             try:
-                return self.send_json(app.chat(user, body))
+                return self.send_json(action(user, body))
             except (ConditionError, ValueError) as error:
                 return self.send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
             except Exception as error:      # a turn must never take the server down; the text is safe to show
@@ -213,7 +296,8 @@ def main() -> None:
         llm = None
         print(f"LLM 없이 시작합니다(채팅 창은 데모 방식으로 동작): {error}")
     app = App(Path(os.environ.get("PAYLOAD_DIR") or DEFAULT_DIR), Path(os.environ.get("CHAT_LOG") or ROOT / "agent" / "chat_log.sqlite"),
-              llm, os.environ.get("INVITE_CODES", "").split(","), os.environ.get("SESSION_SECRET", ""))
+              llm, os.environ.get("INVITE_CODES", "").split(","), os.environ.get("SESSION_SECRET", ""),
+              os.environ.get("COMPOSE", "").strip() or "always", int(os.environ.get("CHAT_PER_MINUTE") or 20))
     if not app.codes:
         print("INVITE_CODES가 없어 로그인 없이 엽니다. 외부에 공개하는 서버에서는 반드시 설정하세요.")
     print(f"http://{args.host}:{args.port}  (LLM: {getattr(llm, 'name', '없음')})")

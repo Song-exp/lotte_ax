@@ -3,6 +3,7 @@ LLM_MODEL and, for OpenAI-compatible endpoints, LLM_BASE_URL. `generate` returns
 
 import json
 import os
+import threading
 import urllib.error
 import urllib.request
 
@@ -59,22 +60,47 @@ def parse_json(text: str, schema: dict) -> dict:
         raise LLMError(f"JSON이 아닙니다: {error}") from error
 
 
-class OpenAICompatible:
+class _Adapter:
+    """Shared by the providers: an optional smaller model for the interpret step, and the last call's token use."""
+
+    def __init__(self, model: str, interpret_model: str | None):
+        self.model = model
+        self.step_models = {"interpret": interpret_model or model}
+        self._local = threading.local()        # one adapter serves several request threads
+
+    def model_for(self, step: str | None) -> str:
+        return self.step_models.get(step, self.model)
+
+    @property
+    def last_usage(self) -> dict | None:
+        return getattr(self._local, "usage", None)
+
+    def _used(self, tokens_in, tokens_out) -> None:
+        self._local.usage = {"input": tokens_in, "output": tokens_out}
+
+
+class OpenAICompatible(_Adapter):
     """Any endpoint that speaks the OpenAI chat-completions format (CLOVA Studio, Gemini, OpenAI, ...)."""
 
-    def __init__(self, base_url: str, api_key: str, model: str, timeout: float = TIMEOUT):
+    def __init__(self, base_url: str, api_key: str, model: str, timeout: float = TIMEOUT, interpret_model: str | None = None):
+        super().__init__(model, interpret_model)
         self.url = base_url.rstrip("/") + "/chat/completions"
-        self.api_key, self.model, self.timeout = api_key, model, timeout
+        self.api_key, self.timeout = api_key, timeout
         self.name = f"openai_compatible:{model}"
 
     def _post(self, body: dict) -> str:
         request = urllib.request.Request(self.url, data=json.dumps(body).encode("utf-8"), method="POST", headers={
             "Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"})
         with urllib.request.urlopen(request, timeout=self.timeout) as response:
-            return json.loads(response.read().decode("utf-8"))["choices"][0]["message"]["content"]
+            data = json.loads(response.read().decode("utf-8"))
+        usage = data.get("usage") or {}
+        self._used(usage.get("prompt_tokens"), usage.get("completion_tokens"))
+        return data["choices"][0]["message"]["content"]
 
-    def generate(self, system: str, user: str, schema: dict) -> dict:
-        body = {"model": self.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    def generate(self, system: str, user: str, schema: dict, step: str | None = None) -> dict:
+        self._used(None, None)
+        body = {"model": self.model_for(step),
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         structured = {"type": "json_schema", "json_schema": {"name": "answer", "schema": schema, "strict": True}}
         try:
             try:
@@ -90,36 +116,41 @@ class OpenAICompatible:
         return parse_json(text or "", schema)
 
 
-class Claude:
+class Claude(_Adapter):
     """Claude through the official SDK, with structured outputs. Thinking stays adaptive; effort bounds the latency."""
 
-    def __init__(self, api_key: str, model: str = CLAUDE_MODEL, timeout: float = TIMEOUT, effort: str = "low"):
+    def __init__(self, api_key: str, model: str = CLAUDE_MODEL, timeout: float = TIMEOUT, effort: str = "low",
+                 interpret_model: str | None = None):
+        super().__init__(model, interpret_model)
         try:
             import anthropic
         except ImportError as error:
             raise LLMError("anthropic 패키지가 없습니다: pip install -r agent/requirements.txt") from error
         self._anthropic = anthropic
         self.client = anthropic.Anthropic(api_key=api_key, timeout=timeout)
-        self.model, self.effort = model, effort
+        self.effort = effort
         self.name = f"anthropic:{model}"
 
-    def _create(self, system: str, user: str, output_config: dict):
+    def _create(self, model: str, system: str, user: str, output_config: dict):
         # Server-side fallback: if the model declines a request, the API re-runs it on a fallback model in the same call.
         return self.client.beta.messages.create(
-            model=self.model, max_tokens=16000, system=system, messages=[{"role": "user", "content": user}],
+            model=model, max_tokens=16000, system=system, messages=[{"role": "user", "content": user}],
             output_config=output_config, betas=["server-side-fallback-2026-07-01"], fallbacks="default")
 
-    def generate(self, system: str, user: str, schema: dict) -> dict:
+    def generate(self, system: str, user: str, schema: dict, step: str | None = None) -> dict:
+        self._used(None, None)
+        model = self.model_for(step)
         try:
             try:
-                response = self._create(system, user, {"effort": self.effort, "format": {"type": "json_schema", "schema": schema}})
+                response = self._create(model, system, user, {"effort": self.effort, "format": {"type": "json_schema", "schema": schema}})
             except self._anthropic.BadRequestError:
                 # The request was refused as written (for example a schema feature the API does not take):
                 # ask for JSON in the prompt and check it here instead.
                 hint = "\n\n다음 JSON Schema에 맞는 JSON 하나만 출력하세요.\n" + json.dumps(schema, ensure_ascii=False)
-                response = self._create(system, user + hint, {"effort": self.effort})
+                response = self._create(model, system, user + hint, {"effort": self.effort})
         except self._anthropic.APIError as error:
             raise LLMError(f"LLM 호출 실패: {error}") from error
+        self._used(response.usage.input_tokens, response.usage.output_tokens)
         if response.stop_reason != "end_turn":
             raise LLMError(f"LLM이 답을 끝내지 못했습니다: {response.stop_reason}")
         return parse_json(next(block.text for block in response.content if block.type == "text"), schema)
@@ -128,13 +159,14 @@ class Claude:
 def from_env(env=None):
     env = os.environ if env is None else env
     provider, key = env.get("LLM_PROVIDER", "").strip(), env.get("LLM_API_KEY", "").strip()
+    model, interpret = env.get("LLM_MODEL", "").strip(), env.get("LLM_MODEL_INTERPRET", "").strip() or None
     if not provider or not key:
         raise LLMError("LLM_PROVIDER와 LLM_API_KEY를 .env에 넣어 주세요 (.env.example 참고).")
     if provider == "anthropic":
-        return Claude(key, env.get("LLM_MODEL", "").strip() or CLAUDE_MODEL)
+        return Claude(key, model or CLAUDE_MODEL, interpret_model=interpret)
     if provider == "openai_compatible":
-        base, model = env.get("LLM_BASE_URL", "").strip(), env.get("LLM_MODEL", "").strip()
+        base = env.get("LLM_BASE_URL", "").strip()
         if not base or not model:
             raise LLMError("openai_compatible은 LLM_BASE_URL과 LLM_MODEL이 필요합니다.")
-        return OpenAICompatible(base, key, model)
+        return OpenAICompatible(base, key, model, interpret_model=interpret)
     raise LLMError(f"알 수 없는 LLM_PROVIDER: {provider} (anthropic 또는 openai_compatible)")

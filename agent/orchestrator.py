@@ -5,13 +5,15 @@ or when its wording fails the check, the turn still answers from the fixed templ
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 
-from agent import tools
+from agent import docs_index, tools
 from agent.llm import LLMError
 from agent.names import ARM_NAMES
 from agent.payload import Payload, load
-from agent.prompts import COMPOSE_SCHEMA, COMPOSE_SYSTEM, INTERPRET_SCHEMA, INTERPRET_SYSTEM, PATCH_FIELDS, VERSION
+from agent.prompts import (COMPOSE_SCHEMA, COMPOSE_SYSTEM, INTERPRET_SCHEMA, INTERPRET_SYSTEM, PATCH_FIELDS,
+                           SELECT_SCHEMA, SELECT_SYSTEM, VERSION)
 from agent.refs import format_value, render
 from agent.schema import ConditionError, new_condition, patched
 from agent.verify import LIMIT_NAMES, check_answer, judge
@@ -29,9 +31,11 @@ class _Turn:
     def __init__(self, payload: Payload, condition: dict, llm):
         self.payload, self.condition, self.llm = payload, condition, llm
         self.results, self.calls, self.problems, self.llm_calls = {}, [], [], 0
+        self.timings, self.tokens, self.compose = {}, {"input": 0, "output": 0}, "always"
 
     def call(self, name: str, function, **kwargs) -> dict:
         """A planned tool call, retried once if it breaks. Out-of-range and missing-input signals pass through."""
+        started = time.perf_counter()
         for attempt in (1, 2):
             try:
                 result = function(payload=self.payload, **kwargs)
@@ -43,25 +47,40 @@ class _Turn:
                     raise
         digest = hashlib.sha256(json.dumps(result, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:12]
         self.calls.append({"tool": function.__name__, "args": kwargs, "result_hash": digest})
+        self.timings["tools"] = self.timings.get("tools", 0.0) + time.perf_counter() - started
         self.results[name] = result
         return result
 
-    def ask(self, system: str, user: dict, schema: dict) -> dict:
+    def ask(self, step: str, system: str, user: dict, schema: dict) -> dict:
+        """One LLM call for `step` ("interpret" or "compose"), with its time and token use added to the turn log."""
         if self.llm is None:
             raise LLMError("LLM이 연결되지 않았습니다.")
         self.llm_calls += 1
-        return self.llm.generate(system, json.dumps(user, ensure_ascii=False), schema)
+        started = time.perf_counter()
+        try:
+            return self.llm.generate(system, json.dumps(user, ensure_ascii=False), schema, step=step)
+        finally:
+            self.timings[step] = self.timings.get(step, 0.0) + time.perf_counter() - started
+            usage = getattr(self.llm, "last_usage", None) or {}
+            for kind in self.tokens:
+                self.tokens[kind] += usage.get(kind) or 0
 
     def reply(self, kind: str, **body) -> dict:
         return {"type": kind, "condition": self.condition, "data_version": self.payload.data_version, **body,
                 "log": {"tool_calls": self.calls, "llm_calls": self.llm_calls, "problems": self.problems,
+                        "timings": {step: round(seconds, 3) for step, seconds in self.timings.items()}, "tokens": self.tokens,
                         "prompt_version": VERSION, "model": getattr(self.llm, "name", None)}}
 
 
-def run_turn(message: str, condition: dict | None = None, llm=None, payload: Payload | None = None) -> dict:
+def run_turn(message: str, condition: dict | None = None, llm=None, payload: Payload | None = None,
+             history=(), compose: str = "always") -> dict:
+    """`history` holds the last turns as {question, intent, best, second, certainty}: labels only, no numbers.
+    `compose` says when the LLM words the answer: "always", "why" (only for evidence and test-plan questions), "never"."""
     turn = _Turn(payload or load(), condition or new_condition(), llm)
+    turn.compose = compose
     try:
-        parsed = turn.ask(INTERPRET_SYSTEM, {"question": message, "condition": turn.condition}, INTERPRET_SCHEMA)
+        parsed = turn.ask("interpret", INTERPRET_SYSTEM, {"question": message, "condition": turn.condition,
+                                                          "recent": list(history)[-2:]}, INTERPRET_SCHEMA)
     except LLMError as error:
         turn.problems.append(str(error))
         return turn.reply("error", text="질문을 해석하지 못했습니다. 대시보드 화면에서 조건을 직접 고를 수 있습니다.")
@@ -75,8 +94,7 @@ def run_turn(message: str, condition: dict | None = None, llm=None, payload: Pay
         needs = f" 필요한 데이터: {entry['needs']}." if entry["needs"] else ""
         return turn.reply("answer", intent=intent, answer=_plain(entry["answer"] + needs))
     if intent == "explain":
-        return turn.reply("answer", intent=intent, answer=_plain(
-            "방법 설명에 쓰는 문서 검색은 아직 연결되지 않았습니다. 대시보드의 근거 메뉴(모델 검증, 대조군·진단)를 참고해 주세요."))
+        return _explain(turn, message, parsed)
     if intent == "proxy":
         cards = turn.call("proxy", tools.get_proxy_card, experiment=parsed["experiment"] or message)["cards"]
         text = " ".join(card["headline"] for card in cards) if cards else "해당하는 실험 카드를 찾지 못했습니다."
@@ -136,9 +154,64 @@ def _store(turn: _Turn, intent: str, parsed: dict, message: str) -> dict:
     if verdict["plan_test_lifts"] and (verdict["needs_plan_test"] or intent == "test_plan"):
         turn.call("plan", tools.plan_test, **dict(zip(("lift_a_pct", "lift_b_pct"), verdict["plan_test_lifts"].values())))
     said = re.findall(r"\d[\d,]*(?:\.\d+)?", message)
-    answer = _compose(turn, message, said) or _template(turn.results)
-    answer["table"] = _table(compare, verdict)
-    return turn.reply("answer", intent=intent, answer=answer, verdict=verdict)
+    worded = turn.compose == "always" or (turn.compose == "why" and intent in ("evidence", "test_plan"))
+    answer = (_compose(turn, message, said) if worded else None) or _template(turn.results)
+    answer["table"], answer["item"] = _table(compare, verdict), compare["item"]["name"]
+    if intent == "evidence":
+        answer["evidence"] = _evidence(turn.results["evidence"], verdict)
+    extras = {}
+    if turn.compose == "later" and turn.llm is not None:
+        extras["wording"] = "pending"           # the table goes out now; the client asks for the LLM wording next
+    if parsed.get("more_items"):
+        extras["more"] = _more(turn, parsed["more_items"])
+    return turn.reply("answer", intent=intent, answer=answer, verdict=verdict, **extras)
+
+
+def _more(turn: _Turn, queries: list[str]) -> list[dict]:
+    """Further products named in the same question, each compared on its own from the fixed template.
+    They start without constraints or cost inputs: those belong to the product they were given for."""
+    out = []
+    for query in queries[:3]:
+        sub = _Turn(turn.payload, patched(new_condition(), {"alternatives": turn.condition["alternatives"]}), None)
+        sub.compose = "never"
+        reply = _store(sub, "compare", {"item_query": query}, query)
+        text = "에 맞는 상품이 여러 개입니다. 하나씩 물어봐 주세요."
+        out.append({"item": reply["answer"]["item"] if "verdict" in reply else query,
+                    "answer": reply["answer"] if reply["type"] == "answer" else _plain(f"\"{query}\"{text}")})
+        turn.calls += sub.calls
+    return out
+
+
+def word_turn(message: str, condition: dict, intent: str, llm, payload: Payload | None = None) -> dict | None:
+    """The LLM wording for a store answer first sent from the fixed template (compose="later"), or None when it
+    cannot be worded. Everything is recomputed from the stored condition; nothing is taken from the client."""
+    turn = _Turn(payload or load(), condition, llm)
+    if condition["mode"] != "store" or not condition["item_id"]:
+        return None
+    reply = _store(turn, intent, {"item_query": None}, message)
+    answer = reply.get("answer") or {}
+    return None if answer.get("fallback", True) else {name: answer[name] for name in ("conclusion", "reasons", "caveats", "fallback")}
+
+
+def _explain(turn: _Turn, message: str, parsed: dict) -> dict:
+    """A method question: the LLM picks sections from the list of headings and the server quotes them as written."""
+    index = docs_index.load()
+    ids = None
+    try:
+        ids = turn.ask("select", SELECT_SYSTEM, {"question": message, "sections": index.catalog}, SELECT_SCHEMA)["ids"]
+    except LLMError as error:
+        turn.problems.append(str(error))
+    found = index.answer(parsed.get("doc_query") or message, ids)
+    turn.results["docs"] = {"sections": [quote["id"] for quote in found["quotes"]], "picked_by": found["picked_by"]}
+    if not found["quotes"]:
+        return turn.reply("answer", intent="explain", answer=_plain(
+            "관련 문서 단락을 찾지 못했습니다. 대시보드의 근거 메뉴(모델 검증, 대조군·진단)를 참고해 주세요."))
+    caveats = ["문서를 원문 그대로 옮겼습니다."]
+    if any(quote["corrections"] for quote in found["quotes"]):
+        caveats.append("일부 단락은 검토 뒤 고쳐 읽도록 된 곳입니다. 단락 아래의 고쳐 읽기를 따릅니다.")
+    answer = _plain("관련 문서 단락입니다.", caveats)
+    answer["quotes"] = found["quotes"]
+    return turn.reply("answer", intent="explain", answer=answer)
 
 
 def _keys(results: dict) -> dict:
@@ -158,6 +231,11 @@ def _keys(results: dict) -> dict:
             ("breakeven_pct", "손익분기 증가율")) if row.get(field) is not None})
     if results.get("plan", {}).get("required_rounds") is not None:
         keys["plan.required_rounds"] = "두 안을 구분하는 데 필요한 혜택당 회차 수(가정)"
+    for arm in verdict["ranked"][:2] if "evidence" in results else ():
+        row = results["evidence"]["types"].get(arm) or {}
+        keys.update({f"evidence.types.{arm}.{field}": f"{row['name']} {meaning}" for field, meaning in (
+            ("events", "유형의 학습 행사 수"), ("lift_units_pct", "유형 평균 수량 증가율"), ("wape_units", "유형의 검증 오차"))
+            if row.get(field) is not None})
     keys["baseline.units"], keys["baseline.revenue"] = "무행사 기준수요(28일 판매)", "무행사 기준 매출"
     return keys
 
@@ -170,7 +248,7 @@ def _compose(turn: _Turn, message: str, said: list[str]) -> dict | None:
         | {"excluded": {ARM_NAMES[arm]: why for arm, why in verdict["excluded"].items()}}}
     for _ in range(1 + MAX_REWRITES):
         try:
-            draft = turn.ask(COMPOSE_SYSTEM, brief, COMPOSE_SCHEMA)
+            draft = turn.ask("compose", COMPOSE_SYSTEM, brief, COMPOSE_SCHEMA)
         except LLMError as error:
             turn.problems.append(str(error))
             return None
@@ -216,6 +294,24 @@ def _table(compare: dict, verdict: dict) -> list[dict]:
              "range": "—" if row["p10"] is None else f"{format_value('units', row['p10'])} ~ {format_value('units', row['p90'])}",
              "gain": format_value("gain", row["gain"]), "vs_current": format_value("vs_current_gain", row["vs_current_gain"]),
              "badges": verdict["badges"].get(arm, [])} for arm, row in compare["arms"].items()]
+
+
+def _evidence(evidence: dict, verdict: dict) -> dict:
+    """What an evidence question is shown besides the comparison: this product's past events, and how the
+    estimates behind the two top benefits were diagnosed."""
+    history = [{"start": row["start"], "name": row["name"], "units": format_value("units", row["units"]),
+                "effect": format_value("effect_units", row["effect_units"]),
+                "pred_error": format_value("pred_error_pct", row["pred_error_pct"])} for row in evidence["history"]]
+    outcomes = {"units": "수량", "revenue": "순매출"}
+    diagnosis = []
+    for arm in verdict["ranked"][:2]:
+        row = evidence["types"].get(arm) or {}
+        labels = [f"{outcomes[outcome]} {entry['diagnosis_label']}" for outcome, entry in (row.get("diagnosis") or {}).items()
+                  if entry.get("diagnosis_label")]
+        if labels:
+            diagnosis.append(f"{row['name']} 유형 진단: " + ", ".join(labels))
+    note = None if history else "이 상품의 분석 행사가 없어, 같은 중분류·대분류 행사로 학습한 모델 값입니다."
+    return {"history": history, "diagnosis": diagnosis, "note": note}
 
 
 def _homeshop(turn: _Turn, intent: str) -> dict:
