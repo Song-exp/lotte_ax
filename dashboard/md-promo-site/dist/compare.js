@@ -55,13 +55,18 @@ function options(item) {
   const baseProfit = cost == null ? null : item.base[1] - item.base[0] * cost;
   for (const row of rows) {
     const share = row.arm === "none" ? 0 : supplierShare(row.arm);
-    row.benefit = row.arm === "none" ? 0 : price == null ? null : Math.max(row.units * price - row.revenue, 0);
-    row.profit = cost == null ? null : row.revenue - row.units * cost + share * (row.benefit ?? 0);
+    // Units are paid units. Cost and benefit use the recorded quantity = paid units × goods per paid unit of the
+    // benefit (the free units a pre-settled gift records are goods the retailer buys; 08 meta.goods_per_paid).
+    const goods = row.arm === "none" ? row.units : row.units * (model.meta.goods_per_paid?.[row.arm] ?? 1);
+    row.benefit = row.arm === "none" ? 0 : price == null ? null : Math.max(goods * price - row.revenue, 0);
+    row.profit = cost == null ? null : row.revenue - goods * cost + share * (row.benefit ?? 0);
     row.gain = row.profit == null ? null : row.profit - baseProfit;
     row.lift = item.base[0] > 0 ? 100 * (row.units / item.base[0] - 1) : null;
-    const perUnit = row.units > 0 ? row.revenue / row.units : null;
-    const marginUnit = cost == null || perUnit == null ? null
-      : perUnit - cost + share * (price == null ? 0 : Math.max(price - perUnit, 0));
+    // Stock a benefit takes at P80: paid units × units leaving the shelf per paid unit (free units included,
+    // also those a post-settled gift does not record in the POS; 08 meta.stock_per_paid).
+    row.stockNeed = row.p80 == null ? null
+      : row.p80 * (row.arm === "none" ? 1 : model.meta.stock_per_paid?.[row.arm] ?? 1);
+    const marginUnit = row.profit == null || !(row.units > 0) ? null : row.profit / row.units;   // profit per paid unit
     row.breakeven = marginUnit == null || marginUnit <= 0 || item.base[0] <= 0 || row.arm === "none"
       ? null : 100 * (baseProfit / (marginUnit * item.base[0]) - 1);
   }
@@ -116,13 +121,28 @@ function renderOptions(item, rows) {
       won(row.revenue), row.gain == null ? "원가 입력 필요" : wonSigned(row.gain),
       amount(row.units - current.units, "units", true),
       row.gain == null || current.gain == null ? "—" : wonSigned(row.gain - current.gain),
-      row.support == null ? badge("기준", null) : badge(...supportLabels[row.support]),
+      row.support == null ? badge("기준", null) : supportBadge(row),
       row.arm === "none" ? "—" : row.inRange ? badge("범위 안", "good") : badge("참고(외삽)", "warn"),
     ]), [1, 2, 3, 4, 5, 6]);
-  byId("options-note").textContent = rankingNote(item, rows) + " 증분 매출총이익 = 증분 매출 − 증분 수량 × 평소 원가 + 협력사 분담률 × 혜택액."
+  byId("options-note").textContent = rankingNote(item, rows) + " 예상 판매는 돈을 낸 수량입니다(증정분 제외)."
+    + " 증분 매출총이익 = 증분 매출 − 증분 수량(증정분 포함) × 평소 원가 + 협력사 분담률 × 혜택액."
     + " 원가 출처: " + (item.cost != null ? item.costSource : "미상 → 정상가의 70%로 가정")
     + ". 협력사 분담률: " + shareText() + ". 유형별 기본값은 사전정산 행사에서 잰 값(원가 인하액 ÷ 혜택액)이고, 사후정산 보전액은 자료에 없습니다."
-    + " 구간은 롤링 검증 잔차의 P10·P90입니다. 금액은 현재안 대비 예상 차이이며 이익 개선을 보장하지 않습니다.";
+    + " 구간은 롤링 검증 잔차의 P10·P90입니다. 금액은 현재안 대비 예상 차이이며 이익 개선을 보장하지 않습니다."
+    + sensitivityNote(model.arms);
+}
+
+function supportBadge(row) {
+  // "소수 상품에 민감": one item moves this benefit's overall lift by more than a fifth (07 influence check).
+  const [label, tone] = supportLabels[row.support];
+  return model.influence?.[row.arm]?.sensitive ? badge(label + " · 소수 상품에 민감", "warn") : badge(label, tone);
+}
+
+function sensitivityNote(arms) {
+  const few = arms.filter(arm => model.influence?.[arm]?.sensitive);
+  if (!few.length) return "";
+  return " " + few.map(arm => armNames[arm] + "(상위 5개 상품이 증분의 " + decimal.format(model.influence[arm].top5_share_pct) + "%)").join(", ")
+    + "의 유형 평균 효과는 소수 상품에 민감합니다.";
 }
 
 function rankingNote(item, rows) {
@@ -151,19 +171,53 @@ function rankingNote(item, rows) {
 function renderLimits(item, rows) {
   const stock = numberInput("stock");
   const budget = numberInput("budget");
-  table("limits-table", ["혜택", "P80 판매", "재고 부족량", "정상가 환산 혜택액", "예산 초과액", "예상 증가율", "손익분기 증가율", "판정"],
+  table("limits-table", ["혜택", "P80 재고 소요", "재고 부족량", "정상가 환산 혜택액", "예산 초과액", "예상 증가율", "손익분기 증가율", "판정"],
     rows.filter(row => row.arm !== "none").map(row => {
-      const short = stock == null ? null : Math.max(row.p80 - stock, 0);
+      const short = stock == null || row.stockNeed == null ? null : Math.max(row.stockNeed - stock, 0);
       const over = budget == null || row.benefit == null ? null : Math.max(row.benefit - budget, 0);
       const flags = [];
       if (short > 0) flags.push("재고");
       if (over > 0) flags.push("예산");
       if (row.breakeven == null || row.lift < row.breakeven) flags.push("손익");
-      return [armNames[row.arm], amount(row.p80, "units"), short == null ? "—" : amount(short, "units"),
+      return [armNames[row.arm], amount(row.stockNeed, "units"), short == null ? "—" : amount(short, "units"),
         row.benefit == null ? "—" : won(row.benefit), over == null ? "—" : won(over), percent(row.lift),
         row.breakeven == null ? "이익 불가" : percent(row.breakeven),
         flags.length ? badge(flags.join("·") + " 미충족", "warn") : badge("충족", "good")];
     }), [1, 2, 3, 4, 5, 6]);
+}
+
+function renderPace(item, rows) {
+  // Stock re-set of the running benefit (현재안) from what went out in its first k days, in stock units (free units
+  // included). blend = √(pre-onset forecast × pace forecast), stock = blend × P80 multiple (meta.pace_rule, 08).
+  const rule = model.meta.pace_rule;
+  const day = byId("pace-day").value;
+  const sold = numberInput("pace-sold");
+  const stock = numberInput("stock");
+  const row = rows.find(r => r.arm === view.plan);
+  const check = rule?.validation;
+  const tail = !check?.["0"] || !check?.[day] ? ""
+    : " 10~11월 행사 " + number.format(check[day].events) + "건 검증에서 과잉은 실제 소요의 " + decimal.format(check["0"].over_pct) + "% → "
+      + decimal.format(check[day].over_pct) + "%, 부족이 난 행사는 " + decimal.format(check["0"].short_events_pct) + "% → "
+      + decimal.format(check[day].short_events_pct) + "%였습니다.";
+  if (!rule || sold == null || view.plan === "none" || !(row?.units > 0)) {
+    byId("pace-table").replaceChildren();
+    byId("pace-note").textContent = !rule ? "" : "행사를 시작한 뒤에는 현재안을 그 혜택으로 두고 개시 뒤 " + rule.days.join("·")
+      + "일 동안 나간 수량(증정분 포함)을 넣으면 28일 재고 소요를 다시 잡습니다." + tail;
+    return;
+  }
+  const perPaid = model.meta.stock_per_paid?.[row.arm] ?? 1;
+  const share = rule.share[day][row.arm] ?? rule.share[day].pooled;
+  const pre = row.units * perPaid;
+  const pace = sold / share;
+  const blend = Math.sqrt(pre * pace);
+  const lines = [["개시 전 예측", pre, row.stockNeed],
+    [day + "일 판매 속도만", pace, null],
+    [day + "일 뒤 다시 잡은 값(사전 예측 × 속도의 기하평균)", blend * rule.multiple[day]["50"], blend * rule.multiple[day]["80"]]];
+  table("pace-table", [armNames[row.arm] + " (현재안)", "28일 재고 소요", "P80", "재고 부족량"],
+    lines.map(([label, middle, p80]) => [label, amount(middle, "units"), p80 == null ? "—" : amount(p80, "units"),
+      p80 == null || stock == null ? "—" : amount(Math.max(p80 - stock, 0), "units")]), [1, 2, 3]);
+  byId("pace-note").textContent = "개시 뒤 " + day + "일 동안 " + number.format(sold) + "개가 나갔습니다. 이 유형은 28일 수량의 "
+    + decimal.format(100 * share) + "%(중앙)가 이때까지 나갑니다. 속도만으로 잡으면 낮게 나오는 경향이 있어 사전 예측과 평균합니다." + tail;
 }
 
 function renderBasis(item) {
@@ -193,6 +247,7 @@ function renderCompare() {
   renderBaseline(item);
   renderOptions(item, rows);
   renderLimits(item, rows);
+  renderPace(item, rows);
   renderBasis(item);
 }
 
@@ -255,12 +310,13 @@ function initCompare() {
   byId("supplier-share").value = "";
   byId("item-category").addEventListener("change", renderItemOptions);
   byId("item-search").addEventListener("input", renderItemOptions);
-  for (const id of ["item-select", "current-plan", "stock", "budget", "unit-cost", "supplier-share"]) {
-    byId(id).addEventListener(id.endsWith("select") || id === "current-plan" ? "change" : "input", renderCompare);
+  for (const id of ["item-select", "current-plan", "pace-day", "stock", "budget", "unit-cost", "supplier-share", "pace-sold"]) {
+    byId(id).addEventListener(id.endsWith("select") || id === "current-plan" || id === "pace-day" ? "change" : "input", renderCompare);
   }
   for (const radio of document.querySelectorAll('input[name="mode"]')) {
     radio.addEventListener("change", event => setMode(event.target.value));
   }
+  byId("home-sensitivity").textContent = sensitivityNote(["pay", "gift_combo"]);
   // Home-shopping defaults come from the mapped convenience-store DiD lifts (still labelled as assumptions).
   const form = byId("scenario-form");
   const card = model.didLift.pay?.[0];

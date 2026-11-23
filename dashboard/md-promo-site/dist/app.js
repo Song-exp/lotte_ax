@@ -73,8 +73,10 @@ function badge(label, type) {
 function diagnostic(row) {
   if (!row) return badge("추정 없음");
   if (!row.supported) return badge("표본 부족", "warn");
-  if (row.recommendation_ready) return badge("진단 통과", "good");
-  return badge(row.diagnosis === "진단 미완료" ? "진단 미완료" : "보류 · " + row.diagnosis, "warn");
+  // 07 influence check: one item moves this benefit's overall lift by more than a fifth.
+  const few = row.axis === "전체" && data.influence?.[row.arm]?.sensitive ? " · 소수 상품에 민감" : "";
+  if (row.recommendation_ready) return badge("진단 통과" + few, few ? "warn" : "good");
+  return badge((row.diagnosis === "진단 미완료" ? "진단 미완료" : "보류 · " + row.diagnosis) + few, "warn");
 }
 
 function metricLabel(value) {
