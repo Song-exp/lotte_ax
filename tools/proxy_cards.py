@@ -5,6 +5,8 @@ from pathlib import Path
 
 import polars as pl
 
+from src.profit import SHARES, share_label
+
 ARM = {"gift_1p1": "1+1", "gift_2p1": "2+1", "disc_uncond": "단품할인", "disc_cond": "조건부할인", "pay": "결제할인 추가",
        "gift_combo": "콤보증정", "gift_nm": "기타 N+M", "subscription": "구독행사"}
 ORDER = list(ARM)
@@ -77,21 +79,29 @@ def build(root):
     card("P4", f"개시 후 3일 판매로 다시 예측하면 28일 판매 오차율이 {pc[0]['wape_pct']:.1f}%에서 {pc[2]['wape_pct']:.1f}%로 줄어든다.",
          ["예측 근거", "WAPE"], [[r["model"], f"{r['wape_pct']:.1f}%"] for r in pc], "10~11월 행사 320건.")
     base = units.filter(pl.col("experiment") == "E1–E3")
-    card("E1", "콤보증정(다른 상품 증정)은 수량 증가가 작고 구간에 0이 포함된다. 같은 상품 추가 증정(1+1·2+1)과 효과 규모가 다르다.",
+    lift_of = {r["arm"]: r for r in base.iter_rows(named=True)}
+    card("E1", f"콤보증정(다른 상품 증정)의 구매 상품은 수량이 {lift_of['gift_combo']['lift_pct']:+.0f}% 늘었다({_status(lift_of['gift_combo'])}). "
+               f"같은 상품을 더 주는 2+1({lift_of['gift_2p1']['lift_pct']:+.0f}%)·1+1({lift_of['gift_1p1']['lift_pct']:+.0f}%)보다 작다. 증정품으로 나간 상품은 처치에서 뺐다.",
          EFFECT_HEAD, _effect_rows(base.filter(pl.col("arm").is_in(["gift_combo", "gift_1p1", "gift_2p1"]))), "순판매수량, 첫 28일 행사당 평균.")
-    card("E2", "3+1 이상 등 기타 N+M은 행사 30건으로 구간이 넓지만 수량 증가가 확인된다.",
+    card("E2", f"기타 N+M은 행사 {lift_of['gift_nm']['events']}건이고 대부분 3+1이다. 구간이 넓지만 수량 증가가 확인된다.",
          EFFECT_HEAD, _effect_rows(base.filter(pl.col("arm").is_in(["gift_nm", "gift_2p1", "gift_1p1"]))), "순판매수량.")
-    card("E3", "구독행사는 판매가 소폭 줄었다. 조건부할인의 구간 할인은 번들 할인보다 증가율이 높다.",
+    card("E3", "구독행사는 판매 변화가 작다. 조건부할인의 구간 할인은 전부 아이스크림이라, 번들 할인과의 차이를 조건 유형의 효과로 읽을 수 없다.",
          EFFECT_HEAD, _effect_rows(pl.concat([base.filter(pl.col("arm") == "subscription"),
                                               units.filter(pl.col("experiment") == "E3", pl.col("supported"))])), "순판매수량.")
-    pr = t["profit"].filter(pl.col("axis") == "전체").sort("gross_profit_effect", descending=True)
-    card("E4", "행사원가를 넣으면 순위가 바뀐다. 단품할인은 매출 증분 대비 이익 증분이 작고 구간에 0이 포함된다.",
-         ["혜택", "행사", "증분 순매출", "증분 매출총이익", "95% 구간", "행사원가 중앙값"],
-         [[ARM[r["arm"]], f"{r['events']:,}", _won(r["revenue_effect"]), _won(r["gross_profit_effect"]), _ci(r, _won),
+    pr_all = t["profit"].filter(pl.col("axis") == "전체")
+    by_share = {(r["arm"], r["share_basis"]): r for r in pr_all.iter_rows(named=True)}
+    pr = pr_all.filter(pl.col("share_basis") == share_label(None)).sort("gross_profit_effect", descending=True)
+    card("E4", "평소 원가 기준의 증분 매출총이익이다. 협력사 분담률은 사전정산 행사에서 잰 유형별 값을 쓴다. 분담률에 따라 금액과 순위가 달라진다(표의 구간은 유형별 분담률 기준).",
+         ["혜택", "행사", "증분 순매출", "유형별 분담률", *[f"증분 매출총이익(분담 {share_label(s)})" for s in SHARES], "95% 구간", "평소 원가 중앙값"],
+         [[ARM[r["arm"]], f"{r['events']:,}", _won(r["revenue_effect"]), f"{r['supplier_share']:.0%}",
+           *[_won(by_share[(r["arm"], share_label(s))]["gross_profit_effect"]) for s in SHARES], _ci(r, _won),
            f"{r['median_cost']:,.0f}원"] for r in pr.iter_rows(named=True)],
-         "증분 매출총이익 = 증분 순매출 − 증분 수량(무료분 포함) × 행사원가. 사후정산 보전액은 원천에 없어 반영하지 않았다.")
-    card("E5", "같은 유형 안에서도 정산방식별 증가율이 다르다. 정산방식은 행사 설계와 함께 정해져 원인으로 해석하지 않는다.",
-         EFFECT_HEAD, _effect_rows(units.filter(pl.col("experiment") == "E5", pl.col("supported"))), "기술 분석. 순판매수량.")
+         "증분 매출총이익 = 증분 순매출 − 증분 수량 × 평소 원가 + 협력사 분담률 × 혜택액. 평소 원가는 기록된 최고 원가이고, 사전정산 등록만 있는 상품은 기록된 원가가 이미 인하된 값이라 정상가 × 같은 중분류의 원가율로 채운다. "
+         "혜택액은 수량 × 정상가 − 순매출이다. 유형별 분담률은 사전정산 행사의 원가 인하액 ÷ 혜택액이고, 사전정산 행사가 적은 혜택은 50%로 둔다. "
+         "사후정산 행사는 혜택이 POS 수량·매출에 없어 혜택액이 0에 가깝게 계산되고 분담률이 작용하지 않는다(보전액은 자료에 없다).")
+    card("E5", "정산방식별 수량 증가율의 차이는 기록 방식의 차이다. 사전정산 증정 행사는 증정분이 수량에 들어가고 사후정산은 들어가지 않는다. 순매출 증가율로 비교해야 한다.",
+         EFFECT_HEAD, _effect_rows(units.filter(pl.col("experiment") == "E5", pl.col("supported"))),
+         "기술 분석. 순판매수량(POS 매출수량). 정산방식은 행사 설계와 함께 정해져 원인으로 해석하지 않는다.")
     on = t["online_share"]
     card("E6", "온라인 연결 판매는 전체의 0.2%다. 1+1·2+1 행사 중 온라인 비중이 0.2~0.3%p 늘었다(기술).",
          ["혜택", "행사", "실험군 비중 전→중", "대조군 비중 전→중", "이중차분(%p)"],
@@ -114,7 +124,7 @@ def build(root):
          [[ARM[a], f"{tot[a]['lift_pct']:+.1f}%", f"{e9[a]['lift_pct']:+.1f}%", f"{e9[a]['effect']:+,.0f} ({_ci(e9[a])})"] for a in ORDER if a in e9])
     pr10 = {r["arm"]: r for r in t["per_receipt"].iter_rows(named=True)}
     e10 = {r["arm"]: r for r in units.filter(pl.col("experiment") == "E10").iter_rows(named=True)}
-    card("E10", "동반 상품 매출 총액은 늘지만, 영수증 1장당 동반 매출은 1+1(−14%)·단품할인(−7%)에서 줄었다. 행사로 늘어난 방문의 장바구니가 작았을 수 있다.",
+    card("E10", f"행사 상품이 든 영수증의 다른 상품 매출 합이다. 영수증 수와 함께 늘어나는 값이라 증분 교차판매가 아니다. 영수증 1장당으로는 1+1 {pr10['gift_1p1']['change_pct']:+.0f}%, 단품할인 {pr10['disc_uncond']['change_pct']:+.0f}%였다.",
          ["혜택", "동반 매출 증분", "95% 구간", "영수증당 동반 매출 변화"],
          [[ARM[a], _won(e10[a]["effect"]), _ci(e10[a], _won), f"{pr10[a]['change_pct']:+.1f}%"] for a in ORDER if a in e10],
          "영수증당 변화는 실제/반사실 비율의 점추정이다.")
@@ -131,7 +141,7 @@ def build(root):
          "두 부분은 서로 상쇄될 수 있어 합이 전체와 같지 않다.")
     card("R2", "같은 SKU의 행사 차수가 늘어도 2+1 효과는 비슷했다. 조건부할인은 세 번째 이상에서 증분이 작았다(탐색).",
          EFFECT_HEAD, _effect_rows(units.filter(pl.col("experiment") == "R2", pl.col("supported"))), "2025년 안의 차수. 1월 이전 행사는 보이지 않는다.")
-    card("R3", "같은 중분류의 다른 상품 판매에서 뚜렷한 잠식은 보이지 않았다. 기타 N+M은 오히려 늘었는데, 같은 중분류 동시 행사의 영향일 수 있다.",
+    card("R3", "같은 중분류의 다른 상품 판매에서 뚜렷한 잠식은 보이지 않았다. 이 합계에는 같은 날 시작한 다른 행사 상품이 들어 있어 참고용이다.",
          EFFECT_HEAD, _effect_rows(units.filter(pl.col("experiment") == "R3")), "같은 중분류 합계에서 행사 상품을 뺀 판매수량.")
     # Multiple-testing verdicts (tools/advanced_checks.py e3_fdr, docs/실험결과_기록.md 13.2)
     fdr_path = root / "data/processed/advanced_checks/e3_fdr.parquet"

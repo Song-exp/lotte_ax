@@ -8,6 +8,7 @@ from threadpoolctl import threadpool_limits
 
 from src.causal_experiment import HOLDOUT_STOP, OUTCOMES, START, TRAIN_STOP
 from src.causal_experiment_checks import _forecast_features
+from src.profit import benefit_value, incremental_profit, share_label, supplier_shares
 
 FIRST = slice(4, 8)  # four promo weeks in layer A bins
 
@@ -35,33 +36,48 @@ def _style(effects, idx):
     return "중분류" if len({effects.events[k]["category"] for k in idx}) >= 10 else "SKU"
 
 
-def profit_summary(effects, attrs, groups):
-    """E4: Δ매출총이익 = Δ순매출 − Δ순판매수량 × 행사원가, per event, same bootstrap as summarize."""
-    cost = dict(zip(attrs["id"], attrs["promo_cost"]))
+def profit_summary(effects, attrs, groups, regular, share=None):
+    """E4: Δ매출총이익 = Δ순매출 − Δ순판매수량 × 평소 원가 + 협력사 분담률 × 혜택액 (src/profit.py).
+
+    Per event, same bootstrap as summarize. `regular` is {item: regular unit cost}; events whose item has no cost
+    on record are left out, as before. The benefit value is the event's own (it is zero without the promotion).
+    `share` None takes the benefit's own supplier share; a number applies to every benefit.
+    """
+    promo_cost = dict(zip(attrs["id"], attrs["promo_cost"]))
+    basis, given = share_label(share), share
     rows = []
     for (arm, axis, context), idx in sorted(groups.items()):
-        idx = np.asarray([k for k in idx if cost.get(effects.events[k]["id"]) is not None])
+        share = float(supplier_shares([arm], given)[0])
+        idx = np.asarray([k for k in idx if promo_cost.get(effects.events[k]["id"]) is not None
+                          and regular.get(effects.events[k]["item"])])
         if not len(idx):
             continue
-        c = np.array([cost[effects.events[k]["id"]] for k in idx])
+        c = np.array([regular[effects.events[k]["item"]] for k in idx])
         treated = np.array([effects.events[k]["i"] for k in idx])
         n_t = len(np.unique(treated))
         n_c = len(np.unique(np.concatenate([effects.controls[k] for k in idx])))
         style = _style(effects, idx)
         point = effects.point[idx, FIRST].sum(axis=1)
         base = effects.counterfactual[idx, FIRST].sum(axis=1)
-        gain = point[:, 1] - c * point[:, 0]
+        actual = effects.actual[idx, FIRST].sum(axis=1)
+        price = np.nan_to_num(np.array([effects.events[k]["price"] for k in idx], float))
+        benefit = benefit_value(actual[:, 0], actual[:, 1], price)
+        gain = incremental_profit(point[:, 1], point[:, 0], c, benefit, share)
         supported = n_t >= 5 and n_c >= 5
         low = high = None
         if supported:
             boot = (effects.boot_category if style == "중분류" else effects.boot_sku)[idx][:, :, FIRST].sum(axis=2)
-            weights = (effects.draws_category if style == "중분류" else effects.draws_sku)[treated].sum(axis=0)
-            draws = (boot[:, :, 1] - c[:, None] * boot[:, :, 0]).sum(axis=0) / weights
+            weights = (effects.draws_category if style == "중분류" else effects.draws_sku)[treated]
+            draws = (boot[:, :, 1] - c[:, None] * boot[:, :, 0] + share * benefit[:, None] * weights).sum(axis=0) \
+                / weights.sum(axis=0)
             low, high = np.quantile(draws, [.025, .975]).tolist()
-        rows.append({"arm": arm, "axis": axis, "context": context, "events": len(idx), "treated_skus": n_t,
-                     "control_skus": n_c, "supported": supported,
+        rows.append({"arm": arm, "axis": axis, "context": context, "share_basis": basis, "supplier_share": share,
+                     "events": len(idx),
+                     "treated_skus": n_t, "control_skus": n_c, "supported": supported,
                      "units_effect": float(point[:, 0].mean()), "revenue_effect": float(point[:, 1].mean()),
                      "median_cost": float(np.median(c)),
+                     "median_promo_cost": float(np.median([promo_cost[effects.events[k]["id"]] for k in idx])),
+                     "benefit_value": float(benefit.mean()),
                      "gross_profit_effect": float(gain.mean()) if supported else None, "low": low, "high": high,
                      "baseline_gross_profit": float((base[:, 1] - c * base[:, 0]).mean())})
     return pl.DataFrame(rows)

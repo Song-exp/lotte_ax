@@ -17,6 +17,26 @@ function numberInput(id) {
   return byId(id).value === "" || !Number.isFinite(value) ? null : value;
 }
 
+function supplierShare(arm) {
+  // Empty input: the benefit's own share, measured on pre-settled events (config/supplier_shares.json).
+  // A typed value applies to every benefit.
+  const value = numberInput("supplier-share");
+  if (value != null) return Math.min(Math.max(value, 0), 100) / 100;
+  return model.meta.supplier_shares?.[arm] ?? model.meta.supplier_share_default ?? 0;
+}
+
+function defaultShare() {
+  // The single fallback share (%), for benefits without a measured share and for callers that need one number
+  // (tests/parity_js.mjs prefills the form with it).
+  return Math.round(100 * (model.meta.supplier_share ?? model.meta.supplier_share_default ?? 0));
+}
+
+function shareText() {
+  const value = numberInput("supplier-share");
+  if (value != null) return "모든 혜택에 입력값 " + decimal.format(Math.min(Math.max(value, 0), 100)) + "%";
+  return "유형별 기본값(" + model.arms.map(arm => armNames[arm] + " " + decimal.format(100 * supplierShare(arm)) + "%").join(", ") + ")";
+}
+
 function unitPrice(item) {
   return item.price ?? (item.base[0] > 0 ? item.base[1] / item.base[0] : null);
 }
@@ -29,17 +49,21 @@ function options(item) {
     // inRange: comparable past cases exist (propensity ≥ 2%, decision_checks A3); otherwise the value is an extrapolation.
     rows.push({ arm, units, revenue, p10, p80, p90, support, inRange: Boolean(item.range?.[k]) });
   });
+  // Profit = revenue − regular unit cost × units + supplier share × benefit value (src/profit.py).
   const cost = numberInput("unit-cost");
   const price = unitPrice(item);
   const baseProfit = cost == null ? null : item.base[1] - item.base[0] * cost;
   for (const row of rows) {
-    row.profit = cost == null ? null : row.revenue - row.units * cost;
+    const share = row.arm === "none" ? 0 : supplierShare(row.arm);
+    row.benefit = row.arm === "none" ? 0 : price == null ? null : Math.max(row.units * price - row.revenue, 0);
+    row.profit = cost == null ? null : row.revenue - row.units * cost + share * (row.benefit ?? 0);
     row.gain = row.profit == null ? null : row.profit - baseProfit;
-    row.benefit = price == null ? null : Math.max(row.units * price - row.revenue, 0);
     row.lift = item.base[0] > 0 ? 100 * (row.units / item.base[0] - 1) : null;
     const perUnit = row.units > 0 ? row.revenue / row.units : null;
-    row.breakeven = cost == null || perUnit == null || perUnit <= cost || item.base[0] <= 0 || row.arm === "none"
-      ? null : 100 * (baseProfit / ((perUnit - cost) * item.base[0]) - 1);
+    const marginUnit = cost == null || perUnit == null ? null
+      : perUnit - cost + share * (price == null ? 0 : Math.max(price - perUnit, 0));
+    row.breakeven = marginUnit == null || marginUnit <= 0 || item.base[0] <= 0 || row.arm === "none"
+      ? null : 100 * (baseProfit / (marginUnit * item.base[0]) - 1);
   }
   return rows;
 }
@@ -95,8 +119,10 @@ function renderOptions(item, rows) {
       row.support == null ? badge("기준", null) : badge(...supportLabels[row.support]),
       row.arm === "none" ? "—" : row.inRange ? badge("범위 안", "good") : badge("참고(외삽)", "warn"),
     ]), [1, 2, 3, 4, 5, 6]);
-  byId("options-note").textContent = rankingNote(item, rows) + " 원가 출처: " + (item.cost != null ? item.costSource : "미상 → 정상가의 70%로 가정")
-    + ". 구간은 롤링 검증 잔차의 P10·P90입니다. 금액은 현재안 대비 예상 차이이며 이익 개선을 보장하지 않습니다.";
+  byId("options-note").textContent = rankingNote(item, rows) + " 증분 매출총이익 = 증분 매출 − 증분 수량 × 평소 원가 + 협력사 분담률 × 혜택액."
+    + " 원가 출처: " + (item.cost != null ? item.costSource : "미상 → 정상가의 70%로 가정")
+    + ". 협력사 분담률: " + shareText() + ". 유형별 기본값은 사전정산 행사에서 잰 값(원가 인하액 ÷ 혜택액)이고, 사후정산 보전액은 자료에 없습니다."
+    + " 구간은 롤링 검증 잔차의 P10·P90입니다. 금액은 현재안 대비 예상 차이이며 이익 개선을 보장하지 않습니다.";
 }
 
 function rankingNote(item, rows) {
@@ -110,13 +136,14 @@ function rankingNote(item, rows) {
   const [top, next] = ranked;
   let text = "비교 가능 범위 안 1순위 " + armNames[top.arm] + " (" + wonSigned(top.gain) + "), 2순위 " + armNames[next.arm]
     + ", 차이 " + wonSigned(top.gain - next.gain) + ".";
-  const d = item.decision;  // [best, second, P(best), gap low, gap high, candidates] at the default unit cost
-  if (d && d[0] === top.arm && d[1] === next.arm && numberInput("unit-cost") === item.cost) {
+  const d = item.decision;  // [best, second, P(best), gap low, gap high, candidates] at the default unit cost and share
+  if (d && d[0] === top.arm && d[1] === next.arm && numberInput("unit-cost") === item.cost
+      && numberInput("supplier-share") == null) {
     text += " 재학습 100회 중 1순위 유지 " + decimal.format(100 * d[2]) + "%, 1·2순위 차이 95% 구간 " + wonSigned(d[3]) + " ~ " + wonSigned(d[4])
       + (d[3] <= 0 ? " → 차이 불확실, 두 안을 함께 검토하세요." : ".")
-      + " (모델 재학습 기준이며, 계층적 축소로 계산하면 더 불확실하게 나옵니다.)";
+      + " (모델 재학습 기준입니다. 계층적 축소로 계산하면 1순위가 달라지는 상품이 있습니다.)";
   } else {
-    text += " (안정성 수치는 기본 원가로 계산한 순위에만 있어 표시하지 않습니다.)";
+    text += " (안정성 수치는 기본 원가·기본 분담률로 계산한 순위에만 있어 표시하지 않습니다.)";
   }
   return text + tail;
 }
@@ -225,9 +252,10 @@ function initCompare() {
   const categories = [...new Set(model.items.map(item => item.category))].sort((a, b) => a.localeCompare(b, "ko"));
   setOptions(byId("item-category"), [["전체", "전체 중분류"], ...categories.map(c => [c, c])], "전체");
   setOptions(byId("current-plan"), [["none", "무행사"], ...model.arms.map(arm => [arm, armNames[arm]])], "none");
+  byId("supplier-share").value = "";
   byId("item-category").addEventListener("change", renderItemOptions);
   byId("item-search").addEventListener("input", renderItemOptions);
-  for (const id of ["item-select", "current-plan", "stock", "budget", "unit-cost"]) {
+  for (const id of ["item-select", "current-plan", "stock", "budget", "unit-cost", "supplier-share"]) {
     byId(id).addEventListener(id.endsWith("select") || id === "current-plan" ? "change" : "input", renderCompare);
   }
   for (const radio of document.querySelectorAll('input[name="mode"]')) {

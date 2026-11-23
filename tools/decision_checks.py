@@ -1,5 +1,8 @@
 """Checks the agent's recommendation claims need before it can say "A beats B for this product".
 
+Profit everywhere here = Δrevenue − regular cost × Δunits + supplier share × benefit value (src/profit.py);
+A1 and A4 use the default share, A5 sweeps it.
+
 A1 uncertainty of the A − B contrast: refit stage 2 on resampled events; P(best arm stays best), gap interval.
 A2 validation of swapped-benefit predictions: same SKU, consecutive events with different benefits.
 A3 overlap: propensity of each benefit given onset features; flag product × benefit outside common support.
@@ -21,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.causal_model import DASHBOARD_ARMS, Effect, month_start  # noqa: E402
+from src.profit import ARM_SHARES, DEFAULT_SHARE, SHARES, benefit_value, incremental_profit, share_label, supplier_shares  # noqa: E402
 from src.proxy_experiments import ARM_NAMES  # noqa: E402
 
 DATA = ROOT / "data/processed/causal_model"
@@ -31,10 +35,36 @@ SUPPORT_MIN = .02      # ponytail: fixed propensity floor (also the A4 clip); a 
 P_FEATURES = ["log_price", "log_base", "trend", "log_stores", "month", "festival", "rivals", "order"]
 
 
-def increments(frame, lift, base_units, base_revenue, cost):
-    """Incremental gross profit and units of a benefit, given its (units, revenue) lift."""
+def increments(frame, lift, base_units, base_revenue, cost, price, share=None):
+    """Incremental gross profit and units of a benefit, given its (units, revenue) lift (definition: src/profit.py).
+    `share` None takes each benefit's own supplier share."""
     du, dr = base_units * lift[:, 0], base_revenue * lift[:, 1]
-    return dr - du * cost, du
+    return incremental_profit(dr, du, cost, benefit_value(base_units + du, base_revenue + dr, price),
+                              supplier_shares(frame["arm"].to_list(), share)), du
+
+
+def scenario_price(scen):
+    """Regular unit price of a December item: the price on record, else its no-promotion revenue per unit.
+    Same rule as the dashboard (compare.js unitPrice). Four in ten items have no price on record; a zero there
+    would drop their benefit value, and with it the supplier share, from the profit."""
+    price = scen.select(pl.coalesce(pl.col("price").cast(pl.Float64),
+                                    pl.when(pl.col("base_units") > 0).then(pl.col("base_revenue") / pl.col("base_units"))))
+    return np.nan_to_num(price.to_series().to_numpy())
+
+
+def policy_arrays(test, lift, share=None):
+    """Model profit of every benefit and the observed profit of the benefit that ran, same definition for all."""
+    cost, bu, br = (test[k].to_numpy()[:, None] for k in ("regular_cost", "pre28_units", "pre28_revenue"))
+    price = np.exp(test["log_price"].to_numpy())
+    price = np.nan_to_num(np.where(np.isfinite(price), price, br[:, 0] / np.maximum(bu[:, 0], 1e-9)))
+    spend_a = benefit_value(bu * (1 + lift[:, :, 0]), br * (1 + lift[:, :, 1]), price[:, None])
+    mhat = incremental_profit(br * lift[:, :, 1], bu * lift[:, :, 0], cost, spend_a,
+                              supplier_shares(sorted(DASHBOARD_ARMS), share)[None, :])
+    spend_obs = benefit_value(test["actual_units"].to_numpy(), test["actual_revenue"].to_numpy(), price)
+    y = incremental_profit((test["actual_revenue"] - test["cf_revenue"]).to_numpy(),
+                           (test["actual_units"] - test["cf_units"]).to_numpy(), cost[:, 0], spend_obs,
+                           supplier_shares(test["arm"].to_list(), share))
+    return mhat, y, spend_a, spend_obs
 
 
 def log_label(frame, o="units"):
@@ -51,13 +81,14 @@ def a1(events, scen, flags, b=100):
     n_items = scen["i"].n_unique()
     assert scen.height == n_items * len(arms)
     bu, br, c = (scen[k].to_numpy() for k in ("base_units", "base_revenue", "unit_cost"))
+    price = scenario_price(scen)
     support = scen.select("i", "arm").join(flags.select("i", "arm", "in_support"), on=["i", "arm"], how="left")[
         "in_support"].fill_null(False).to_numpy().reshape(n_items, len(arms))
     # Same candidate set as the dashboard: comparable cases (A3) AND the 08 evidence badge "모델 예측".
     support &= (scen["support"] == "모델 예측").to_numpy().reshape(n_items, len(arms))
 
     def profit(model):
-        p, _ = increments(scen, model.predict(scen)[MODEL], bu, br, c)
+        p, _ = increments(scen, model.predict(scen)[MODEL], bu, br, c, price)
         return p.reshape(n_items, len(arms))
 
     point = profit(Effect(train))
@@ -174,7 +205,7 @@ def a3(events, scen):
 def policy_frame(events, events_prop, months=range(6, 12)):
     """Test events (6~11월, cost known) and the (units, revenue) lift of every benefit from the month's model."""
     arms = sorted(DASHBOARD_ARMS)
-    ev = events.filter(pl.col("arm").is_in(DASHBOARD_ARMS), pl.col("promo_cost").is_not_null(), pl.col("promo_cost") > 0)
+    ev = events.filter(pl.col("arm").is_in(DASHBOARD_ARMS), pl.col("regular_cost").is_not_null(), pl.col("regular_cost") > 0)
     ev = ev.join(events_prop, on="id")
     tests, lifts, types = [], [], []
     for m in months:
@@ -192,13 +223,10 @@ def policy_frame(events, events_prop, months=range(6, 12)):
 def a4(events, events_prop, frame=None):
     arms = sorted(DASHBOARD_ARMS)
     test, lift, tlift = frame or policy_frame(events, events_prop)
-    cost, bu, br = (test[k].to_numpy()[:, None] for k in ("promo_cost", "pre28_units", "pre28_revenue"))
-    mhat = br * lift[:, :, 1] - bu * lift[:, :, 0] * cost
-    units_hat = bu * lift[:, :, 0]
-    type_hat = br * tlift[:, :, 1] - bu * tlift[:, :, 0] * cost
+    mhat, y_obs, _, _ = policy_arrays(test, lift)
+    units_hat = test["pre28_units"].to_numpy()[:, None] * lift[:, :, 0]
+    type_hat = policy_arrays(test, tlift)[0]
     a = np.array([arms.index(v) for v in test["arm"]])
-    cost = test["promo_cost"].to_numpy()
-    y_obs = (test["actual_revenue"] - test["cf_revenue"]).to_numpy() - (test["actual_units"] - test["cf_units"]).to_numpy() * cost
     p_all = test.select([f"p_{x}" for x in arms]).to_numpy()
     p = np.clip(p_all[np.arange(len(a)), a], SUPPORT_MIN, 1)
     n = len(a)
@@ -246,15 +274,10 @@ def a5(events, events_prop, frame, b=500):
     arms = sorted(DASHBOARD_ARMS)
     test, lift, _ = frame
     n = test.height
-    cost, bu, br = (test[k].to_numpy()[:, None] for k in ("promo_cost", "pre28_units", "pre28_revenue"))
-    price = np.exp(test["log_price"].to_numpy())[:, None]
-    units_a, rev_a = bu * (1 + lift[:, :, 0]), br * (1 + lift[:, :, 1])
-    spend_a = np.maximum(units_a * price - rev_a, 0)                       # discount + free units at regular price
-    base_hat = br * lift[:, :, 1] - bu * lift[:, :, 0] * cost
+    cost, bu, br = (test[k].to_numpy()[:, None] for k in ("regular_cost", "pre28_units", "pre28_revenue"))
+    base_hat, y_base, spend_a, spend_obs = policy_arrays(test, lift, share=0.0)     # regular cost, no supplier share yet
     a = np.array([arms.index(v) for v in test["arm"]])
     rows = np.arange(n)
-    y_base = ((test["actual_revenue"] - test["cf_revenue"]) - (test["actual_units"] - test["cf_units"]) * test["promo_cost"]).to_numpy()
-    spend_obs = np.maximum(test["actual_units"].to_numpy() * price[:, 0] - test["actual_revenue"].to_numpy(), 0)
     after = (pl.read_parquet(ROOT / "data/processed/causal_experiment/after_effects.parquet")
              .filter(pl.col("axis") == "전체", pl.col("period") == "after_28"))
     lift_after = {(r["arm"], r["outcome"]): r["lift_pct"] / 100 for r in after.iter_rows(named=True)}
@@ -266,10 +289,12 @@ def a5(events, events_prop, frame, b=500):
     budget = spend_obs.sum()
     boots = [RNG.integers(0, n, n) for _ in range(b)]
     out = []
-    for share in (0.0, 0.3, 0.5):
+    for share in SHARES:
+        share_a = supplier_shares(arms, share)[None, :]
+        share_obs = supplier_shares(test["arm"].to_list(), share)
         for with_after in (False, True):
-            mhat = base_hat + share * spend_a + (after_a if with_after else 0)
-            y = y_base + share * spend_obs + (after_a[rows, a] if with_after else 0)
+            mhat = base_hat + share_a * spend_a + (after_a if with_after else 0)
+            y = y_base + share_obs * spend_obs + (after_a[rows, a] if with_after else 0)
 
             def dr(choice, idx):
                 hit = choice[idx] == a[idx]
@@ -289,17 +314,17 @@ def a5(events, events_prop, frame, b=500):
             md = np.array([y[i].mean() for i in boots])
             policies = {"전부 2+1": np.full(n, arms.index("gift_2p1")), "모델(범위 안)": choose(0.0),
                         "모델(범위 안, 예산 = MD 총 혜택액)": choose(lam)}
-            out.append({"supplier_share": share, "after_effect": with_after, "policy": "실제 MD 선택",
+            out.append({"share_basis": share_label(share), "supplier_share": share, "after_effect": with_after, "policy": "실제 MD 선택",
                         "value_won": float(y.mean()), "vs_md_won": 0.0, "vs_md_low": 0.0, "vs_md_high": 0.0,
                         "spend_vs_md_pct": 100.0, "share_1p1_pct": 100 * float(np.mean(a == arms.index("gift_1p1")))})
             for name, c in policies.items():
                 diff = np.array([dr(c, i) for i in boots]) - md
-                out.append({"supplier_share": share, "after_effect": with_after, "policy": name,
+                out.append({"share_basis": share_label(share), "supplier_share": share, "after_effect": with_after, "policy": name,
                             "value_won": float(dr(c, rows)), "vs_md_won": float(dr(c, rows) - y.mean()),
                             "vs_md_low": float(np.percentile(diff, 2.5)), "vs_md_high": float(np.percentile(diff, 97.5)),
                             "spend_vs_md_pct": 100 * float(spend_a[rows, c].sum() / budget),
                             "share_1p1_pct": 100 * float(np.mean(c == arms.index("gift_1p1")))})
-    return pl.DataFrame(out)
+    return pl.DataFrame(out, schema_overrides={"supplier_share": pl.Float64})
 
 
 def main():
@@ -317,7 +342,8 @@ def main():
     for name, frame in files.items():
         frame.write_parquet(OUT / f"{name}.parquet")
     (OUT / "meta.json").write_text(json.dumps({"model": MODEL, "a2_persistence": persistence, "a4": meta4,
-                                               "support_min": SUPPORT_MIN},
+                                               "support_min": SUPPORT_MIN, "supplier_shares": ARM_SHARES,
+                                               "supplier_share_default": DEFAULT_SHARE},
                                               ensure_ascii=False, indent=1), encoding="utf-8")
     with pl.Config(tbl_rows=40, tbl_cols=16, tbl_width_chars=230, float_precision=3, fmt_str_lengths=60):
         for name in ("a1_overall", "a1_by_best", "a2_swap_validation", "a3_support", "a4_policy_value", "a5_policy_objective"):

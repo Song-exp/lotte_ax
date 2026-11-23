@@ -1,0 +1,43 @@
+{
+ "default": 0.5,
+ "arms": {
+  "disc_cond": 0.86,
+  "disc_uncond": 0.63,
+  "gift_1p1": 0.43,
+  "gift_2p1": 0.89
+ },
+ "method": "사전정산 행사에서 Σ(평소 원가 − 행사원가) × 판매 수량 ÷ Σ 혜택액. 사전정산 행사가 30건 미만인 혜택은 default를 쓴다. 사후정산 보전액은 자료에 없다.",
+ "measured_on": "2026-11-23",
+ "detail": {
+  "disc_cond": {
+   "pre_settled_events": 63,
+   "share": 0.86,
+   "event_ratio_median": 0.814,
+   "regular_cost_filled_pct": 12.7
+  },
+  "disc_uncond": {
+   "pre_settled_events": 174,
+   "share": 0.626,
+   "event_ratio_median": 0.611,
+   "regular_cost_filled_pct": 70.7
+  },
+  "gift_1p1": {
+   "pre_settled_events": 92,
+   "share": 0.429,
+   "event_ratio_median": 0.506,
+   "regular_cost_filled_pct": 81.5
+  },
+  "gift_2p1": {
+   "pre_settled_events": 431,
+   "share": 0.893,
+   "event_ratio_median": 0.919,
+   "regular_cost_filled_pct": 77.0
+  },
+  "gift_nm": {
+   "pre_settled_events": 3,
+   "share": 0.884,
+   "event_ratio_median": 0.829,
+   "regular_cost_filled_pct": 0.0
+  }
+ }
+}

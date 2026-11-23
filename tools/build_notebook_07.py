@@ -35,6 +35,7 @@ from src.proxy_experiments import (ARM_NAMES, PROXY_ARMS, build_design, category
 from src.proxy_estimates import (axis_groups, category_groups, error_decomposition, event_forecasts,
                                  horizon_experiment, interval_experiment, new_item_experiment, online_share,
                                  pace_experiment, profit_summary, ratio_summary)
+from src.profit import SHARES, regular_costs
 
 def note(text):
     display(Markdown("**계산 메모**　" + text))
@@ -98,16 +99,24 @@ note(f"축은 개시 시점에 알 수 있는 값이다. 경쟁 강도 경계는
 for key in ("E3", "E5", "E11", "E12", "R2"):
     table(axes.filter(pl.col("experiment") == key, pl.col("outcome") == "units", pl.col("supported"))
           .select("arm", "axis", "context", "events", "treated_skus", "effect", "low", "high", "lift_pct").sort("arm", "context"))"""),
-("md", "## 4. 실제 행사원가 기준 증분 이익 (E4)"),
-("py", """profit = pl.concat([
-    profit_summary(full, attrs, grouped_indices(full.events)).with_columns(pl.lit("E4").alias("experiment")),
+("md", "## 4. 평소 원가 기준 증분 이익 (E4)"),
+("py", """regular, regular_source = regular_costs(root, promo)
+profit = pl.concat([
+    *(profit_summary(full, attrs, grouped_indices(full.events), regular, share).with_columns(pl.lit("E4").alias("experiment"))
+      for share in SHARES),
     profit_summary(full, attrs, axis_groups(full, attrs, "settle", "정산방식(기술)",
-                                            arms=["gift_2p1", "gift_1p1", "disc_cond"])).with_columns(pl.lit("E4").alias("experiment")),
+                                            arms=["gift_2p1", "gift_1p1", "disc_cond"]), regular).with_columns(pl.lit("E4").alias("experiment")),
 ])
-note("행사별 B5 행사원가 중앙값을 단위 원가로 썼다. 증분 매출총이익 = 증분 순매출 − 증분 순판매수량(무료 증정분 포함) × 행사원가. 사후정산 보전액은 원천에 없어 반영하지 않았다.")
-table(profit.filter(pl.col("axis") == "전체").select("arm", "events", "units_effect", "revenue_effect", "median_cost",
-                                                     "gross_profit_effect", "low", "high").sort("gross_profit_effect", descending=True))
-table(profit.filter(pl.col("axis") != "전체").select("arm", "context", "events", "revenue_effect", "gross_profit_effect", "low", "high"))"""),
+note("증분 매출총이익 = 증분 순매출 − 증분 순판매수량 × 평소 원가 + 협력사 분담률 × 혜택액. 평소 원가는 A7 원가나 사후정산 등록의 원가가 있는 상품은 기록된 최고 원가이고, 사전정산 등록만 있는 상품은 기록된 원가가 이미 인하된 값이라 정상가 × 같은 중분류의 원가율로 채운다. 혜택액은 정상가로 환산한 할인·무료 증정분이다. 협력사 분담률은 사전정산 행사에서 잰 유형별 값(config/supplier_shares.json)을 기본으로 쓰고, 일괄 0%·50%를 함께 냈다.")
+table(pl.DataFrame({"cost_source": [regular_source.get(r["item"], "미상") for r in full.events], "arm": [r["arm"] for r in full.events]})
+      .group_by("cost_source").agg(events=pl.len()).sort("events", descending=True))
+profit_whole = profit.filter(pl.col("axis") == "전체")
+table(profit_whole.pivot(on="share_basis", index=["arm", "events", "revenue_effect", "benefit_value", "median_cost", "median_promo_cost"],
+                  values="gross_profit_effect").sort("arm"))
+note("유형별 분담률에서의 증분 매출총이익과 95% 구간이다.")
+table(profit_whole.filter(pl.col("share_basis") == "유형별").select("arm", "events", "supplier_share", "units_effect", "revenue_effect",
+                                                                 "gross_profit_effect", "low", "high").sort("gross_profit_effect", descending=True))
+table(profit.filter(pl.col("axis") != "전체").select("arm", "context", "events", "supplier_share", "revenue_effect", "benefit_value", "gross_profit_effect", "low", "high"))"""),
 ("md", "## 5. 같은 행사를 다른 결과로 보기 (E6 · E7 · E8 · E9 · E10 · R3)"),
 ("py", """weekend = np.array([(START + timedelta(days=d)).weekday() >= 5 for d in range(panel.values.shape[1])])
 panel_results = []
