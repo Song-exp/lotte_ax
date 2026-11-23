@@ -14,8 +14,8 @@ from agent.verify import judge
 def run_engine(cases):
     node = shutil.which("node")
     if node is None:
-        import pytest
-        pytest.skip("node is not installed")
+        import unittest
+        raise unittest.SkipTest("node is not installed")
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "cases.json"
         path.write_text(json.dumps(cases, ensure_ascii=False), encoding="utf-8")

@@ -1,4 +1,6 @@
 """Whole turns with a scripted LLM: what the code decides must not depend on how the LLM words things."""
+import json
+
 from agent.llm import LLMError, conform, parse_json
 from agent.orchestrator import run_turn
 from agent.prompts import INTERPRET_SCHEMA
@@ -11,10 +13,11 @@ class Scripted:
     name = "scripted"
 
     def __init__(self, *answers):
-        self.answers, self.seen = list(answers), []
+        self.answers, self.seen, self.steps = list(answers), [], []
 
-    def generate(self, system, user, schema):
+    def generate(self, system, user, schema, step=None):
         self.seen.append(user)
+        self.steps.append(step)
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
@@ -23,7 +26,7 @@ class Scripted:
 
 def read(intent="compare", **fields):
     blank = dict.fromkeys(INTERPRET_SCHEMA["properties"])
-    return {**blank, "clear": [], "intent": intent, **fields}
+    return {**blank, "clear": [], "more_items": [], "intent": intent, **fields}
 
 
 GOOD = {"conclusion": "범위 안 1순위는 2+1이고 2순위와의 예상 이익 차이는 {{verdict.gap}}입니다. 차이는 불확실합니다.",
@@ -111,6 +114,41 @@ def test_payload_is_reread_when_its_files_change_and_survives_a_half_written_fil
         assert load(folder) is second
         write(130.0, 4_000_000_000)
         assert load(folder).items["000001"]["base"][0] == 130
+
+
+def test_recent_turns_reach_the_reader_as_labels_and_steps_are_timed():
+    history = [{"question": "초코 쿠키 혜택 뭐로 할까?", "intent": "compare", "best": "2+1", "second": "기타 N+M", "certainty": "차이 불확실"}]
+    llm = Scripted(read("change", current_plan="gift_nm"), GOOD)
+    llm.last_usage = {"input": 100, "output": 20}
+    condition = patched(new_condition(), {"item_id": "000001"})
+    out = run_turn("아까 그 두 번째 안을 현재안으로 해줘", condition, llm, one_item(), history=history)
+    assert json.loads(llm.seen[0])["recent"] == history and llm.steps == ["interpret", "compose"]
+    assert out["condition"]["current_plan"] == "gift_nm" and out["answer"]["table"][6]["current"]
+    assert out["log"]["tokens"] == {"input": 200, "output": 40} and set(out["log"]["timings"]) == {"interpret", "tools", "compose"}
+
+
+def test_compose_setting_decides_when_the_llm_words_the_answer():
+    p, condition = one_item(), patched(new_condition(), {"item_id": "000001"})
+    never = run_turn("비교", condition, Scripted(read()), p, compose="never")
+    assert never["answer"]["fallback"] and never["log"]["llm_calls"] == 1 and "compose" not in never["log"]["timings"]
+    assert run_turn("비교", condition, Scripted(read()), p, compose="why")["log"]["llm_calls"] == 1
+    why = run_turn("왜 그래?", condition, Scripted(read("evidence"), GOOD), p, compose="why")
+    assert why["log"]["llm_calls"] == 2 and not why["answer"]["fallback"]
+
+
+def test_evidence_question_shows_past_events_and_diagnosis():
+    p, condition = one_item(), patched(new_condition(), {"item_id": "000001"})
+    p.analysis["pretrend_sensitivity"] = [{"arm": "gift_2p1", "outcome": "revenue", "breakdown_Mbar": .7, "sensitive": True}]
+    llm = Scripted(read("evidence"), LLMError("off"))
+    out = run_turn("왜 2+1이 더 나아?", condition, llm, p)
+    assert out["answer"]["evidence"]["history"] == [
+        {"start": "2025-03-01", "name": "2+1", "units": "150개", "effect": "+50개", "pred_error": "-6.7%"}]
+    assert out["answer"]["evidence"]["diagnosis"] == ["2+1 유형 진단: 순매출 민감도 취약"] and out["answer"]["evidence"]["note"] is None
+    assert "evidence.types.gift_2p1.events" in llm.seen[1] and "1453" not in llm.seen[1]
+    plain = run_turn("비교", condition, Scripted(read(), LLMError("off")), p)
+    assert "evidence" not in plain["answer"]
+    p.model["history"].clear()
+    assert "분석 행사가 없어" in run_turn("왜?", condition, Scripted(read("evidence"), LLMError("off")), p)["answer"]["evidence"]["note"]
 
 
 def test_missing_ambiguous_and_unknown_items():

@@ -18,14 +18,14 @@ from tests.test_agent_tools import one_item
 class Site:
     """A running server over a one-item site. `call` returns (status, JSON or text, Set-Cookie)."""
 
-    def __init__(self, llm=None, codes=()):
+    def __init__(self, llm=None, codes=(), **settings):
         self.folder = tempfile.TemporaryDirectory()
         root, source = Path(self.folder.name), one_item()
         (root / "model-data.js").write_text(MODEL_PREFIX + json.dumps(source.model, ensure_ascii=False) + ";\n", encoding="utf-8")
         (root / "analysis-data.js").write_text(ANALYSIS_PREFIX + json.dumps(source.analysis, ensure_ascii=False) + ";\n", encoding="utf-8")
         (root / "index.html").write_text("<h1>dashboard</h1>", encoding="utf-8")
         self.database = root / "log.sqlite"
-        self.app = App(root, self.database, llm, codes, "test-secret")
+        self.app = App(root, self.database, llm, codes, "test-secret", login_delay=0, **settings)
         self.server = serve(self.app, port=0)
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -59,10 +59,18 @@ def test_open_server_answers_a_turn_and_keeps_the_record():
         second = site.call("/api/chat", {"message": "재고 160개면?", "conversation_id": first["conversation_id"]})[1]
         assert second["conversation_id"] == first["conversation_id"] and second["condition"]["constraints"]["stock"] == 160
         assert "제약 위반(재고)" in second["answer"]["table"][4]["badges"]
+        # The second question is read with the first turn in view: its question and verdict labels, no numbers.
+        recent = json.loads(site.app.llm.seen[2])["recent"]
+        assert recent == [{"question": "초코 쿠키 혜택 뭐로 할까?", "intent": "compare", "best": "2+1", "second": "기타 N+M",
+                           "certainty": "차이 불확실"}]
+        assert site.call("/api/feedback", {"turn_id": first["turn_id"], "helpful": False})[1] == {"ok": True}
+        assert site.call("/api/feedback", {"turn_id": 999, "helpful": True})[0] == 400
+        assert site.call("/api/feedback", {"turn_id": first["turn_id"], "helpful": "no"})[0] == 400
         with contextlib.closing(sqlite3.connect(site.database)) as db:
-            rows = db.execute("select question, kind, data_version, log from turns order by id").fetchall()
+            rows = db.execute("select question, kind, data_version, log, feedback from turns order by id").fetchall()
         assert [row[0] for row in rows] == ["초코 쿠키 혜택 뭐로 할까?", "재고 160개면?"] and rows[0][2] == meta["data_version"]
-        assert json.loads(rows[0][3])["tool_calls"][0]["tool"] == "find_item"
+        assert json.loads(rows[0][3])["tool_calls"][0]["tool"] == "find_item" and "timings" in json.loads(rows[0][3])
+        assert [row[4] for row in rows] == [0, None]
     finally:
         site.close()
 
@@ -89,7 +97,11 @@ def test_login_is_required_when_invite_codes_are_set():
         assert site.call("/api/login", {"code": "wrong"})[0] == 401
         status, _, cookie = site.call("/api/login", {"code": "md-two"})
         session = cookie.split(";")[0]
-        assert status == 200 and "HttpOnly" in cookie
+        assert status == 200 and "HttpOnly" in cookie and "Secure" not in cookie
+        request = urllib.request.Request(site.url + "/api/login", data=b'{"code": "md-two"}', method="POST",
+                                         headers={"X-Forwarded-Proto": "https"})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            assert "; Secure" in response.headers.get("Set-Cookie")       # behind an HTTPS proxy
         assert site.call("/index.html", cookie=session)[1] == "<h1>dashboard</h1>"
         assert site.call("/api/meta", cookie=session)[1]["login"] and not site.call("/api/meta", cookie=session)[1]["llm"]
         assert site.call("/api/meta", cookie=session[:-3] + "abc")[0] == 401

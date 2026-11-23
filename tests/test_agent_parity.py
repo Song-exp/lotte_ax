@@ -15,16 +15,16 @@ FIELDS = (("units", "units"), ("revenue", "revenue"), ("benefit", "benefit"), ("
 HOMESHOP = (("orders", "orders"), ("gross", "gross"), ("benefitCost", "benefit_cost"), ("delta", "delta"), ("margin", "margin_pct"))
 
 
-def run_dashboard(cases):
+def run_dashboard(cases, dist=DEFAULT_DIR):
     node = shutil.which("node")
     if node is None:
-        import pytest
-        pytest.skip("node is not installed")
+        import unittest
+        raise unittest.SkipTest("node is not installed")
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "cases.json"
         path.write_text(json.dumps(cases), encoding="utf-8")
         script = Path(__file__).with_name("parity_js.mjs")
-        done = subprocess.run([node, str(script), str(DEFAULT_DIR), str(path)], capture_output=True, encoding="utf-8", check=True)
+        done = subprocess.run([node, str(script), str(dist), str(path)], capture_output=True, encoding="utf-8", check=True)
     return json.loads(done.stdout)
 
 
@@ -70,3 +70,28 @@ def test_store_and_homeshop_numbers_match_the_dashboard():
             for theirs, ours in HOMESHOP:
                 assert same(row[theirs], mine[ours]), (case, row["name"], theirs, row[theirs], mine[ours])
             assert [blockers[name] for name in row["blockers"]] == mine["violations"], (case, row["name"])
+
+
+def test_paid_unit_basis_matches_the_dashboard():
+    """With goods per paid unit above 1 (free units recorded as goods), cost and benefit use the recorded quantity."""
+    from agent.payload import MODEL_PREFIX, Payload
+    source = load()
+    with tempfile.TemporaryDirectory() as folder:
+        site = Path(folder)
+        model = json.loads(json.dumps(source.model))
+        model["meta"].update({"unit_basis": "paid", "goods_per_paid": {"gift_1p1": 1.24, "gift_2p1": 1.05, "gift_nm": 1.01}})
+        (site / "model-data.js").write_text(MODEL_PREFIX + json.dumps(model, ensure_ascii=False) + ";\n", encoding="utf-8")
+        for name in ("analysis-data.js", "compare.js", "app.js"):
+            shutil.copy(DEFAULT_DIR / name, site / name)
+        p = Payload.from_dir(site)
+        rng = random.Random(3)
+        store = [{"id": item_id, "cost": rng.choice([None, rng.randint(100, 5000)]), "share": rng.choice([None, 0, 50])}
+                 for item_id in rng.sample(sorted(p.items), 400)]
+        js = run_dashboard({"store": store, "homeshop": []}, site)
+    assert len(js["store"]) == 400
+    for case, expected in zip(store, js["store"]):
+        out = tools.compare_benefits(case["id"], unit_cost=case["cost"],
+                                     supplier_share=None if case["share"] is None else case["share"] / 100, payload=p)
+        for row in expected["rows"]:
+            for theirs, ours in FIELDS:
+                assert same(row[theirs], out["arms"][row["arm"]][ours]), (case, row["arm"], theirs, row[theirs], out["arms"][row["arm"]][ours])

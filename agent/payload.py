@@ -35,6 +35,11 @@ class Payload:
         Same rule as compare.js `supplierShare` with an empty input."""
         return float(self._shares.get(arm, self._share_default))
 
+    def goods_per_paid(self, arm: str) -> float:
+        """Recorded quantity per paid unit of a benefit (free units of pre-settled gifts are goods the retailer
+        buys). 1 when the payload does not carry it, which is the older all-units basis."""
+        return float((self.meta.get("goods_per_paid") or {}).get(arm, 1.0))
+
     @classmethod
     def from_dir(cls, directory: Path) -> "Payload":
         model = _body(directory / "model-data.js", MODEL_PREFIX)
