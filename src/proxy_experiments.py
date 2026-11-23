@@ -4,12 +4,15 @@ Setup only uses information known at onset: B5 registrations, pre-period sales, 
 """
 
 from datetime import date, timedelta
+from pathlib import Path
+import json
 
 import numpy as np
 import polars as pl
 
 from src.causal_experiment import ARMS, START, Design, build_programs, read_daily
 
+COMBO_ROLES = Path(__file__).resolve().parents[1] / "config/combo_gift_roles.json"
 PROXY_ARMS = [*ARMS, "gift_combo", "gift_nm", "subscription"]
 ARM_NAMES = {"gift_1p1": "1+1", "gift_2p1": "2+1", "disc_uncond": "단품할인", "disc_cond": "조건부할인",
              "pay": "결제할인 추가", "gift_combo": "콤보증정(별도 사은품)", "gift_nm": "기타 N+M 증정",
@@ -18,14 +21,35 @@ SUB_NAMES = {"bundle": "번들(수량 조건)", "tiered": "묶음 구간", "bask
 FESTIVALS = [(date(2025, 1, 28), date(2025, 1, 30)), (date(2025, 10, 5), date(2025, 10, 7))]
 
 
+def _gift_side_rows():
+    roles = json.loads(COMBO_ROLES.read_text(encoding="utf-8"))["gift_side"]
+    pairs = [(int(code), item) for code, items in roles.items() for item in items]
+    return pl.DataFrame({"event_code": [c for c, _ in pairs], "item": [i for _, i in pairs],
+                         "gift_side": [True] * len(pairs)},
+                        schema={"event_code": pl.Int64, "item": pl.String, "gift_side": pl.Boolean})
+
+
 def proxy_promos(promo):
-    """Relabel 06-excluded mechanisms as their own arms; other rows keep the 06 arm."""
+    """Relabel 06-excluded mechanisms as their own arms; other rows keep the 06 arm.
+
+    A combo-gift event code lists the purchased items and the gift items with the same label. Only the
+    purchased side is the `gift_combo` treatment. Reviewed gift-side rows (config/combo_gift_roles.json) and
+    payment-conditional gifts get no arm; they still count as a promotion for the clean-window rule.
+    """
     n_plus = pl.col("nm").str.extract(r"(\d+)\+(\d+)", 1).cast(pl.Int64)
-    return promo.with_columns(arm=pl.when(pl.col("sub") == "combo_gift").then(pl.lit("gift_combo"))
-                              .when(pl.col("sub") == "subscription").then(pl.lit("subscription"))
-                              .when(pl.col("arm").is_null() & (pl.col("group") == "gift") & n_plus.is_not_null())
-                              .then(pl.lit("gift_nm"))
-                              .otherwise(pl.col("arm")))
+    gift_side = pl.lit(False)
+    if {"event_code", "item"} <= set(promo.columns):
+        promo = promo.join(_gift_side_rows(), on=["event_code", "item"], how="left", maintain_order="left")
+        gift_side = pl.col("gift_side").fill_null(False)
+    pay_gift = pl.col("pay_gift").fill_null(False) if "pay_gift" in promo.columns else pl.lit(False)
+    out = promo.with_columns(arm=pl.when((pl.col("sub") == "combo_gift") & gift_side).then(None)
+                             .when(pl.col("sub") == "combo_gift").then(pl.lit("gift_combo"))
+                             .when(pl.col("sub") == "subscription").then(pl.lit("subscription"))
+                             .when(pl.col("arm").is_null() & (pl.col("group") == "gift") & n_plus.is_not_null()
+                                   & ~pay_gift)
+                             .then(pl.lit("gift_nm"))
+                             .otherwise(pl.col("arm")))
+    return out.drop("gift_side") if "gift_side" in out.columns else out
 
 
 def build_design(root, paths, config, *, panel=None):
