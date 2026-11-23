@@ -27,6 +27,7 @@ from IPython.display import HTML, Markdown, display
 from src.causal_experiment import START, estimate
 from src.causal_pos_panel import build_pos_panel
 from src.proxy_experiments import ARM_NAMES, PROXY_ARMS, build_design, event_attributes
+from src.profit import ARM_SHARES, DEFAULT_SHARE, regular_costs
 from src.causal_model import (DASHBOARD_ARMS, MIN_ARM_EVENTS, Baseline, Effect, eligible_items, event_table,
                               month_start, residual_quantiles, rolling_validation, scenario_frame, wape_table)
 
@@ -52,7 +53,8 @@ rule = {"control_scope": "other_category", "profile_matching": True}
 matches, audit = design.matches(arm_set=PROXY_ARMS, **rule)
 attrs, _ = event_attributes(design, promo, matches)
 full = estimate(design.panel, matches, design.category, n_boot=0)
-events = event_table(design, full, attrs)
+regular, regular_source = regular_costs(root, promo)
+events = event_table(design, full, attrs, regular)
 assert events.height == len(full.events)
 note("06 대조군 규칙, 전체 데이터(전 점포·전 SKU)로 행사별 첫 28일 실제 판매와 DiD 반사실을 만들었다. 모든 피처는 개시 전에 알 수 있는 값이다.")
 table(events.group_by("arm").agg(행사=pl.len(), SKU=pl.col("item").n_unique(),
@@ -82,7 +84,7 @@ a7_cost = dict(pl.read_csv(root / "data/raw/A7_NP_ITEM_INFO.csv", infer_schema_l
                .filter(pl.col("cost") > 0).group_by("item").agg(pl.col("cost").median()).iter_rows())
 costs = {**a7_cost, **b5_cost}
 eligible = eligible_items(design, decision)
-scen = scenario_frame(design, final_events, eligible, decision, costs)
+scen = scenario_frame(design, final_events, eligible, decision, costs, regular)
 all_lifts = effect.predict(scen)
 did = {a: v for a, v in final_events.group_by("arm").agg(
     (pl.col("actual_units").sum() / pl.col("cf_units").sum() - 1).alias("did")).iter_rows()}
@@ -129,7 +131,7 @@ scen = scen.with_columns(
     base_units=bu, base_revenue=br, units=bu * (1 + lift[:, 0]), revenue=br * (1 + lift[:, 1]),
     units_p10=bu * (1 + lift[:, 0]) * np.exp(quantiles[10]), units_p80=bu * (1 + lift[:, 0]) * np.exp(quantiles[80]),
     units_p90=bu * (1 + lift[:, 0]) * np.exp(quantiles[90]),
-    cost_source=pl.col("item").map_elements(lambda x: "B5 행사원가" if x in b5_cost else "A7 원가" if x in a7_cost else "미상", pl.String),
+    cost_source=pl.col("item").map_elements(lambda x: regular_source.get(x, "미상"), pl.String),
     arm_events=pl.col("arm").replace_strict(effect.arm_n, default=0),
     same_large=pl.struct("large", "arm").map_elements(lambda s: (s["large"], s["arm"]) in large_arms, pl.Boolean),
 ).with_columns(support=pl.when(pl.col("arm_events") < MIN_ARM_EVENTS).then(pl.lit("근거 부족"))
@@ -137,6 +139,7 @@ scen = scen.with_columns(
 note(f"12월 1일 직전 28일 기준으로 사전 조건을 충족한 상품 {len(eligible):,}개 × 혜택 {len(DASHBOARD_ARMS)}개를 예측했다. 결제할인 추가는 기존 혜택 위에 얹는 유형이라 대안 목록에서 뺐다.")
 table(scen.group_by("arm").agg(상품=pl.len(), 평균_증가율=((pl.col("units") / pl.col("base_units")) - 1).mean() * 100,
                                근거=pl.col("support").mode().first()).sort("arm"))
+note("이익 계산의 단위 원가는 평소 원가다. A7 원가나 사후정산 등록의 원가가 있는 상품은 기록된 최고 원가를 쓰고, 사전정산 등록만 있는 상품은 정상가 × 같은 중분류의 원가율로 채운다(src/profit.py). 모델 피처 cost_ratio는 종전대로 B5 행사원가 중앙값을 쓴다.")
 table(scen.group_by("cost_source").agg(행=pl.len()))"""),
 ("md", "## 5. 저장"),
 ("py", """history = chosen.join(events.select("id", "item", "day", "category", "cf_units"), on="id")
@@ -144,7 +147,9 @@ meta = {"best": {k: best[k] for k in ("baseline_model", "effect_model", "wape_un
         "reference": {k: reference[k] for k in ("wape_units", "wape_revenue")},
         "candidates": candidates, "swap_gap_pp": dict(distortion.iter_rows()),
         "quantiles": quantiles, "arm_events": effect.arm_n, "decision_day": str(START + __import__("datetime").timedelta(days=decision)),
-        "eligible_items": int(len(eligible)), "rolling_events": int(chosen.height)}
+        "eligible_items": int(len(eligible)), "rolling_events": int(chosen.height),
+        # supplier_share: the single fallback, kept for readers that take one number (agent/payload.py, tests/parity_js.mjs)
+        "supplier_shares": ARM_SHARES, "supplier_share_default": DEFAULT_SHARE, "supplier_share": DEFAULT_SHARE}
 outputs = {"events": events, "rolling_preds": preds, "rolling_wape": overall, "rolling_by_month": by_month,
            "rolling_by_arm": by_arm, "coverage": coverage, "scenario": scen, "history": history}
 for name, frame in outputs.items():

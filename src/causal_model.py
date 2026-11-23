@@ -45,8 +45,11 @@ def carry(design, i, day):
             "prev_1p1": float(ended[-1] == "gift_1p1") if ended else 0.0}
 
 
-def event_table(design, effects, attrs):
-    """One row per estimated event: onset-time features and 28-day actual / DiD counterfactual."""
+def event_table(design, effects, attrs, regular=None):
+    """One row per estimated event: onset-time features and 28-day actual / DiD counterfactual.
+
+    `regular` ({item: regular unit cost}, src/profit.py) is the cost used for profit; `promo_cost` stays as the
+    model feature and for reference."""
     a = {r["id"]: r for r in attrs.iter_rows(named=True)}
     rows = []
     for k, r in enumerate(effects.events):
@@ -61,7 +64,7 @@ def event_table(design, effects, attrs):
             "log_stores": feat[i, 3], "month": (START + timedelta(days=r["day"])).month,
             "festival": float(x["festival"]), "rivals": float(x["rivals"]), "order": float(x["order"]),
             "cost_ratio": (x["promo_cost"] / x["promo_price"]) if x["promo_cost"] and x["promo_price"] else None,
-            "promo_cost": x["promo_cost"], "base_units": base[i],
+            "promo_cost": x["promo_cost"], "regular_cost": (regular or {}).get(r["item"]), "base_units": base[i],
             "pre28_units": float(np.nansum(design.panel.values[i, r["day"] - 28:r["day"], 0])),
             "pre28_revenue": float(np.nansum(design.panel.values[i, r["day"] - 28:r["day"], 1])),
             "actual_units": actual[0], "actual_revenue": actual[1], "cf_units": cf[0], "cf_revenue": cf[1],
@@ -261,8 +264,11 @@ def eligible_items(design, day):
     return np.flatnonzero(stable & all4 & (base >= 10) & (design.category != ""))
 
 
-def scenario_frame(design, events, items, day, costs):
-    """Every eligible SKU × dashboard arm at `day`, with arm-typical depth and current context."""
+def scenario_frame(design, events, items, day, costs, unit_costs=None):
+    """Every eligible SKU × dashboard arm at `day`, with arm-typical depth and current context.
+
+    `costs` feeds the model feature `cost_ratio` (unchanged). `unit_costs` is the regular cost used for profit;
+    without it the feature cost is used, as before."""
     _, _, base, price, _, feat = design.pre(day)
     onset_counts = {}
     for e in design.programs.events:
@@ -285,15 +291,19 @@ def scenario_frame(design, events, items, day, costs):
                          "rivals": float(rivals[c] - design.programs.any_promo[i, day]),
                          "order": float(1 + onset_counts.get(int(i), 0)),
                          "cost_ratio": (own / np.exp(feat[i, 2])) if own and np.isfinite(feat[i, 2]) else cost_ratio.get(arm),
-                         "unit_cost": own, "price": float(np.exp(feat[i, 2])) if np.isfinite(feat[i, 2]) else None,
+                         "unit_cost": (unit_costs or costs).get(design.items["item"][int(i)]), "price": float(np.exp(feat[i, 2])) if np.isfinite(feat[i, 2]) else None,
                          **carry(design, i, day)})
     return pl.DataFrame(rows, infer_schema_length=None)
 
 
-def breakeven_lift(base_units, base_revenue, unit_cost, revenue_per_unit_promo):
-    """Units lift at which promo gross profit equals no-promo gross profit (None if never)."""
+def breakeven_lift(base_units, base_revenue, unit_cost, revenue_per_unit_promo, regular_price=None, share=0.0):
+    """Units lift at which promo gross profit equals no-promo gross profit (None if never).
+
+    With a supplier share, each promoted unit also earns share × (regular price − promo revenue per unit)."""
     margin_base = base_revenue - base_units * unit_cost
     margin_unit = revenue_per_unit_promo - unit_cost
+    if regular_price is not None:
+        margin_unit += share * max(regular_price - revenue_per_unit_promo, 0)
     if margin_unit <= 0 or base_units <= 0:
         return None
     return margin_base / (margin_unit * base_units) - 1

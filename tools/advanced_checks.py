@@ -30,7 +30,8 @@ from src.causal_experiment import estimate  # noqa: E402
 from src.causal_model import DASHBOARD_ARMS, Effect, month_start  # noqa: E402
 from src.causal_pos_panel import build_pos_panel  # noqa: E402
 from src.proxy_experiments import ARM_NAMES, PROXY_ARMS, build_design  # noqa: E402
-from decision_checks import MODEL, SUPPORT_MIN, a3, policy_frame  # noqa: E402
+from decision_checks import MODEL, SUPPORT_MIN, a3, policy_arrays, policy_frame, scenario_price  # noqa: E402
+from src.profit import benefit_value, incremental_profit, supplier_shares  # noqa: E402
 
 DATA = ROOT / "data/processed/causal_model"
 OUT = ROOT / "data/processed/advanced_checks"
@@ -171,16 +172,29 @@ def e1_eb_pbest(events, scen, flags):
     mu, vu = eb_u.predict(scen)
     mr, vr = eb_r.predict(scen)
     bu, br, c = (scen[k].to_numpy() for k in ("base_units", "base_revenue", "unit_cost"))
+    price = scenario_price(scen)
     ok = scen.select("i", "arm").join(flags.select("i", "arm", "in_support"), on=["i", "arm"], how="left")["in_support"] \
         .fill_null(False).to_numpy() & (scen["support"] == "모델 예측").to_numpy()
     ok = ok.reshape(n_items, len(ARMS))
+    # The units lift and the revenue lift of a benefit move together; drawing them independently overstates
+    # the spread of profit (docs/실험_검토기록.md R13-1). Use the correlation of the event labels within benefit.
+    centred = train.select("arm").with_columns(u=pl.Series(label(train, "units")), r=pl.Series(label(train, "revenue"))) \
+        .with_columns(u=pl.col("u") - pl.col("u").mean().over("arm"), r=pl.col("r") - pl.col("r").mean().over("arm"))
+    rho = float(np.corrcoef(centred["u"].to_numpy(), centred["r"].to_numpy())[0, 1])
+
+    share = supplier_shares(scen["arm"].to_list())
+
+    def profit(lu, lr):
+        return incremental_profit(br * lr, bu * lu, c, benefit_value(bu * (1 + lu), br * (1 + lr), price), share) \
+            .reshape(n_items, len(ARMS))
+
     draws = []
     for _ in range(1000):
-        lu = np.expm1(mu + np.sqrt(vu) * RNG.standard_normal(len(mu)))
-        lr = np.expm1(mr + np.sqrt(vr) * RNG.standard_normal(len(mr)))
-        draws.append((br * lr - bu * lu * c).reshape(n_items, len(ARMS)))
+        z = RNG.standard_normal(len(mu))
+        zr = rho * z + np.sqrt(1 - rho ** 2) * RNG.standard_normal(len(mr))
+        draws.append(profit(np.expm1(mu + np.sqrt(vu) * z), np.expm1(mr + np.sqrt(vr) * zr)))
     draws = np.where(ok[None], np.stack(draws), -np.inf)
-    point = np.where(ok, (br * np.expm1(mr) - bu * np.expm1(mu) * c).reshape(n_items, len(ARMS)), -np.inf)
+    point = np.where(ok, profit(np.expm1(mu), np.expm1(mr)), -np.inf)
     keep = ok.sum(axis=1) >= 2
     best, second = point.argmax(axis=1), np.argsort(point, axis=1)[:, -2]
     rows = np.arange(n_items)
@@ -197,7 +211,7 @@ def e1_eb_pbest(events, scen, flags):
         "a1_stable_pct": float(100 * (both["p_best"] >= .8).mean()),
         "a1_gap_excludes_zero_pct": float(100 * (both["gap_low"] > 0).mean()),
         "same_best_pct": float(100 * (both["eb_best"] == both["best"]).mean()),
-        "tau_large": eb_u.tau[0], "tau_middle": eb_u.tau[1]}]), items
+        "tau_large": eb_u.tau[0], "tau_middle": eb_u.tau[1], "label_correlation": rho}]), items
 
 
 # ---------------------------------------------------------------- 3 inference
@@ -227,11 +241,9 @@ def e3_inference(full, design, events, prop, frame):
                      "twoway_low": float(np.percentile(tw, 2.5)), "twoway_high": float(np.percentile(tw, 97.5))})
     # A4 policy gaps: per-event doubly robust contributions minus the observed outcome
     test, lift, _ = frame
-    cost, bu, br = (test[c].to_numpy()[:, None] for c in ("promo_cost", "pre28_units", "pre28_revenue"))
-    mhat = br * lift[:, :, 1] - bu * lift[:, :, 0] * cost
+    mhat, y, _, _ = policy_arrays(test, lift)
     logged = np.array([ARMS.index(v) for v in test["arm"]])
     n = len(logged)
-    y = ((test["actual_revenue"] - test["cf_revenue"]) - (test["actual_units"] - test["cf_units"]) * test["promo_cost"]).to_numpy()
     p_all = test.select([f"p_{x}" for x in ARMS]).to_numpy()
     p = np.clip(p_all[np.arange(n), logged], SUPPORT_MIN, 1)
     in_sup = p_all >= SUPPORT_MIN
@@ -305,11 +317,9 @@ def e2_overlap(events, prop):
 
 def e2_policy_table(frame):
     test, lift, _ = frame
-    cost, bu, br = (test[c].to_numpy()[:, None] for c in ("promo_cost", "pre28_units", "pre28_revenue"))
-    mhat = br * lift[:, :, 1] - bu * lift[:, :, 0] * cost
+    mhat, y, _, _ = policy_arrays(test, lift)
     logged = np.array([ARMS.index(v) for v in test["arm"]])
     n = len(logged)
-    y = ((test["actual_revenue"] - test["cf_revenue"]) - (test["actual_units"] - test["cf_units"]) * test["promo_cost"]).to_numpy()
     p_all = test.select([f"p_{x}" for x in ARMS]).to_numpy()
     p = np.clip(p_all[np.arange(n), logged], SUPPORT_MIN, 1)
     in_sup = p_all >= SUPPORT_MIN
