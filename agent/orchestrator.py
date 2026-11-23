@@ -227,7 +227,7 @@ def _keys(results: dict) -> dict:
                      for field, meaning in KEY_MEANING.items() if row.get(field) is not None})
     for arm, row in results["limits"]["arms"].items():
         keys.update({f"limits.arms.{arm}.{field}": f"{row['name']} {meaning}" for field, meaning in (
-            ("p80", "P80 판매"), ("stock_short", "재고 부족량"), ("budget_over", "예산 초과액"),
+            ("p80", "P80 판매"), ("stock_need", "P80 재고 소요(증정분 포함)"), ("stock_short", "재고 부족량"), ("budget_over", "예산 초과액"),
             ("breakeven_pct", "손익분기 증가율")) if row.get(field) is not None})
     if results.get("plan", {}).get("required_rounds") is not None:
         keys["plan.required_rounds"] = "두 안을 구분하는 데 필요한 혜택당 회차 수(가정)"

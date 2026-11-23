@@ -11,7 +11,7 @@ from agent import tools
 from agent.payload import DEFAULT_DIR, load
 
 FIELDS = (("units", "units"), ("revenue", "revenue"), ("benefit", "benefit"), ("profit", "profit"), ("gain", "gain"),
-          ("lift", "lift_pct"), ("breakeven", "breakeven_pct"))
+          ("lift", "lift_pct"), ("breakeven", "breakeven_pct"), ("stockNeed", "stock_need"))
 HOMESHOP = (("orders", "orders"), ("gross", "gross"), ("benefitCost", "benefit_cost"), ("delta", "delta"), ("margin", "margin_pct"))
 
 
@@ -79,7 +79,8 @@ def test_paid_unit_basis_matches_the_dashboard():
     with tempfile.TemporaryDirectory() as folder:
         site = Path(folder)
         model = json.loads(json.dumps(source.model))
-        model["meta"].update({"unit_basis": "paid", "goods_per_paid": {"gift_1p1": 1.24, "gift_2p1": 1.05, "gift_nm": 1.01}})
+        model["meta"].update({"unit_basis": "paid", "goods_per_paid": {"gift_1p1": 1.24, "gift_2p1": 1.05, "gift_nm": 1.01},
+                              "stock_per_paid": {"gift_1p1": 1.9, "gift_2p1": 1.18, "gift_nm": 1.1}})
         (site / "model-data.js").write_text(MODEL_PREFIX + json.dumps(model, ensure_ascii=False) + ";\n", encoding="utf-8")
         for name in ("analysis-data.js", "compare.js", "app.js"):
             shutil.copy(DEFAULT_DIR / name, site / name)

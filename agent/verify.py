@@ -29,6 +29,8 @@ def judge(compare: dict, limits: dict | None = None) -> dict:
         if limit and limit["violations"]:
             why.append("제약 위반(" + "·".join(limit["violations"]) + ")")
         badges[arm] = why + (["손익분기 미달"] if limit and limit["below_breakeven"] else [])
+        if row.get("few_items"):        # shown, not excluded: the dashboard labels it the same way
+            badges[arm].append("소수 상품에 민감")
         if why:
             excluded[arm] = why
     ranked = sorted((arm for arm in badges if arm not in excluded), key=lambda arm: -arms[arm]["gain"])

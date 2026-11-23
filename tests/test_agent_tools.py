@@ -75,6 +75,28 @@ def test_cost_and_benefit_use_the_recorded_quantity_when_units_are_paid_units():
     assert out["profit_def"]["unit_basis"] == "paid"
 
 
+def test_stock_check_counts_the_free_units_that_leave_the_shelf():
+    p = one_item()
+    p.meta["stock_per_paid"] = {"gift_1p1": 1.9}
+    out = tools.check_limits("000001", stock=300, payload=p)["arms"]
+    # 1+1: P80 of 230 paid units takes 437 off the shelf; 2+1 has no factor here and needs its 170.
+    assert math.isclose(out["gift_1p1"]["stock_need"], 437) and math.isclose(out["gift_1p1"]["stock_short"], 137)
+    assert out["gift_1p1"]["violations"] == ["재고"] and out["gift_1p1"]["p80"] == 230
+    assert (out["gift_2p1"]["stock_need"], out["gift_2p1"]["stock_short"], out["gift_2p1"]["violations"]) == (170, 0, [])
+
+
+def test_benefits_resting_on_few_products_are_labelled_not_excluded():
+    from agent.verify import judge
+    p = one_item()
+    p.model["influence"] = {"gift_nm": {"sensitive": True}, "gift_2p1": {"sensitive": False}, "pay": {"sensitive": True}}
+    compare = tools.compare_benefits("000001", payload=p)
+    assert compare["arms"]["gift_nm"]["few_items"] and not compare["arms"]["gift_2p1"]["few_items"] and not compare["arms"]["none"]["few_items"]
+    verdict = judge(compare, tools.check_limits("000001", payload=p))
+    assert verdict["badges"]["gift_nm"] == ["소수 상품에 민감"] and verdict["ranked"][:2] == ["gift_2p1", "gift_nm"]
+    home = tools.simulate_homeshop(1000, 49000, 28000, gift_kind="separate_gift", payload=p)["arms"]
+    assert "소수 상품에 민감" in home["card"]["lift_source"] and "소수 상품에 민감" not in home["gift"]["lift_source"]
+
+
 def test_ranking_keeps_only_supported_benefits_in_range():
     out = tools.compare_benefits("000001", current_plan="gift_1p1", payload=one_item())
     assert out["ranking"] == {"ranked": ["gift_2p1", "gift_nm", "gift_1p1"], "outside": ["disc_uncond"],

@@ -86,11 +86,12 @@ function chatJudge(item, rows, limits, defaults) {
     if (!row.inRange) why.push("참고(외삽)");
     if (row.gain == null) why.push("원가 없음");
     const flags = [];
-    if (limits.stock != null && row.p80 > limits.stock) flags.push("재고");
+    if (limits.stock != null && (row.stockNeed ?? row.p80) > limits.stock) flags.push("재고");   // free units use stock too
     if (limits.budget != null && row.benefit != null && row.benefit > limits.budget) flags.push("예산");
     if (flags.length) why.push("제약 위반(" + flags.join("·") + ")");
     const below = row.breakeven == null || row.lift == null || row.lift < row.breakeven;
-    badges[row.arm] = below ? [...why, "손익분기 미달"] : why;
+    badges[row.arm] = below ? [...why, "손익분기 미달"] : [...why];
+    if (model.influence?.[row.arm]?.sensitive) badges[row.arm].push("소수 상품에 민감");   // shown, not excluded
     if (why.length) excluded[row.arm] = why;
   }
   const by = Object.fromEntries(rows.map(row => [row.arm, row]));

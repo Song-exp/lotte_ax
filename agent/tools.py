@@ -94,6 +94,9 @@ def _rows(payload: Payload, item: dict, cost: float | None, given_share: float |
         row["share_pct"] = 100 * share
         # Units are paid units. Cost and benefit use the recorded quantity = paid units × goods per paid unit.
         goods = row["goods"] = units if arm == "none" else units * payload.goods_per_paid(arm)
+        # Stock is used up by everything that leaves the shelf, free units included (compare.js `stockNeed`).
+        row["stock_need"] = row["p80"] if arm == "none" else row["p80"] * payload.stock_per_paid(arm)
+        row["few_items"] = arm != "none" and payload.few_items(arm)
         row["benefit"] = 0.0 if arm == "none" else None if price is None else max(goods * price - revenue, 0)
         row["profit"] = None if cost is None else revenue - goods * cost + share * (row["benefit"] or 0)
         row["gain"] = None if row["profit"] is None else row["profit"] - base_profit
@@ -177,14 +180,14 @@ def check_limits(item_id: str, stock: float | None = None, budget: float | None 
     arms = {}
     for arm in _chosen(p, alternatives):
         row = rows[arm]
-        short = None if stock is None else max(row["p80"] - stock, 0)
+        short = None if stock is None else max(row["stock_need"] - stock, 0)
         over = None if budget is None or row["benefit"] is None else max(row["benefit"] - budget, 0)
         margin = None if row["profit"] is None or row["revenue"] <= 0 else 100 * row["profit"] / row["revenue"]
         violations = [name for name, hit in (
             ("재고", bool(short)), ("예산", bool(over)),
             ("마진", min_margin_pct is not None and (margin is None or margin < min_margin_pct))) if hit]
         arms[arm] = {
-            "name": ARM_NAMES[arm], "p80": row["p80"], "stock_short": short, "benefit": row["benefit"],
+            "name": ARM_NAMES[arm], "p80": row["p80"], "stock_need": row["stock_need"], "stock_short": short, "benefit": row["benefit"],
             "budget_over": over, "lift_pct": row["lift_pct"], "breakeven_pct": row["breakeven_pct"],
             "margin_pct": margin, "violations": violations,
             # The dashboard's "손익" flag: the expected lift does not reach break-even (same as gain < 0).
@@ -253,7 +256,8 @@ def simulate_homeshop(base_orders: float, price: float, unit_cost: float, card_r
 
     def default(kind):
         proxy = LIFT_PROXY[kind]
-        return p.model["didLift"][proxy][0], f"편의점 {ARM_NAMES[proxy]}의 수량 증가율(가정)"
+        few = ", 소수 상품에 민감" if p.few_items(proxy) else ""
+        return p.model["didLift"][proxy][0], f"편의점 {ARM_NAMES[proxy]}의 수량 증가율(가정{few})"
 
     card_lift, card_source = (card_lift_pct, "사용자 입력") if card_lift_pct is not None else default("card")
     gift_lift, gift_source = (gift_lift_pct, "사용자 입력") if gift_lift_pct is not None else default(gift_kind)
