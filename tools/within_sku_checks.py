@@ -77,14 +77,18 @@ def rows_for(result, prefix, **meta):
 # ---------------------------------------------------------------- W1–W3 on the event table
 
 def prepare(events, design):
-    promo = design.programs.any_promo
-    gaps = []
+    promo, terms, arm_of = design.programs.any_promo, design.programs.terms, design.programs.terms_arm
+    gaps, previous = [], []
     for i, day in zip(events["i"].to_list(), events["day"].to_list()):
         before = np.flatnonzero(promo[i, :day])
         gaps.append(int(day - before.max() - 1) if len(before) else None)
+        # Benefit in force on the last promotion day before the gap. The previous ANALYSED event is not it:
+        # promotions that failed the eligibility rules sit in between (docs/실험_검토기록.md RW-1).
+        code = terms[i, before.max()] if len(before) else 0
+        previous.append(str(arm_of[code]) if code > 0 else None)
     y = {o: np.log((events[f"actual_{o}"].clip(0) + 1) / (events[f"cf_{o}"].clip(0) + 1)) for o in ("units", "revenue")}
-    out = events.with_columns(gap=pl.Series(gaps, dtype=pl.Int64), y_units=y["units"], y_revenue=y["revenue"]).sort("item", "day")
-    out = out.with_columns(prev_arm=pl.col("arm").shift().over("item"))
+    out = events.with_columns(gap=pl.Series(gaps, dtype=pl.Int64), prev_arm=pl.Series(previous, dtype=pl.String),
+                              y_units=y["units"], y_revenue=y["revenue"]).sort("item", "day")
     band = pl.lit(None, pl.String)
     for lo, hi, lab in reversed(GAPS):
         band = pl.when(pl.col("gap").is_between(lo, hi)).then(pl.lit(lab)).otherwise(band)

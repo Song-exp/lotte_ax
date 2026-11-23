@@ -35,6 +35,13 @@ def arm_index(full):
     return np.array([r["arm"] for r in full.events])
 
 
+def sku_boot_means(full, k, o):
+    """SKU-cluster bootstrap draws of the mean 28-day effect, normalised by the drawn weights as in `summarize`.
+    (A plain mean of the weighted draws adds the variance of the weights times the effect level.)"""
+    items = np.array([r["i"] for r in full.events])[k]
+    return full.boot_sku[k][:, :, 4:8, o].sum(axis=2).sum(axis=0) / full.draws_sku[items].sum(axis=0)
+
+
 # ---------------------------------------------------------------- B7
 
 def b7(full):
@@ -47,8 +54,7 @@ def b7(full):
         for o, name in enumerate(("units", "revenue")):
             pre = full.point[k, 0:4, o].mean(axis=0)                 # weeks −4..−1, week −1 = 0 by construction
             theta = full.point[k, 4:8, o].sum(axis=1).mean()
-            draws = full.boot_sku[k][:, :, 4:8, o].sum(axis=2).mean(axis=0)
-            se = draws.std()
+            se = sku_boot_means(full, k, o).std()
             step = np.abs(np.diff(pre)).max()
             slope = np.polyfit(np.arange(-4, 0), pre, 1)[0]
             cf = full.counterfactual[k, 4:8, o].sum(axis=1).mean()
@@ -80,7 +86,7 @@ def b8(full, design):
         out = {"arm": ARM_NAMES[a], "events": len(k), "effect_units": theta,
                "onset_weeks": int(len(set(week[k]))), "category_weeks": int(len(set(cat_week[k])))}
         ev = [x[RNG.integers(0, len(x), len(x))].mean() for _ in range(2000)]
-        sku = full.boot_sku[k][:, :, 4:8, 0].sum(axis=2).mean(axis=0)
+        sku = sku_boot_means(full, k, 0)
         widths = {"행사": np.percentile(ev, 97.5) - np.percentile(ev, 2.5),
                   "SKU(06)": np.percentile(sku, 97.5) - np.percentile(sku, 2.5)}
         for label, g in (("개시 주", week[k]), ("중분류×주", cat_week[k])):
@@ -223,10 +229,20 @@ def b6_dml(design, full):
     se = np.sqrt(np.diag(bread @ scores.T @ scores @ bread))
     lifts = {a: np.log1p(full.actual[arm_index(full) == a, 4:8, 0].sum() / full.counterfactual[arm_index(full) == a, 4:8, 0].sum() - 1)
              for a in ARMS}
+
+    def event_log_mean(a):
+        # Same scale as the DML coefficient: the mean over events of a log ratio, not the log of a ratio of sums.
+        k = arm_index(full) == a
+        actual = np.maximum(full.actual[k, 4:8, 0].sum(axis=1), 0)
+        base = np.maximum(full.counterfactual[k, 4:8, 0].sum(axis=1), 0)
+        return float(np.mean(np.log((actual + 1) / (base + 1))))
+
     return pl.DataFrame([{"arm": ARM_NAMES[a], "treated_item_months": int(dmat[:, k].sum()), "rows": len(y),
                           "dml_log": float(theta[k]), "low": float(theta[k] - 1.96 * se[k]), "high": float(theta[k] + 1.96 * se[k]),
                           "dml_pct": float(100 * np.expm1(theta[k])), "did06_log_first28": float(lifts[a]),
-                          "did06_pct": float(100 * np.expm1(lifts[a]))} for k, a in enumerate(ARMS)])
+                          "did06_pct": float(100 * np.expm1(lifts[a])),
+                          "did06_event_log_mean": event_log_mean(a),
+                          "did06_event_log_mean_pct": float(100 * np.expm1(event_log_mean(a)))} for k, a in enumerate(ARMS)])
 
 
 def main():

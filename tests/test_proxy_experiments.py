@@ -41,3 +41,13 @@ def test_category_total_excludes_own_sales_and_keeps_missing():
     assert out.values[0, 0].tolist() == [2., 20.]
     assert out.values[1, 0].tolist() == [1., 10.]
     assert np.isnan(out.values[2, 0, 0]) and out.values[2, 0, 1] == 0
+
+
+def test_combo_gift_side_and_payment_gifts_get_no_arm():
+    # 629090 = "디아블로 구매시 꾸이맨 증정": 110465 is the gift, 190518 the purchased wine.
+    promo = pl.DataFrame({
+        "event_code": [629090, 629090, 1], "item": ["110465", "190518", "000001"],
+        "sub": ["combo_gift", "combo_gift", "bundle_gift"], "group": ["gift", "gift", "gift"],
+        "nm": [None, None, "2+2"], "arm": [None, None, None], "pay_gift": [False, False, True],
+    }, schema_overrides={"nm": pl.String, "arm": pl.String})
+    assert proxy_promos(promo)["arm"].to_list() == [None, "gift_combo", None]

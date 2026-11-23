@@ -25,6 +25,8 @@ PERIOD = ("2025-01-01", "2025-12-31")  # POS 커버리지
 
 # ponytail: 행사명 키워드 매칭, 본선엔 결제수단 컬럼이 따로 있으면 그걸로 교체
 PAY_PATTERN = r"카드|페이|머니|Pay|PAY|포인트|L\.?POINT|엘포인트"
+# 결제수단 조건이 괄호로 붙은 증정 행사("빼빼로2+1 (삼성카드)"). 상품명 속 '카드'(원피스카드 1+1 등)는 괄호가 없어 걸리지 않는다.
+PAY_GIFT_PATTERN = r"\([^)]*(?:카드|페이|머니)[^)]*\)"
 
 
 def load_promos(path="data/processed/b5_raw.parquet", *, include_event_code=False) -> pl.DataFrame:
@@ -62,12 +64,15 @@ def load_promos(path="data/processed/b5_raw.parquet", *, include_event_code=Fals
         .with_columns(
             # 결제수단 조건부 행사 = 본선 '카드할인'의 직접 대응
             pay_cond=pl.col("name").str.contains(PAY_PATTERN) & ~pl.col("name").str.contains("교통카드"),  # 교통카드=상품명
+            # 특정 결제수단으로 살 때만 주는 증정: 일반 1+1·2+1과 처치가 다르므로 arm을 주지 않는다
+            pay_gift=(pl.col("name").str.contains(PAY_GIFT_PATTERN) & (pl.col("group") == "gift")).fill_null(False),
             nm=nm,
         )
         .with_columns(
-            # S1b: 방법론 D6 arm. null = 분석 제외(콤보·구독·3+1 이상 등)
+            # S1b: 방법론 D6 arm. null = 분석 제외(콤보·구독·3+1 이상·결제 조건부 증정 등)
             arm=pl.when(pl.col("sub").is_in(["combo", "combo_gift", "subscription"])).then(None)
                   .when(pl.col("pay_cond") & (pl.col("group") == "discount")).then(pl.lit("pay"))
+                  .when(pl.col("pay_gift")).then(None)
                   .when(pl.col("nm") == "1+1").then(pl.lit("gift_1p1"))
                   .when(pl.col("nm") == "2+1").then(pl.lit("gift_2p1"))
                   .when(pl.col("group") == "gift").then(None)
