@@ -50,7 +50,14 @@ FLOORS = tuple(range(2, 12))
 QTY_CAP = 12
 GIFT_TERMS = {"gift_1p1": (1, 1), "gift_2p1": (2, 1)}
 BANDS = [(.15, "1) 15% 이하"), (.28, "2) 15~28%"), (.40, "3) 28~40%"), (9.9, "4) 40% 이상")]
-RNG = np.random.default_rng(20261123)
+SEED = 20261123
+RNG = np.random.default_rng(SEED)
+
+
+def reseed():
+    """Each experiment starts from the same random state, so its intervals do not depend on which others ran."""
+    global RNG
+    RNG = np.random.default_rng(SEED)
 
 
 def show(title, frame, name=None, rows=60):
@@ -1082,24 +1089,13 @@ def main():
         bases = unit_bases(events, totals, promo_terms(events))
         bases.select("id", "item", "arm", "settle", "recorded", "paid", "received", "free_recorded", "free_missing").write_parquet(
             OUT / "unit_bases.parquet")
-    if "g1" in steps:
-        g1(events, design)
-    if "g3" in steps:
-        g3(bases, design)
-    if "d1" in steps:
-        d1(bases)
-    if "d2" in steps:
-        d2(bases, hist, design)
-    if "g2" in steps:
-        g2()
-    if "g4" in steps:
-        g4(design)
-    if "g5" in steps:
-        g5(design)
-    if "d3" in steps:
-        d3(design)
-    if "d4" in steps:
-        d4(design)
+    run = {"g1": lambda: g1(events, design), "g3": lambda: g3(bases, design), "d1": lambda: d1(bases),
+           "d2": lambda: d2(bases, hist, design), "g2": g2, "g4": lambda: g4(design), "g5": lambda: g5(design),
+           "d3": lambda: d3(design), "d4": lambda: d4(design)}
+    for name, step in run.items():
+        if name in steps:
+            reseed()
+            step()
 
 
 if __name__ == "__main__":
