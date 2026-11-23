@@ -545,7 +545,9 @@ def g2():
     miss_obs = test["missing_units"].to_numpy()
     _, item = np.unique(test["item"].to_numpy(), return_inverse=True)
     item_n = np.bincount(item)
-    boots = RNG.integers(0, n, size=(2000, n))
+    # 10,000 draws: the interval ends of the heavy-tailed policies (전부 1+1) move by several 만 원 between seeds at 2,000,
+    # and the boundaries below are read off where an end crosses zero.
+    boots = RNG.integers(0, n, size=(10000, n), dtype=np.int32)
     default = {x: float(supplier_shares([x])[0]) for x in arms}
     show("G2 사후정산 증정분: 돈 낸 수량 1개당 POS에 없는 증정 수량(전 행사)과 평가 행사의 합",
          pl.DataFrame([{"arm": ARM_NAMES[x], "missing_per_paid": per_paid.get(x, 0.0), "events": int((a == k).sum()),
