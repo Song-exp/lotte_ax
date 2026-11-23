@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT))
 from src.profit import CONFIG, DEFAULT_SHARE, FILLED, regular_costs  # noqa: E402
 from src.promo_types import load_promos  # noqa: E402
 from src.proxy_experiments import proxy_promos  # noqa: E402
+from src.unit_basis import recorded_basis  # noqa: E402
 
 MIN_EVENTS = 30
 
@@ -31,7 +32,7 @@ MIN_EVENTS = 30
 def measure():
     promo = proxy_promos(load_promos(ROOT / "data/processed/b5_raw.parquet", include_event_code=True))
     regular, source = regular_costs(ROOT, promo)
-    events = (pl.read_parquet(ROOT / "data/processed/causal_model/events.parquet")
+    events = (recorded_basis(pl.read_parquet(ROOT / "data/processed/causal_model/events.parquet"))
               .join(pl.read_parquet(ROOT / "data/processed/proxy_experiments/event_attributes.parquet").select("id", "settle"), on="id")
               .filter(pl.col("promo_cost").is_not_null(), pl.col("settle") == "사전정산")
               .with_columns(regular=pl.col("item").replace_strict(regular, default=None, return_dtype=pl.Float64),

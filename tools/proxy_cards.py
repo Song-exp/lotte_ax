@@ -36,9 +36,15 @@ def _sort(frame):
     return frame.with_columns(o=pl.col("arm").replace_strict({a: i for i, a in enumerate(ORDER)}, default=99)).sort("o", "context")
 
 
-def _effect_rows(frame, value=_n):
+FEW = "소수 상품에 민감"
+
+
+def _effect_rows(frame, value=_n, sensitive=()):
+    """`sensitive`: benefits whose overall lift one item moves by more than a fifth; marked on their overall row."""
+    def status(r):
+        return _status(r) + (f" · {FEW}" if r["arm"] in sensitive and r["axis"] == "전체" else "")
     return [[ARM.get(r["arm"], r["arm"]), r["context"] if r["context"] != "전체" else r["axis"], f"{r['events']:,}",
-             value(r["effect"]), _ci(r, value), f"{r['lift_pct']:+.1f}%" if r["lift_pct"] is not None else "—", _status(r)]
+             value(r["effect"]), _ci(r, value), f"{r['lift_pct']:+.1f}%" if r["lift_pct"] is not None else "—", status(r)]
             for r in _sort(frame).iter_rows(named=True)]
 
 
@@ -78,13 +84,22 @@ def build(root):
     pc = list(t["pace"].iter_rows(named=True))
     card("P4", f"개시 후 3일 판매로 다시 예측하면 28일 판매 오차율이 {pc[0]['wape_pct']:.1f}%에서 {pc[2]['wape_pct']:.1f}%로 줄어든다.",
          ["예측 근거", "WAPE"], [[r["model"], f"{r['wape_pct']:.1f}%"] for r in pc], "10~11월 행사 320건.")
-    base = units.filter(pl.col("experiment") == "E1–E3")
+    recorded = units.filter(pl.col("experiment") == "E1–E3")          # POS quantity: E9 splits it by receipts
+    # Overall effects by benefit are shown in paid units (free units of pre-settled gifts taken out; 07 section 2).
+    paid = pl.read_parquet(d / "paid_units.parquet").select("arm", p_effect="effect", p_low="low", p_high="high", p_lift="lift_pct")
+    base = (recorded.join(paid, on="arm", how="left")
+            .with_columns(effect=pl.coalesce("p_effect", "effect"), low=pl.coalesce("p_low", "low"),
+                          high=pl.coalesce("p_high", "high"), lift_pct=pl.coalesce("p_lift", "lift_pct"))
+            .drop("p_effect", "p_low", "p_high", "p_lift"))
     lift_of = {r["arm"]: r for r in base.iter_rows(named=True)}
-    card("E1", f"콤보증정(다른 상품 증정)의 구매 상품은 수량이 {lift_of['gift_combo']['lift_pct']:+.0f}% 늘었다({_status(lift_of['gift_combo'])}). "
+    few = {r["arm"]: r for r in pl.read_parquet(d / "influence.parquet").filter("sensitive").iter_rows(named=True)}
+    def few_text(arm):
+        return f" 상위 5개 상품이 증분의 {few[arm]['top5_share_pct']:.0f}%를 만들어 {FEW}하다." if arm in few else ""
+    card("E1", f"콤보증정(다른 상품 증정)의 구매 상품은 수량이 {lift_of['gift_combo']['lift_pct']:+.0f}% 늘었다({_status(lift_of['gift_combo'])}).{few_text('gift_combo')} "
                f"같은 상품을 더 주는 2+1({lift_of['gift_2p1']['lift_pct']:+.0f}%)·1+1({lift_of['gift_1p1']['lift_pct']:+.0f}%)보다 작다. 증정품으로 나간 상품은 처치에서 뺐다.",
-         EFFECT_HEAD, _effect_rows(base.filter(pl.col("arm").is_in(["gift_combo", "gift_1p1", "gift_2p1"]))), "순판매수량, 첫 28일 행사당 평균.")
-    card("E2", f"기타 N+M은 행사 {lift_of['gift_nm']['events']}건이고 대부분 3+1이다. 구간이 넓지만 수량 증가가 확인된다.",
-         EFFECT_HEAD, _effect_rows(base.filter(pl.col("arm").is_in(["gift_nm", "gift_2p1", "gift_1p1"]))), "순판매수량.")
+         EFFECT_HEAD, _effect_rows(base.filter(pl.col("arm").is_in(["gift_combo", "gift_1p1", "gift_2p1"])), sensitive=few), "돈 낸 수량(증정분 제외), 첫 28일 행사당 평균.")
+    card("E2", f"기타 N+M은 행사 {lift_of['gift_nm']['events']}건이고 대부분 3+1이다. 구간이 넓지만 수량 증가가 확인된다.{few_text('gift_nm')}",
+         EFFECT_HEAD, _effect_rows(base.filter(pl.col("arm").is_in(["gift_nm", "gift_2p1", "gift_1p1"])), sensitive=few), "돈 낸 수량(증정분 제외).")
     card("E3", "구독행사는 판매 변화가 작다. 조건부할인의 구간 할인은 전부 아이스크림이라, 번들 할인과의 차이를 조건 유형의 효과로 읽을 수 없다.",
          EFFECT_HEAD, _effect_rows(pl.concat([base.filter(pl.col("arm") == "subscription"),
                                               units.filter(pl.col("experiment") == "E3", pl.col("supported"))])), "순판매수량.")
@@ -118,9 +133,9 @@ def build(root):
          ["중분류 (2+1)", *slots], [[r["context"], *[f"{r[s]:+.0f}%" for s in slots]] for r in e8.iter_rows(named=True)],
          "시간대별 순판매수량 증가율. 하위 셀이 많아 다중비교 위험이 있다.")
     e9 = {r["arm"]: r for r in units.filter(pl.col("experiment") == "E9").iter_rows(named=True)}
-    tot = {r["arm"]: r for r in base.iter_rows(named=True)}
+    tot = {r["arm"]: r for r in recorded.iter_rows(named=True)}
     card("E9", f"2+1은 판매수량이 {tot['gift_2p1']['lift_pct']:.0f}% 늘 때 구매 영수증은 {e9['gift_2p1']['lift_pct']:.0f}% 늘었다. 증분의 절반 이상이 영수증당 수량 증가에서 나온다. 1+1은 영수증 수도 크게 늘었다.",
-         ["혜택", "판매수량 증가율", "구매 영수증 증가율", "영수증 증분(95% 구간)"],
+         ["혜택", "판매수량 증가율(POS 기록)", "구매 영수증 증가율", "영수증 증분(95% 구간)"],
          [[ARM[a], f"{tot[a]['lift_pct']:+.1f}%", f"{e9[a]['lift_pct']:+.1f}%", f"{e9[a]['effect']:+,.0f} ({_ci(e9[a])})"] for a in ORDER if a in e9])
     pr10 = {r["arm"]: r for r in t["per_receipt"].iter_rows(named=True)}
     e10 = {r["arm"]: r for r in units.filter(pl.col("experiment") == "E10").iter_rows(named=True)}

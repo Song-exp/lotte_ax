@@ -45,11 +45,14 @@ def carry(design, i, day):
             "prev_1p1": float(ended[-1] == "gift_1p1") if ended else 0.0}
 
 
-def event_table(design, effects, attrs, regular=None):
+def event_table(design, effects, attrs, regular=None, free=None, missing=None):
     """One row per estimated event: onset-time features and 28-day actual / DiD counterfactual.
 
     `regular` ({item: regular unit cost}, src/profit.py) is the cost used for profit; `promo_cost` stays as the
-    model feature and for reference."""
+    model feature and for reference. `free` ({event id: free units inside the recorded quantity},
+    src/unit_basis.py) turns `actual_units` into paid units; `goods_units` keeps the recorded quantity for profit.
+    Without it both are the recorded quantity. `missing` ({event id: free units the POS does not record}) fills
+    `missing_units`: recorded + missing is what left the shelf."""
     a = {r["id"]: r for r in attrs.iter_rows(named=True)}
     rows = []
     for k, r in enumerate(effects.events):
@@ -57,6 +60,7 @@ def event_table(design, effects, attrs, regular=None):
         i, x = r["i"], a[r["id"]]
         actual = effects.actual[k, 4:8].sum(axis=0)
         cf = effects.counterfactual[k, 4:8].sum(axis=0)
+        free_units = float((free or {}).get(r["id"], 0.0))
         rows.append({
             "id": r["id"], "i": i, "item": r["item"], "arm": r["arm"], "day": r["day"],
             "category": design.category[i], "large": design.large_category[i],
@@ -67,7 +71,9 @@ def event_table(design, effects, attrs, regular=None):
             "promo_cost": x["promo_cost"], "regular_cost": (regular or {}).get(r["item"]), "base_units": base[i],
             "pre28_units": float(np.nansum(design.panel.values[i, r["day"] - 28:r["day"], 0])),
             "pre28_revenue": float(np.nansum(design.panel.values[i, r["day"] - 28:r["day"], 1])),
-            "actual_units": actual[0], "actual_revenue": actual[1], "cf_units": cf[0], "cf_revenue": cf[1],
+            "actual_units": actual[0] - free_units, "actual_revenue": actual[1], "cf_units": cf[0], "cf_revenue": cf[1],
+            "goods_units": actual[0], "free_units": free_units,
+            "missing_units": float((missing or {}).get(r["id"], 0.0)),
             **carry(design, i, r["day"]),
         })
     return pl.DataFrame(rows, infer_schema_length=None)
@@ -255,6 +261,73 @@ def residual_quantiles(preds):
     ok = preds.filter(pl.col("pred_units") > 0, pl.col("actual_units") > 0)
     r = np.log(ok["actual_units"].to_numpy() / ok["pred_units"].to_numpy())
     return {p: float(np.quantile(r, p / 100)) for p in (10, 50, 80, 90)}
+
+
+# ---------------------------------------------------------------- stock from early sales
+
+PACE_DAYS = (1, 3, 7)
+
+
+def pace_rule(design, events, preds, stock_per_paid=None, holdout=(10, 11), days=PACE_DAYS):
+    """Re-set the 28-day stock of a running event from its first k days (docs/실험결과_기록.md 14.8).
+
+    Everything is in stock units: what leaves the shelf, free units included (recorded + missing).
+      pre   = rolling forecast (paid units) × stock per paid unit of the benefit
+      pace  = stock out in the first k days ÷ the benefit's median share of the 28-day stock gone by day k
+      blend = √(pre × pace)        (pace alone runs low: the first week of an event is weaker than the later ones)
+      stock = blend × the P80 multiple of the blend's residuals
+    preds: rolling predictions of the chosen model (id, arm, month, pred_units).
+    Returns (rule for the dashboard, fitted on every rolling event with `stock_per_paid` when given;
+             validation: fitted on the months before `holdout`, applied to `holdout`)."""
+    e = (preds.select("id", "arm", "month", "pred_units")
+         .join(events.select("id", "i", "day", "actual_units", "goods_units", "missing_units"), on="id")
+         .filter(pl.col("goods_units") > 0, pl.col("actual_units") > 0, pl.col("pred_units") > 0))
+    arm, month = e["arm"].to_numpy(), e["month"].to_numpy()
+    paid, pred = e["actual_units"].to_numpy(), e["pred_units"].to_numpy()
+    recorded = e["goods_units"].to_numpy()
+    stock = recorded + e["missing_units"].to_numpy()
+    values = design.panel.values
+    # stock out by day k: the recorded quantity so far × the event's own stock ÷ recorded ratio
+    early = {k: np.array([np.nansum(values[i, d:d + k, 0]) for i, d in zip(e["i"], e["day"])]) * stock / recorded for k in days}
+
+    def multiples(forecast, rows):
+        ok = rows & (forecast > 0)
+        r = np.log(stock[ok] / forecast[ok])
+        return {str(p): float(np.exp(np.quantile(r, p / 100))) for p in (10, 50, 80, 90)}
+
+    def fit(rows, ratio=None):
+        ratio = ratio or {a: float(stock[rows & (arm == a)].sum() / paid[rows & (arm == a)].sum()) for a in np.unique(arm[rows])}
+        pre = pred * np.array([ratio.get(a, 1.0) for a in arm])
+        rule = {"days": list(days), "share": {}, "multiple": {}, "pre_multiple": multiples(pre, rows)}
+        forecasts = {0: pre}
+        for k in days:
+            share_k = early[k] / stock
+            pooled = float(np.median(share_k[rows]))
+            share = {a: float(np.median(share_k[rows & (arm == a)])) if (rows & (arm == a)).sum() >= 20 else pooled
+                     for a in np.unique(arm)}
+            pace = early[k] / np.array([share[a] for a in arm])
+            forecasts[k] = np.sqrt(np.maximum(pace, 0) * pre)
+            rule["share"][str(k)] = {**share, "pooled": pooled}
+            rule["multiple"][str(k)] = multiples(forecasts[k], rows)
+        return rule, forecasts
+
+    test = np.isin(month, holdout)
+    fitted, forecasts = fit(~test)
+    rows = []
+    for k, forecast in forecasts.items():
+        m = fitted["pre_multiple"] if k == 0 else fitted["multiple"][str(k)]
+        plan, actual = forecast[test] * m["80"], stock[test]
+        rows.append({"day": k, "plan": "개시 전 P80" if k == 0 else f"{k}일 뒤 사전·속도 평균 P80", "events": int(test.sum()),
+                     "wape_pct": float(100 * np.abs(forecast[test] * m["50"] - actual).sum() / actual.sum()),
+                     "over_pct": float(100 * np.maximum(plan - actual, 0).sum() / actual.sum()),
+                     "short_pct": float(100 * np.maximum(actual - plan, 0).sum() / actual.sum()),
+                     "short_events_pct": float(100 * np.mean(actual > plan))})
+    validation = pl.DataFrame(rows)
+    rule, _ = fit(np.ones(len(arm), bool), stock_per_paid)
+    rule["validation"] = {str(r["day"]): {k: r[k] for k in ("events", "wape_pct", "over_pct", "short_pct", "short_events_pct")}
+                          for r in rows}
+    rule["holdout_months"] = list(holdout)
+    return rule, validation
 
 
 # ---------------------------------------------------------------- dashboard predictions

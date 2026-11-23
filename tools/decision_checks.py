@@ -29,7 +29,16 @@ from src.proxy_experiments import ARM_NAMES  # noqa: E402
 
 DATA = ROOT / "data/processed/causal_model"
 OUT = ROOT / "data/processed/decision_checks"
-MODEL = json.loads((DATA / "meta.json").read_text(encoding="utf-8"))["best"]["effect_model"]
+META = json.loads((DATA / "meta.json").read_text(encoding="utf-8"))
+MODEL = META["best"]["effect_model"]
+# The model predicts paid units. Profit needs the recorded quantity (free units of pre-settled gifts are goods the
+# retailer buys): paid units × this ratio, by benefit (08 meta; 1 when the benefit records no free units).
+GOODS = META.get("goods_per_paid", {})
+
+
+def goods_ratio(arms):
+    arms = np.asarray(arms, dtype=object)
+    return np.array([GOODS.get(a, 1.0) for a in arms.ravel()], dtype=float).reshape(arms.shape)
 RNG = np.random.default_rng(11)
 SUPPORT_MIN = .02      # ponytail: fixed propensity floor (also the A4 clip); a per-arm floor if positivity varies a lot
 P_FEATURES = ["log_price", "log_base", "trend", "log_stores", "month", "festival", "rivals", "order"]
@@ -39,7 +48,8 @@ def increments(frame, lift, base_units, base_revenue, cost, price, share=None):
     """Incremental gross profit and units of a benefit, given its (units, revenue) lift (definition: src/profit.py).
     `share` None takes each benefit's own supplier share."""
     du, dr = base_units * lift[:, 0], base_revenue * lift[:, 1]
-    return incremental_profit(dr, du, cost, benefit_value(base_units + du, base_revenue + dr, price),
+    goods = (base_units + du) * goods_ratio(frame["arm"].to_list())
+    return incremental_profit(dr, goods - base_units, cost, benefit_value(goods, base_revenue + dr, price),
                               supplier_shares(frame["arm"].to_list(), share)), du
 
 
@@ -57,12 +67,14 @@ def policy_arrays(test, lift, share=None):
     cost, bu, br = (test[k].to_numpy()[:, None] for k in ("regular_cost", "pre28_units", "pre28_revenue"))
     price = np.exp(test["log_price"].to_numpy())
     price = np.nan_to_num(np.where(np.isfinite(price), price, br[:, 0] / np.maximum(bu[:, 0], 1e-9)))
-    spend_a = benefit_value(bu * (1 + lift[:, :, 0]), br * (1 + lift[:, :, 1]), price[:, None])
-    mhat = incremental_profit(br * lift[:, :, 1], bu * lift[:, :, 0], cost, spend_a,
-                              supplier_shares(sorted(DASHBOARD_ARMS), share)[None, :])
-    spend_obs = benefit_value(test["actual_units"].to_numpy(), test["actual_revenue"].to_numpy(), price)
+    arms = sorted(DASHBOARD_ARMS)
+    goods_a = bu * (1 + lift[:, :, 0]) * goods_ratio(arms)[None, :]
+    spend_a = benefit_value(goods_a, br * (1 + lift[:, :, 1]), price[:, None])
+    mhat = incremental_profit(br * lift[:, :, 1], goods_a - bu, cost, spend_a, supplier_shares(arms, share)[None, :])
+    goods_obs = (test["goods_units"] if "goods_units" in test.columns else test["actual_units"]).to_numpy()
+    spend_obs = benefit_value(goods_obs, test["actual_revenue"].to_numpy(), price)
     y = incremental_profit((test["actual_revenue"] - test["cf_revenue"]).to_numpy(),
-                           (test["actual_units"] - test["cf_units"]).to_numpy(), cost[:, 0], spend_obs,
+                           goods_obs - test["cf_units"].to_numpy(), cost[:, 0], spend_obs,
                            supplier_shares(test["arm"].to_list(), share))
     return mhat, y, spend_a, spend_obs
 

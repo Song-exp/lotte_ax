@@ -98,6 +98,8 @@ def export():
         "sensitivity": pl.read_parquet(cache / "paired_control_sensitivity.parquet").to_dicts(),
         "examples": examples,
         "pretrend_sensitivity": pretrend_sensitivity(),
+        # benefits whose overall lift moves by more than a fifth when one item is left out (07 notebook)
+        "influence": model_payload.influence(ROOT),
         "proxy": proxy_cards.build(ROOT),
     }
     out = ROOT / "dashboard/md-promo-site/dist/analysis-data.js"

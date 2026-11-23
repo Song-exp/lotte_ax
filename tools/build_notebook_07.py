@@ -33,9 +33,10 @@ from src.pos_extended_panel import build_extended_panel
 from src.proxy_experiments import (ARM_NAMES, PROXY_ARMS, build_design, category_total_panel, day_mask_panel,
                                    event_attributes, zero_fill)
 from src.proxy_estimates import (axis_groups, category_groups, error_decomposition, event_forecasts,
-                                 horizon_experiment, interval_experiment, new_item_experiment, online_share,
-                                 pace_experiment, profit_summary, ratio_summary)
+                                 horizon_experiment, influence_summary, interval_experiment, new_item_experiment, online_share,
+                                 pace_experiment, paid_units_summary, profit_summary, ratio_summary)
 from src.profit import SHARES, regular_costs
+from src.unit_basis import recorded_free_units
 
 def note(text):
     display(Markdown("**계산 메모**　" + text))
@@ -83,7 +84,15 @@ def flag(frame):
 whole = flag(whole)
 note("06과 같은 대조군 규칙으로 전체 데이터에서 다시 추정했다. 새 유형은 06에서 제외됐던 등록을 별도 유형으로 분류한 것이다. 추천 근거는 지원 기준 충족, 95% 구간이 0을 벗어남, 사전추세 p≥0.05일 때만 붙인다.")
 table(whole.select("arm", "outcome", "events", "treated_skus", "control_skus", "baseline", "effect", "low", "high",
-                   "lift_pct", "joint_pretrend_p", "recommendation_ready").sort("outcome", "arm"))"""),
+                   "lift_pct", "joint_pretrend_p", "recommendation_ready").sort("outcome", "arm"))
+free = recorded_free_units(root, promo, matches, dict(zip(attrs["id"], attrs["settle"])))
+paid_units = paid_units_summary(full, free, grouped_indices(full.events)).filter(pl.col("axis") == "전체")
+note("**돈 낸 수량 기준.** 위 표의 수량은 POS에 기록된 수량이다. 사전정산 증정 행사는 증정분이 수량에 들어가고(1+1은 2개가 반값씩 찍힌다) 사후정산 행사는 들어가지 않아 두 기준이 섞여 있다. 사전정산 증정 행사의 증정분을 영수증에서 구해 뺀 값이 돈 낸 수량이다. 반사실은 그대로다. 08의 수량 라벨과 홈쇼핑 전이 대응표는 이 기준을 쓴다.")
+table(paid_units.select("arm", "events", "free_units", "recorded_lift_pct", "effect", "low", "high", "lift_pct",
+                        "lift_low_pct", "lift_high_pct").sort("lift_pct", descending=True))
+influence = influence_summary(full)
+note("**소수 상품에 대한 민감도.** 유형마다 상품을 하나씩 빼고 수량 증가율을 다시 계산했다. 한 상품을 뺐을 때 증가율이 5분의 1 넘게 바뀌면 '소수 상품에 민감'으로 표시한다. top5_share_pct는 증분이 큰 상품 다섯 개가 유형 증분에서 차지하는 몫이다. 대시보드와 근거 카드는 이 표시를 함께 보여 준다.")
+table(influence.sort("max_relative_change_pct", descending=True))"""),
 ("md", "## 3. 행사 조건과 시기 축 (E3 · E5 · E11 · E12 · R2)"),
 ("py", """axis_specs = [("E3", "sub", "조건 유형", ["disc_cond"]),
               ("E5", "settle", "정산방식(기술)", ["gift_2p1", "gift_1p1", "disc_cond"]),
@@ -182,7 +191,7 @@ note("A7 목표 도입률과 실제 첫 28일 최대 판매 점포 수의 순위
 table(goal)"""),
 ("md", "## 8. 저장"),
 ("py", """effect_rows = pl.concat([whole.with_columns(pl.lit("E1–E3").alias("experiment")), axes, effects_panels], how="diagonal_relaxed")
-outputs = {"effects": effect_rows, "profit": profit, "per_receipt": per_receipt, "online_share": online,
+outputs = {"effects": effect_rows, "paid_units": paid_units, "influence": influence, "profit": profit, "per_receipt": per_receipt, "online_share": online,
            "horizon": horizon, "interval": interval, "pace": pace, "decomposition": decomposition,
            "new_items": new_items, "new_item_launch": launch, "event_attributes": attrs,
            "eligibility_flow": sample_flow(audit)}

@@ -21,6 +21,7 @@ from src.causal_experiment import estimate  # noqa: E402
 from src.causal_model import CARRY, NUMERIC, event_table, month_start, rolling_validation, wape_table  # noqa: E402
 from src.causal_pos_panel import build_pos_panel  # noqa: E402
 from src.proxy_experiments import PROXY_ARMS, build_design, event_attributes  # noqa: E402
+from src.unit_basis import recorded_free_units  # noqa: E402
 
 OUT = ROOT / "data/processed/model_upgrade"
 CHOSEN = json.loads((ROOT / "data/processed/causal_model/meta.json").read_text(encoding="utf-8"))["best"]["effect_model"]
@@ -49,9 +50,11 @@ def main():
     _, promo, design, _ = build_design(ROOT, paths, config)
     matches, _ = design.matches(arm_set=PROXY_ARMS, control_scope="other_category", profile_matching=True)
     attrs, _ = event_attributes(design, promo, matches)
-    events = event_table(design, estimate(design.panel, matches, design.category, n_boot=0), attrs)
+    free = recorded_free_units(ROOT, promo, matches, dict(zip(attrs["id"], attrs["settle"])))     # paid units, as in 08
+    events = event_table(design, estimate(design.panel, matches, design.category, n_boot=0), attrs, free=free)
     old = pl.read_parquet(ROOT / "data/processed/causal_model/events.parquet")
-    assert events.height == old.height and np.allclose(events["cf_units"], old["cf_units"]), "08 event table changed"
+    assert (events.height == old.height and np.allclose(events["cf_units"], old["cf_units"])
+            and np.allclose(events["actual_units"], old["actual_units"])), "08 event table changed"
     print(events.select(pl.col(CARRY).is_null().mean()))
 
     _, preds = rolling_validation(design, events, feature_sets={"": NUMERIC, " + 이월": NUMERIC + CARRY})

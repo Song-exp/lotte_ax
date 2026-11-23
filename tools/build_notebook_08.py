@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CELLS = [
 ("md", """# 08. 2단 인과 모델과 월별 롤링 검증
 
-예측 = **무행사 기준수요(1단) × (1 + 상황별 혜택 효과(2단))**. 2단 라벨은 06 설계의 행사별 첫 28일 DiD 결과다. 3~11월 각 월을 그 이전에 끝난 행사·창으로만 학습해 예측했다. 설계: [인과모델·대시보드 설계](../docs/인과모델_대시보드_설계.md)."""),
+예측 = **무행사 기준수요(1단) × (1 + 상황별 혜택 효과(2단))**. 2단 라벨은 06 설계의 행사별 첫 28일 DiD 결과다. 3~11월 각 월을 그 이전에 끝난 행사·창으로만 학습해 예측했다. 수량은 돈을 낸 수량이다(증정으로 받은 수량 제외, 1장). 설계: [인과모델·대시보드 설계](../docs/인과모델_대시보드_설계.md)."""),
 ("md", "## 1. 전체 데이터 행사 표"),
 ("py", """from html import escape
 from pathlib import Path
@@ -28,8 +28,9 @@ from src.causal_experiment import START, estimate
 from src.causal_pos_panel import build_pos_panel
 from src.proxy_experiments import ARM_NAMES, PROXY_ARMS, build_design, event_attributes
 from src.profit import ARM_SHARES, DEFAULT_SHARE, regular_costs
+from src.unit_basis import missing_free_units, recorded_free_units
 from src.causal_model import (DASHBOARD_ARMS, MIN_ARM_EVENTS, Baseline, Effect, eligible_items, event_table,
-                              month_start, residual_quantiles, rolling_validation, scenario_frame, wape_table)
+                              month_start, pace_rule, residual_quantiles, rolling_validation, scenario_frame, wape_table)
 
 def note(text):
     display(Markdown("**계산 메모**　" + text))
@@ -54,11 +55,18 @@ matches, audit = design.matches(arm_set=PROXY_ARMS, **rule)
 attrs, _ = event_attributes(design, promo, matches)
 full = estimate(design.panel, matches, design.category, n_boot=0)
 regular, regular_source = regular_costs(root, promo)
-events = event_table(design, full, attrs, regular)
+settle = dict(zip(attrs["id"], attrs["settle"]))
+free = recorded_free_units(root, promo, matches, settle)
+missing = missing_free_units(root, promo, matches, settle)
+events = event_table(design, full, attrs, regular, free, missing)
 assert events.height == len(full.events)
 note("06 대조군 규칙, 전체 데이터(전 점포·전 SKU)로 행사별 첫 28일 실제 판매와 DiD 반사실을 만들었다. 모든 피처는 개시 전에 알 수 있는 값이다.")
+note("**수량은 돈을 낸 수량이다.** 사전정산 증정 행사는 증정분이 POS 수량에 들어가고 사후정산 행사는 들어가지 않는다. 영수증에서 사전정산 증정 행사의 증정분(1+1은 2개마다 1개, 2+1은 3개마다 1개)을 구해 뺐다(src/unit_basis.py). 기록 수량은 goods_units에 남겨 이익 계산에 쓴다. 사후정산 증정 행사에서 POS에 없는 증정분은 missing_units에 둔다. 재고 소요는 기록 수량에 이것을 더한 값이다.")
 table(events.group_by("arm").agg(행사=pl.len(), SKU=pl.col("item").n_unique(),
-                                 실제_28일=pl.col("actual_units").mean(), 반사실_28일=pl.col("cf_units").mean()).sort("arm"))"""),
+                                 실제_28일=pl.col("actual_units").mean(), 반사실_28일=pl.col("cf_units").mean(),
+                                 기록_수량_28일=pl.col("goods_units").mean(),
+                                 돈_낸_수량_대비_기록=pl.col("goods_units").sum() / pl.col("actual_units").sum(),
+                                 돈_낸_수량_대비_재고_소요=(pl.col("goods_units") + pl.col("missing_units")).sum() / pl.col("actual_units").sum()).sort("arm"))"""),
 ("md", "## 2. 월별 롤링 검증 (3~11월)"),
 ("py", """sizes, preds = rolling_validation(design, events)
 note("각 월 1일 이전에 28일 결과가 모두 끝난 행사·무행사 창만으로 학습했다(코드에서 단언). 12월 개시는 28일 관측이 끝나지 않아 제외했다.")
@@ -127,8 +135,15 @@ lift = all_lifts[effect_name]
 bu = np.array([base_of[i][0] for i in scen["i"]])
 br = np.array([base_of[i][1] for i in scen["i"]])
 large_arms = set(final_events.select("large", "arm").unique().iter_rows())
+# Recorded quantity per paid unit, by benefit: what profit multiplies the cost by (free units a pre-settled event records).
+goods_per_paid = {a: float(v) for a, v in final_events.group_by("arm").agg(
+    pl.col("goods_units").sum() / pl.col("actual_units").sum()).iter_rows()}
+# Units that leave the shelf per paid unit (recorded + free units a post-settled event does not record): stock.
+stock_per_paid = {a: float(v) for a, v in final_events.group_by("arm").agg(
+    (pl.col("goods_units") + pl.col("missing_units")).sum() / pl.col("actual_units").sum()).iter_rows()}
 scen = scen.with_columns(
     base_units=bu, base_revenue=br, units=bu * (1 + lift[:, 0]), revenue=br * (1 + lift[:, 1]),
+    goods_units=bu * (1 + lift[:, 0]) * np.array([goods_per_paid.get(a, 1.0) for a in scen["arm"]]),
     units_p10=bu * (1 + lift[:, 0]) * np.exp(quantiles[10]), units_p80=bu * (1 + lift[:, 0]) * np.exp(quantiles[80]),
     units_p90=bu * (1 + lift[:, 0]) * np.exp(quantiles[90]),
     cost_source=pl.col("item").map_elements(lambda x: regular_source.get(x, "미상"), pl.String),
@@ -140,7 +155,10 @@ note(f"12월 1일 직전 28일 기준으로 사전 조건을 충족한 상품 {l
 table(scen.group_by("arm").agg(상품=pl.len(), 평균_증가율=((pl.col("units") / pl.col("base_units")) - 1).mean() * 100,
                                근거=pl.col("support").mode().first()).sort("arm"))
 note("이익 계산의 단위 원가는 평소 원가다. A7 원가나 사후정산 등록의 원가가 있는 상품은 기록된 최고 원가를 쓰고, 사전정산 등록만 있는 상품은 정상가 × 같은 중분류의 원가율로 채운다(src/profit.py). 모델 피처 cost_ratio는 종전대로 B5 행사원가 중앙값을 쓴다.")
-table(scen.group_by("cost_source").agg(행=pl.len()))"""),
+table(scen.group_by("cost_source").agg(행=pl.len()))
+pace, pace_validation = pace_rule(design, events, chosen, stock_per_paid)
+note("**행사를 시작한 뒤 물량 다시 잡기.** 개시 뒤 1·3·7일 동안 나간 수량(증정분 포함)으로 28일 재고 소요를 다시 잡는 규칙이다. 재예측 = √(사전 예측 × 초기 판매 속도 예측)이고 물량은 그 값에 잔차의 P80 배수를 곱한다. 속도 예측은 나간 수량 ÷ 그 유형의 (k일 ÷ 28일) 판매 비율 중앙값이다. 아래는 3~9월 롤링 예측으로 비율과 배수를 정하고 10~11월 행사에 적용한 검증이다(과잉·부족은 실제 재고 소요 대비 %). 대시보드에 넣는 규칙은 3~11월 전체로 다시 맞춘다.")
+table(pace_validation)"""),
 ("md", "## 5. 저장"),
 ("py", """history = chosen.join(events.select("id", "item", "day", "category", "cf_units"), on="id")
 meta = {"best": {k: best[k] for k in ("baseline_model", "effect_model", "wape_units", "wape_revenue")},
@@ -149,9 +167,15 @@ meta = {"best": {k: best[k] for k in ("baseline_model", "effect_model", "wape_un
         "quantiles": quantiles, "arm_events": effect.arm_n, "decision_day": str(START + __import__("datetime").timedelta(days=decision)),
         "eligible_items": int(len(eligible)), "rolling_events": int(chosen.height),
         # supplier_share: the single fallback, kept for readers that take one number (agent/payload.py, tests/parity_js.mjs)
-        "supplier_shares": ARM_SHARES, "supplier_share_default": DEFAULT_SHARE, "supplier_share": DEFAULT_SHARE}
+        "supplier_shares": ARM_SHARES, "supplier_share_default": DEFAULT_SHARE, "supplier_share": DEFAULT_SHARE,
+        # units are paid units; profit multiplies the cost by units × goods_per_paid[benefit]
+        # stock needs units × stock_per_paid[benefit]: the free units of post-settled gifts are not in the POS
+        "unit_basis": "paid", "goods_per_paid": goods_per_paid, "stock_per_paid": stock_per_paid,
+        # stock re-set from the first k days of a running event (stock units; src/causal_model.py pace_rule)
+        "pace_rule": pace}
 outputs = {"events": events, "rolling_preds": preds, "rolling_wape": overall, "rolling_by_month": by_month,
-           "rolling_by_arm": by_arm, "coverage": coverage, "scenario": scen, "history": history}
+           "rolling_by_arm": by_arm, "coverage": coverage, "scenario": scen, "history": history,
+           "pace_validation": pace_validation}
 for name, frame in outputs.items():
     frame.write_parquet(out / f"{name}.parquet")
 (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
