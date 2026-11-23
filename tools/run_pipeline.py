@@ -23,7 +23,9 @@ STEPS = [
     ("advanced_checks", ["tools/advanced_checks.py"]),
     ("export_dashboard", ["tools/export_md_dashboard.py"]),
 ]
-OPTIONAL = ["slot_feature_check", "interview_checks", "within_sku_checks", "verify_findings", "model_upgrade_check"]
+# One-off experiment scripts behind docs/실험결과_기록.md 5~8장, 12.1, 3장 E4의 민감도, 14장. They read the 07 · 08 outputs.
+OPTIONAL = ["slot_feature_check", "interview_checks", "within_sku_checks", "verify_findings", "model_upgrade_check",
+            "cost_ratio_feature_check", "free_unit_check", "extra_experiments"]
 
 
 def main():
