@@ -1,6 +1,7 @@
 """Export aggregates and selected matching examples for the MD dashboard."""
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -14,6 +15,25 @@ from src.causal_pos_panel import input_stamp  # noqa: E402
 sys.path.insert(0, str(ROOT / "tools"))
 import model_payload  # noqa: E402
 import proxy_cards  # noqa: E402
+
+
+def pretrend_sensitivity():
+    """B7 by benefit and outcome: how large a parallel-trend violation (in units of the largest pre-period change)
+    it takes to overturn the effect. Lets a reader of the payload say "signal, but robust" (M̄ ≥ 1) instead of
+    holding back every benefit that shows a pre-trend. Measured on the 07 design (all stores)."""
+    path = ROOT / "data/processed/method_checks/b7_pretrend_sensitivity.parquet"
+    if not path.exists():
+        return []
+    from src.proxy_experiments import ARM_NAMES
+    code = {name: arm for arm, name in ARM_NAMES.items()}
+    rows = []
+    for r in pl.read_parquet(path).iter_rows(named=True):
+        m = r["breakdown_Mbar"]
+        m = float(m) if m is not None and math.isfinite(m) else None
+        rows.append({"arm": code.get(r["arm"], r["arm"]), "outcome": r["outcome"], "events": r["events"],
+                     "lift_pct": r["lift_pct"], "linear_adjusted_lift_pct": r["linear_adjusted_lift_pct"],
+                     "breakdown_Mbar": m, "sensitive": None if m is None else m < 1})
+    return rows
 
 
 def export():
@@ -77,6 +97,7 @@ def export():
         "holdout": holdout.to_dicts(),
         "sensitivity": pl.read_parquet(cache / "paired_control_sensitivity.parquet").to_dicts(),
         "examples": examples,
+        "pretrend_sensitivity": pretrend_sensitivity(),
         "proxy": proxy_cards.build(ROOT),
     }
     out = ROOT / "dashboard/md-promo-site/dist/analysis-data.js"
