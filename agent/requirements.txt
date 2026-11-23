@@ -1,0 +1,4 @@
+# The agent runs on the Python standard library. Install these only when needed:
+#   agent/.venv/Scripts/python -m pip install -r agent/requirements.txt
+anthropic   # only when LLM_PROVIDER=anthropic
+pytest      # optional test runner; the tests are plain functions with asserts
