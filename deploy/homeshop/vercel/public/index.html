@@ -17,11 +17,11 @@
   <script defer src="plan-reference-data.js"></script>
   <script defer src="plan-references.js"></script>
   <script defer src="live-planning.js"></script>
-</head>
+<script defer src="/employee-menu.js"></script></head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
   <div class="layout">
-    <header class="header"><div class="brand"><a class="brand-home" href="?mode=live" aria-label="롯데홈쇼핑 홈 · 새 대화 시작"><img class="logo-img" src="lotte-homeshopping-logo.png" alt="롯데홈쇼핑"></a><span class="app-title">프로모션 어시스턴트</span></div></header>
+    <header class="header"><div class="brand"><a class="brand-home" href="?mode=live" aria-label="롯데홈쇼핑 홈 · 새 대화 시작"><img class="logo-img" src="lotte-homeshopping-logo.png" alt="롯데홈쇼핑"></a><span class="app-title">프로모션 어시스턴트</span></div><form class="employee-account" method="post" action="/api/session" hidden><span></span><input type="hidden" name="action" value="logout"><button type="submit">로그아웃</button></form></header>
     <main id="main" tabindex="-1">
       <div class="workspace">
         <div class="planning-toolbar">
@@ -97,7 +97,7 @@
               <legend>프로모션 구성 <button type="button" id="competitor-info" aria-controls="competitor-panel" aria-expanded="false">경쟁사 사례 보기</button></legend>
               <section id="competitor-panel" popover="manual" role="region" aria-labelledby="competitor-heading" hidden>
                 <div class="competitor-head"><h3 id="competitor-heading">경쟁사 프로모션 사례</h3><button type="button" id="competitor-close" aria-label="경쟁사 사례 닫기">닫기</button></div>
-                <p id="competitor-context"></p><div id="competitor-cases"></div>
+                <div id="competitor-cases"></div>
               </section>
               <div id="model-sliders"></div>
               <button type="button" id="model-restore" class="text-button">AI추천으로 복원</button>

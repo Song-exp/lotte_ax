@@ -64,11 +64,10 @@ body[data-live-selected="true"] .chat-top button:is([aria-label="기능 더 보�
 #competitor-info:is(:hover,:focus-visible,[aria-expanded="true"]) { text-decoration:underline; text-underline-offset:3px; }
 #competitor-panel { position:fixed; inset:auto; z-index:50; box-sizing:border-box; width:min(385px,calc(100vw - 16px)); margin:0; padding:15px; overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:12px; background:white; color:var(--ink); box-shadow:0 5px 24px #17252f29; text-align:left; }
 #competitor-panel[hidden] { display:none; }
-.competitor-head,.competitor-links { display:flex; align-items:center; gap:12px; }
-.competitor-head { justify-content:space-between; }
+.competitor-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .competitor-head h3 { margin:0; font-size:15px; }
 #competitor-close { background:white; color:var(--muted); padding:3px 6px; cursor:pointer; border:0; }
-#competitor-context,.competitor-match { font-size:12px; color:var(--muted); margin:4px 0; }
 #competitor-cases article { border-top:1px solid var(--line); margin-top:9px; padding-top:9px; font-size:13px; }
-.competitor-offer { margin:5px 0; overflow-wrap:anywhere; }
-.competitor-links a { font-size:12px; text-underline-offset:3px; color:var(--ink); }
+.competitor-fields { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:0; color:var(--ink); }
+.competitor-fields dt { font-weight:500; }
+.competitor-fields dd { margin:0; font-weight:700; overflow-wrap:anywhere; }

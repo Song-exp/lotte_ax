@@ -3,7 +3,6 @@
 (() => {
   const button = document.getElementById("competitor-info");
   const panel = document.getElementById("competitor-panel");
-  const context = document.getElementById("competitor-context");
   const cases = document.getElementById("competitor-cases");
   let timer, pinned = false, restoringFocus = false;
 
@@ -52,48 +51,56 @@
     }, 220);
   }
 
-  function addLink(parent, url, text) {
-    if (!url?.startsWith("https://")) return;
-    const a = element("a", text);
-    a.href = url;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    parent.append(a);
+  function offerDetails(row) {
+    const title = row.report_title || "";
+    const marker = /증정|사은품|체험분|무료\s*체험|무이자|할인|적립|쿠폰|세일|SALE|방송에서만.+(?:더|추가)/i;
+    const phrases = [];
+    function collect(fragment) {
+      for (const part of fragment.split("+")) {
+        const text = part.trim().replace(/방송중/g, "방송 중").replace(/파츠(\d)/g, "파츠 $1")
+          .replace(/(체험분|무료체험|추가)(\d)/g, "$1 $2").replace(/(병|박스)더/g, "$1 더");
+        if (marker.test(text) && !phrases.includes(text)) phrases.push(text);
+      }
+    }
+    const product = title.replace(/\[([^\]]+)\]|\(([^()]*)\)/g, (group, square, round) => {
+      const fragment = square ?? round;
+      if (!marker.test(fragment)) return group;
+      collect(fragment);
+      return "";
+    }).split("+").filter((part, index) => {
+      if (index === 0 || !marker.test(part)) return true;
+      collect(part);
+      return false;
+    }).join("+").trim();
+    const fallback = (row.benefit_terms || "").replace("방송 한정 추가 구성 문구", "방송 한정 추가 구성");
+    return { product: phrases.length && product ? product : (row.schedule_title || title),
+      benefit: phrases.join(" · ") || fallback || "혜택 정보 없음" };
   }
 
-  function item(row) {
+  function item(row, category) {
+    const details = offerDetails(row);
+    const fields = element("dl", null, "competitor-fields");
+    for (const [label, value] of [["품목", details.product], ["분류", row.family || category], ["적용 혜택", details.benefit]]) {
+      fields.append(element("dt", label), element("dd", value));
+    }
     const article = element("article");
-    const start = row.starts_at.slice(0,16).replace("T"," ");
-    const end = row.ends_at.slice(0,10) === row.starts_at.slice(0,10) ? row.ends_at.slice(11,16) : row.ends_at.slice(0,16).replace("T"," ");
-    const time = row.clock_difference_minutes == null ? "" : " · 시작 시각 "+row.clock_difference_minutes+"분 차이";
-    const label = row.match === "category_and_time" ? "중분류만 일치" :
-      row.match === "product_only" ? "품목만 유사" : row.match_label;
-    article.append(element("strong",row.channel+" · "+start+"~"+end),
-      element("p",label+(row.family ? " · "+row.family : "")+time,"competitor-match"),
-      element("p",row.report_title,"competitor-offer"));
-    const links = element("div",null,"competitor-links");
-    addLink(links,row.report_url,"혜택 원문");
-    addLink(links,row.schedule_archive,"편성표 원본");
-    article.append(links);
+    article.append(fields);
     return article;
   }
 
   function bind(result, plan) {
     dismiss();
     cases.replaceChildren();
-    context.textContent = "";
     button.disabled = !plan;
     if (!plan) return;
     if (!result) {
-      context.textContent = "방송 " + plan.broadcast_id + " · " + plan.product;
-      cases.append(element("p","현재 서버가 이 방송의 경쟁사 사례를 반환하지 않았습니다."));
+      cases.append(element("p","경쟁사 사례를 불러오지 못했습니다."));
       return;
     }
-    context.textContent = result.category+" 중분류 · "+result.before.slice(0,16).replace("T"," ")+" 이전 방송 · 한국시간 기준 ±"+result.window_minutes+"분";
     if (result.examples.length) {
-      cases.append(...result.examples.map(item));
+      cases.append(...result.examples.map(row => item(row, result.category)));
     } else {
-      cases.append(element("p","수집한 296건 중 이 방송에 연결할 유사 품목이나 같은 중분류·시간대의 편성이 없습니다."));
+      cases.append(element("p","일치하는 경쟁사 사례가 없습니다."));
     }
   }
 
