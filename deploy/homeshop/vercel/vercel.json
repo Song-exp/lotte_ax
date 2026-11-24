@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/api/demo/:path*", "destination": "/api/gateway?route=:path*" },
+    { "source": "/healthz", "destination": "/api/gateway?route=healthz" }
+  ]
+}
