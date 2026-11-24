@@ -12,6 +12,7 @@
   <script defer src="promo-model.js"></script>
   <script defer src="broadcast.js"></script>
   <script defer src="competitor-promotions.js"></script>
+  <script defer src="plan-kpi-inputs.js"></script>
   <script defer src="model-binding.js"></script>
   <script defer src="chat.js"></script>
   <script defer src="plan-reference-data.js"></script>
@@ -137,10 +138,9 @@
 
           <div class="outputs">
             <section class="detail first" id="simulator-comparison" aria-label="시뮬레이션 결과">
-              <div id="model-benefits" class="bound-only model-benefits"></div>
               <div class="metrics" id="plan-metrics"></div>
               <p class="plan-note free-only" id="plan-note" hidden></p>
-              <div class="table-scroll" id="plan-table"></div>
+              <div class="table-scroll free-only" id="plan-table"></div>
             </section>
             <section class="detail bound-only" id="model-evidence" aria-labelledby="model-evidence-title">
               <h3 id="model-evidence-title">공헌이익 증감 비교</h3>

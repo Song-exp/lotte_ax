@@ -103,21 +103,6 @@
     const s = sliders.find(slider => data.proposal[slider.key] > 0);
     return s ? s.name + " " + amount(s,data.proposal[s.key]) : "프로모션 미적용";
   }
-  function table(headers, rows) {
-    const node = element("table"), head = node.createTHead().insertRow(), body = node.createTBody();
-    for (const title of headers) {
-      const th = element("th",title);
-      th.scope = "col";
-      head.append(th);
-    }
-    for (const values of rows) {
-      const row = body.insertRow(), th = element("th",values[0]);
-      th.scope = "row";
-      row.append(th);
-      for (const value of values.slice(1)) row.append(element("td",value));
-    }
-    return node;
-  }
   function bars(id, records, format) {
     const vals = records.map(row => row.value).filter(Number.isFinite);
     const lo = Math.min(0,...vals), hi = Math.max(0,...vals), span = hi-lo || 1, zero = -100*lo/span;
@@ -139,15 +124,57 @@
     });
     at(id).replaceChildren(...nodes);
   }
-  function renderEconomics(e) {
-    const grid = element("div",null,"model-benefits-grid");
-    const benefit = e.total_face_benefit_krw == null ? "가액 미지정" : won(e.total_face_benefit_krw);
-    for (const [label,value] of [["상품 기준가",won(e.price_krw)],["카드 적용 후 부담액",won(e.cash_pay_krw)],["총 액면 혜택",benefit]]) {
-      const item = element("div");
-      item.append(element("small",label),element("strong",value));
-      grid.append(item);
+  function benefitCost(data) {
+    const {proposal, economics, forecast, plan} = data;
+    if (proposal.card_pct) return ["미추정", "구매 1개당 청구할인 " + won(economics.card_discount_krw)];
+    const gift = data.method === "gift_presence";
+    if (!gift && !proposal.coupon_pct && !proposal.points_pct) return ["0원", "혜택 미적용"];
+    let perUnit, note;
+    if (gift) {
+      const assigned = window.PLAN_KPI_INPUTS?.giftCosts[plan.broadcast_id];
+      if (!assigned || assigned.gift !== plan.gift_id || assigned.campaign !== plan.campaign_id ||
+          proposal.gift_value_krw == null || proposal.gift_value_krw !== plan.gift_value_krw) {
+        return ["미추정", "선택한 사은품 매입가 미확인"];
+      }
+      perUnit = assigned.cost;
+      note = "사은품 매입비 · 판매 1개당 1개 지급 가정";
+    } else if (proposal.coupon_pct) {
+      perUnit = economics.coupon_krw;
+      note = "쿠폰 할인액 · 예상 판매분 전체 적용 기준";
+    } else {
+      perUnit = economics.points_krw;
+      note = "적립 예정액 · 예상 판매분 전체 적용 기준";
     }
-    at("model-benefits").replaceChildren(grid);
+    return [won(Number.isFinite(forecast.units) && Number.isFinite(perUnit) ? forecast.units * perUnit : null), note];
+  }
+
+  function breakEven(data) {
+    if (data.method === "unsupported_card") return ["미추정", "카드할인 판매수량 미추정"];
+    if (data.method !== "gift_presence" && !data.proposal.coupon_pct && !data.proposal.points_pct) {
+      return ["해당 없음", "혜택 미적용"];
+    }
+    const {units, profit_krw:profit} = data.forecast;
+    const target = data.baseline.profit_krw;
+    const note = data.method === "gift_presence" ? "기본안 공헌이익 회수 · 사은품 제공 기준" : "기본안 공헌이익 회수 기준";
+    if (data.model_version !== window.PLAN_KPI_INPUTS?.proportionalProfitModel ||
+        !Number.isFinite(units) || units <= 0 || !Number.isFinite(profit) || !Number.isFinite(target)) {
+      return ["미추정", note];
+    }
+    if (target <= 0) return ["총 0개", note];
+    if (profit <= 0) return ["회수 불가", "개당 예상 공헌이익이 0원 이하"];
+    const minimum = Math.ceil(target / (profit / units));
+    return ["총 " + number(minimum) + "개", note];
+  }
+
+  function resultMetrics(data) {
+    const {forecast, delta} = data;
+    const salesDelta = Number.isFinite(delta.units) ? delta.units * data.plan.price_krw : null;
+    return [
+      ["예상 공헌이익", won(forecast.profit_krw), "기본안 대비 " + won(delta.profit_krw,true)],
+      ["예상 비용", ...benefitCost(data)],
+      ["예상 매출액", won(forecast.gross_order_value_krw), "총주문액 · 기본안 대비 " + won(salesDelta,true)],
+      ["손익분기 판매수량", ...breakEven(data)]
+    ];
   }
 
   function renderCharts() {
@@ -182,7 +209,7 @@
     result = data;
     if (!fromSliders) syncControls(data);
     retryWith = data.setting === "custom" ? data.proposal : data.setting;
-    const {baseline,forecast,delta,economics} = data;
+    const {delta} = data;
     at("model-retry").hidden = true;
     const badge = at("head-verdict"), heading = at("head-message");
     const active = sliders.some(s => data.proposal[s.key] > 0) || data.method === "gift_presence";
@@ -199,10 +226,7 @@
     }
     heading.textContent = active && Number.isFinite(delta?.profit_krw) && delta.profit_krw <= 0
       ? "프로모션 미적용" : promotionName(data);
-    renderEconomics(economics);
-    metrics("plan-metrics",[["예상 공헌이익",won(forecast.profit_krw)],["예상 매출액 (총주문)",won(forecast.gross_order_value_krw)]]);
-    const rows = [["등록 혜택 없음",won(baseline.profit_krw)],["현재 선택",won(forecast?.profit_krw)],["예상 증분",won(delta?.profit_krw,true)]];
-    at("plan-table").replaceChildren(table(["비교","공헌이익"],rows));
+    metrics("plan-metrics", resultMetrics(data));
     renderCharts();
   }
   function waitForResult(message) {
@@ -211,7 +235,7 @@
     at("head-verdict").className = "verdict model";
     at("head-verdict").textContent = "판단 대기";
     at("head-message").textContent = message;
-    for (const id of ["model-benefits","plan-metrics","plan-table"]) at(id).replaceChildren();
+    at("plan-metrics").replaceChildren();
     renderCharts();
   }
   function pending(value) {
@@ -222,7 +246,7 @@
     at("head-verdict").className = "verdict model";
     at("head-verdict").textContent = "판단 중";
     at("head-message").textContent = "";
-    for (const id of ["model-benefits","plan-metrics","plan-table"]) at(id).replaceChildren();
+    at("plan-metrics").replaceChildren();
     result = null;
     renderCharts();
   }
@@ -258,5 +282,20 @@
     screen.goal_krw = Number.isSafeInteger(target) && target > 0 ? target : null;
     return screen;
   }
-  window.simulatorBinding = {attach,update,pending,error,clear,chatContext,active:()=>Boolean(detail)};
+  function costAndThreshold(text) {
+    if (!result || /찾아|목록|검색|다른|설명서|조정|바꿔|변경|복원/.test(text)) return "";
+    const overview = text === "화면 수치 해석";
+    const lines = [];
+    if (overview || /예상\s*비용|판촉비|쿠폰\s*비용|사은품\s*매입비/.test(text)) {
+      const [value, basis] = benefitCost(result);
+      lines.push("예상 비용은 " + value + "입니다. " + basis + ".");
+    }
+    if (overview || /손익\s*분기|회수.*(?:수량|몇\s*개)|몇\s*개.*회수/.test(text)) {
+      const [value, basis] = breakEven(result);
+      lines.push(value.startsWith("총 ") ? "기본안의 공헌이익을 회수하려면 방송 전체에서 " + value.slice(2) + "를 판매해야 합니다."
+        : "손익분기 판매수량은 " + value + "입니다. " + basis + ".");
+    }
+    return lines.join("\n");
+  }
+  window.simulatorBinding = {attach,update,pending,error,clear,chatContext,costAndThreshold,active:()=>Boolean(detail)};
 })();

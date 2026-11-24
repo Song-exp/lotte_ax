@@ -154,18 +154,14 @@ body[data-model-bound] .bound-only:not([hidden]) { display:block !important; }
 .verdict.model { background:white; border:1px solid var(--line); color:var(--ink-2); }
 body[data-model-bound] #simulator-head .verdict { grid-row:1; align-self:center; }
 body[data-model-bound] #plan-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+body[data-model-bound] #plan-metrics small { display:block; margin-top:4px; color:var(--muted); font-size:12px; line-height:1.45; word-break:keep-all; }
 #plan-table td:first-child { max-width: 230px; white-space: normal; } #plan-table th, #plan-table td { padding-left: 8px; padding-right: 8px; } #plan-table table { min-width: 0; }
 #model-sliders .promo { padding:9px 0; }
 #model-sliders output { color:var(--red-ink); }
-body[data-model-bound] #simulator-comparison[aria-busy=true] :is(#model-benefits,#plan-metrics,#plan-table) { opacity:.6; }
+body[data-model-bound] #simulator-comparison[aria-busy=true] #plan-metrics { opacity:.6; }
 #model-sliders .model-scale { display:flex; justify-content:space-between; color:var(--muted); font-size:.82rem; }
 #model-sliders input:disabled { opacity:.5; }
 #model-restore { margin-top:8px; }
-#model-benefits { margin:10px 0 14px; }
-.model-benefits-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:7px; }
-.model-benefits-grid > div { padding:9px 12px; background:var(--surface-2); border-radius:8px; }
-.model-benefits-grid small { display:block; color:var(--muted); }
-.model-benefits-grid strong { font-size:1.12rem; font-variant-numeric:tabular-nums; }
 .model-figure { margin:15px 0 0; padding:13px 15px; border:1px solid var(--line); border-radius:10px; }
 .model-chart { display:grid; gap:4px; font-variant-numeric:tabular-nums; }
 .model-chart-row { display:grid; grid-template-columns:minmax(104px,1fr) minmax(40px,1.15fr) minmax(82px,max-content); align-items:center; gap:8px; min-height:26px; padding:2px 5px; font-size:.85rem; }

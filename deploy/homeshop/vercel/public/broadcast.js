@@ -20,9 +20,10 @@ function element(tag, text, className) {
 }
 
 function metrics(id, values) {
-  byId(id).replaceChildren(...values.map(([label, value]) => {
+  byId(id).replaceChildren(...values.map(([label, value, note]) => {
     const metric = element("div");
     metric.append(element("span", label), element("strong", value));
+    if (note) metric.append(element("small", note));
     return metric;
   }));
 }

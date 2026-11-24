@@ -231,6 +231,7 @@
     const text = raw.trim();
     if (!text || localFile || chatRequest || !active() || at("chat-input").disabled) return;
     const screen = current ? window.simulatorBinding.chatContext() : {};
+    const financialNote = screen.setting ? window.simulatorBinding.costAndThreshold(text) : "";
     const turn = new AbortController(), earlier = history.slice();
     chatRequest = turn;
     say("user", text);
@@ -240,9 +241,12 @@
       const response = await api("chat", {message:text, ...screen, history:earlier}, turn.signal);
       if (turn !== chatRequest) return;
       if (!response.answer) throw new Error("채팅 응답을 읽을 수 없습니다.");
-      const source = response.tool_calls?.includes("explain_dashboard") && screen.setting ? "현재 화면 기준"
+      const extra = response.plans ? "" : financialNote;
+      const source = (response.tool_calls?.includes("explain_dashboard") || extra) && screen.setting ? "현재 화면 기준"
         : response.plans ? "시연 DB 조회" : "";
-      say("bot", response.answer, response.plans ?? [], source);
+      const answer = extra && response.tool_calls?.includes("explain_dashboard")
+        ? response.answer + "\n\n" + extra : extra || response.answer;
+      say("bot", answer, response.plans ?? [], source);
       showStatus();
     } catch (error) {
       if (turn === chatRequest) {
