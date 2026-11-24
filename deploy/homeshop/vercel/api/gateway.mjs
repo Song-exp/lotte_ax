@@ -1,3 +1,5 @@
+import { sessionRole } from "../lib/session.mjs";
+
 const inputs = new Set(["search", "predict", "chat"]);
 const maxBody = 128 * 1024;
 
@@ -9,6 +11,7 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
     const route = url.searchParams.get("route");
+    if (route !== "healthz" && !(await sessionRole(request))) return failure("사번 로그인이 필요합니다.", 401);
     const write = inputs.has(route);
     if (!write && route !== "healthz" && !/^plans(?:\/[0-9]{1,18})?$/.test(route)) {
       return failure("없는 API 경로입니다.", 404);

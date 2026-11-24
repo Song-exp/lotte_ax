@@ -41,6 +41,9 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 /* header and tabs */
 .header { display: flex; align-items: center; gap: 18px; padding: 18px 32px; border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.employee-account { display:flex; align-items:center; gap:10px; margin-left:auto; flex-shrink:0; font-size:13px; }
+.employee-account button { background:white; color:var(--ink); border:1px solid var(--line); border-radius:5px; padding:4px 9px; }
+@media (max-width:540px) { .header:has(.employee-account) { flex-wrap:wrap; gap:6px 12px; } }
 .logo-img { display: block; flex: none; width: 128px; height: auto; }
 .app-title { padding-left: 16px; border-left: 1px solid var(--line); font-size: 20px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
 .head-meta { margin-left: auto; color: var(--faint); font-size: 14px; font-weight: 500; white-space: nowrap; }
