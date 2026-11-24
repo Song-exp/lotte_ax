@@ -290,7 +290,7 @@
       const [value, basis] = benefitCost(result);
       lines.push("예상 비용은 " + value + "입니다. " + basis + ".");
     }
-    if (overview || /손익\s*분기|회수.*(?:수량|몇\s*개)|몇\s*개.*회수/.test(text)) {
+    if (overview || /손익\s*분기|회수.*(?:수량|몇\s*개)|몇\s*개.*회수|(?:몇|\d+)\s*개.{0,5}(?:팔아야|판매해야)/u.test(text)) {
       const [value, basis] = breakEven(result);
       lines.push(value.startsWith("총 ") ? "기본안의 공헌이익을 회수하려면 방송 전체에서 " + value.slice(2) + "를 판매해야 합니다."
         : "손익분기 판매수량은 " + value + "입니다. " + basis + ".");

@@ -241,11 +241,9 @@
       const response = await api("chat", {message:text, ...screen, history:earlier}, turn.signal);
       if (turn !== chatRequest) return;
       if (!response.answer) throw new Error("채팅 응답을 읽을 수 없습니다.");
-      const extra = response.plans ? "" : financialNote;
-      const source = (response.tool_calls?.includes("explain_dashboard") || extra) && screen.setting ? "현재 화면 기준"
-        : response.plans ? "시연 DB 조회" : "";
-      const answer = extra && response.tool_calls?.includes("explain_dashboard")
-        ? response.answer + "\n\n" + extra : extra || response.answer;
+      const explained = response.tool_calls?.includes("explain_dashboard") && screen.setting;
+      const source = explained ? "현재 화면 기준" : response.tool_calls?.includes("search_plans") ? "시연 DB 조회" : "";
+      const answer = explained && financialNote ? response.answer + "\n\n" + financialNote : response.answer;
       say("bot", answer, response.plans ?? [], source);
       showStatus();
     } catch (error) {
