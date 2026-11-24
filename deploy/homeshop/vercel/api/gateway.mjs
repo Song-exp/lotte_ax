@@ -1,6 +1,9 @@
 import { sessionRole } from "../lib/session.mjs";
+import { createQuestionPolicy } from "../lib/question-scope.mjs";
+import { planCatalog } from "../lib/plan-catalog.mjs";
 
 const inputs = new Set(["search", "predict", "chat"]);
+const checkQuestion = createQuestionPolicy(planCatalog);
 const maxBody = 128 * 1024;
 
 function failure(message, status) {
@@ -32,6 +35,15 @@ export default {
       if (Number(request.headers.get("content-length")) > maxBody) return failure("요청이 너무 큽니다.", 413);
       body = await request.arrayBuffer();
       if (body.byteLength > maxBody) return failure("요청이 너무 큽니다.", 413);
+      if (route === "chat" || route === "search") {
+        let input;
+        try { input = JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(body)); }
+        catch { return failure("올바른 JSON으로 요청해 주세요.", 400); }
+        const checked = checkQuestion(route, input);
+        if (checked.invalid) return failure("질문과 대화 기록 형식을 확인해 주세요.", 400);
+        if (checked.local) return Response.json(checked.local, {headers:{"Cache-Control":"no-store"}});
+        body = JSON.stringify(checked.payload);
+      }
     }
 
     const { NCP_API_ORIGIN, NCP_API_USER, NCP_API_PASSWORD } = process.env;
