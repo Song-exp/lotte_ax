@@ -180,7 +180,10 @@ const chatIconPaths = {
   flask: '<path d="M9 3h6M10 3v6l-5.2 8.8A2.1 2.1 0 0 0 6.6 21h10.8a2.1 2.1 0 0 0 1.8-3.2L14 9V3M7.5 15h9"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
 };
-const chatFeatures = [
+const broadcastDemo = Boolean(document.getElementById("broadcast-fixture"));
+const chatFeatures = broadcastDemo ? [
+  { id: "uplift", icon: "compare", name: "선택한 지원안의 손익", note: "쿠폰·적립·사은품 비교" },
+] : [
   { id: "compare", icon: "compare", name: "혜택 비교하기", note: "1+1·2+1·할인 중 유리한 안 찾기" },
   { id: "limits", icon: "sliders", name: "재고·예산 바꿔 보기" },
   { id: "evidence", icon: "evidence", name: "추천 근거 확인하기" },
@@ -570,9 +573,11 @@ function chatHome(parsed) {
 
 function chatAsk(text) {
   if (!text.trim()) return;
+  if (window.livePlanning?.active()) return window.livePlanning.ask(text);
   chatShow("talk");
   byId("chat-log").querySelectorAll(".chat-follow").forEach(node => node.remove());
   chatSay("user", element("p", text));
+  if (broadcastDemo) return chatSay("bot", element("p", "방송 시연 가정", "chat-meta"), chatLead(broadcastReply(text)));
   if (chat.server) return chatServer(text);
   const mode = document.querySelector('input[name="mode"]:checked').value;
   const parsed = chatParse(text, mode);
@@ -617,6 +622,7 @@ function chatGuide(id) {
 function chatStart(id) {
   chat.feature = id;
   chatSheet(false);
+  if (broadcastDemo) return chatAsk(chatFeatures.find(feature => feature.id === id).name);
   chatMode(id === "home" ? "home" : "store");
   chatShow("talk");
   byId("chat-log").querySelectorAll(".chat-follow").forEach(node => node.remove());
@@ -627,13 +633,14 @@ function chatStart(id) {
 }
 
 function chatRenderHome() {
-  const item = chatCurrent();
+  const item = broadcastDemo ? { name: fixture.product } : chatCurrent();
   byId("chat-now-name").textContent = item?.name ?? "상품을 먼저 골라 주세요";
   byId("chat-now-go").disabled = !item;
   byId("chat-resume").hidden = !byId("chat-log").children.length;
 }
 
 function chatShow(view) {
+  if (window.livePlanning?.active()) view = "talk";
   chat.view = view;
   byId("chat-home").hidden = view !== "home";
   byId("chat-log").hidden = view !== "talk";
@@ -678,14 +685,15 @@ function chatSheet(open) {
   }
   addRow("plus", "새 대화 시작", "시작", !byId("chat-log").children.length, chatReset);
   const rules = element("ul");
-  rules.append(...[
+  const notes = broadcastDemo ? ["혜택별 수치는 시연 가정입니다.", "확정한 회차와 현재 화면의 예상 반응을 기준으로 계산합니다."] : [
     "숫자는 분석 결과에서 계산하고, AI는 질문을 읽고 설명만 합니다.",
     chat.server ? "같은 질문도 대화 문맥에 따라 문장이 달라질 수 있습니다."
       : "지금은 데모입니다. 서버와 AI 없이 규칙으로 질문을 읽어, 문장을 바꾸면 못 알아들을 수 있습니다.",
     "금액은 예상 차이이며 이익 개선을 보장하지 않습니다.",
     "입력창에는 개인정보를 입력하지 마세요." + (chat.server ? " 질문 문장은 AI 공급자에게 전달됩니다." : ""),
     "기준일 " + model.meta.decision_day + " · 상품 " + number.format(model.items.length) + "개",
-  ].map(line => element("li", line)));
+  ];
+  rules.append(...notes.map(line => element("li", line)));
   sheet.append(rules);
   scrim.replaceChildren(sheet);
   sheet.querySelector("button:not(:disabled)")?.focus();
@@ -748,12 +756,13 @@ function initChat() {
   nowGo.id = "chat-now-go";
   nowGo.type = "button";
   nowGo.addEventListener("click", () => {
+    if (broadcastDemo) return chatStart("uplift");
     chat.feature = "compare";
     chatMode("store");
     chatAsk(chatCurrent().name + " 혜택 뭐로 할까?");
   });
   now.append(nowText, nowGo);
-  home.append(brand, element("h2", "어떤 혜택을 검토할까요?"), menu, resume, element("div", null, "chat-home-gap"), now);
+  home.append(brand, element("h2", broadcastDemo ? "이 방송에서 무엇을 비교할까요?" : "어떤 혜택을 검토할까요?"), menu, resume, element("div", null, "chat-home-gap"), now);
 
   const log = element("div");
   log.id = "chat-log";
@@ -769,7 +778,7 @@ function initChat() {
   const form = element("form", null, "chat-form");
   const input = element("input");
   input.id = "chat-input";
-  input.placeholder = "상품이나 혜택을 물어보세요";
+  input.placeholder = broadcastDemo ? "쿠폰·적립·사은품의 손익을 물어보세요" : "상품이나 혜택을 물어보세요";
   input.autocomplete = "off";
   input.setAttribute("aria-label", "질문 입력");
   const send = element("button");
@@ -791,12 +800,20 @@ function initChat() {
   panel.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
     if (!scrim.hidden) chatSheet(false);
-    else chatOpen(false);
+    else if (!window.livePlanning?.isSearch()) chatOpen(false);
   });
 
   panel.append(top, stage, form, scrim);
   document.body.append(panel, toggle);
   chatShow("home");
+  if (broadcastDemo) {
+    if (matchMedia("(min-width: 1180px)").matches) {
+      panel.hidden = false;
+      toggle.hidden = true;
+      document.body.classList.add("chat-open");
+    }
+    return;
+  }
   byId("item-select").addEventListener("change", () => { if (chat.view === "home") chatRenderHome(); });
   for (const id of ["current-plan", "stock", "budget", "unit-cost", "supplier-share"]) {
     const mark = event => { if (event.isTrusted) chat.dirty.add(id); };      // typed by the user, not set by this script
@@ -812,4 +829,4 @@ function initChat() {
   }).catch(() => {});
 }
 
-if (window.MODEL_DATA?.items?.length) initChat();
+if (broadcastDemo || window.MODEL_DATA?.items?.length) initChat();
