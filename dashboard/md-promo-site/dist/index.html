@@ -3,198 +3,182 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="상품과 판매 상황을 고르면 혜택별 예상 판매·매출·이익과 근거를 비교합니다.">
-  <title>MD 프로모션 대시보드</title>
+  <title>롯데홈쇼핑 · 프로모션 결정</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="chat.css">
-  <script defer src="analysis-data.js"></script>
-  <script defer src="model-data.js"></script>
-  <script defer src="app.js"></script>
-  <script defer src="compare.js"></script>
+  <link rel="stylesheet" href="broadcast.css">
+  <link rel="stylesheet" href="plan-references.css">
+  <link rel="stylesheet" href="live-planning.css">
+  <script defer src="promo-model.js"></script>
+  <script defer src="broadcast.js"></script>
+  <script defer src="competitor-promotions.js"></script>
+  <script defer src="plan-kpi-inputs.js"></script>
+  <script defer src="model-binding.js"></script>
   <script defer src="chat.js"></script>
+  <script defer src="plan-reference-data.js"></script>
+  <script defer src="plan-references.js"></script>
+  <script defer src="live-planning.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
   <div class="layout">
-    <aside class="sidebar">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>프로모션<span class="brand-description">MD 대시보드</span></span></div>
-      <nav aria-label="대시보드 메뉴">
-        <button type="button" data-view="compare" aria-current="page">프로모션 비교</button>
-        <span class="nav-group">근거</span>
-        <button type="button" data-view="model">모델 검증</button>
-        <button type="button" data-view="effects">유형별 효과</button>
-        <button type="button" data-view="evidence">대조군·진단</button>
-        <button type="button" data-view="proxy">홈쇼핑 대응 실험</button>
-      </nav>
-      <div class="sidebar-meta">세븐일레븐 POS 검증<br><strong>2025년 전체</strong></div>
-    </aside>
+    <header class="header"><div class="brand"><a class="brand-home" href="?mode=live" aria-label="롯데홈쇼핑 홈 · 새 대화 시작"><img class="logo-img" src="lotte-homeshopping-logo.png" alt="롯데홈쇼핑"></a><span class="app-title">프로모션 어시스턴트</span></div></header>
     <main id="main" tabindex="-1">
-      <section id="compare" aria-labelledby="compare-title">
-        <header class="page-header">
-          <div><h1 id="compare-title" tabindex="-1">프로모션 비교</h1><p>상품과 판매 상황을 고르면 혜택별 첫 28일 예상 결과와 근거를 보여줍니다. 효과는 B5에 등록된 행사 기준이며, 점포별 실제 시행 여부는 확인하지 않았습니다.</p></div>
-          <span class="source-label" id="compare-source">2025 POS 실측 기반 모델</span>
-        </header>
-        <div class="card compare-controls">
-          <fieldset class="metric"><legend>모드</legend>
-            <div class="segments">
-              <label><input type="radio" name="mode" value="store" checked><span>편의점 실측</span></label>
-              <label><input type="radio" name="mode" value="home"><span>홈쇼핑 가정</span></label>
+      <div class="workspace">
+        <div class="planning-toolbar">
+          <input type="hidden" id="planning-mode" value="live">
+          <a id="live-launch" href="http://127.0.0.1:8100/?mode=live" hidden>전체 챗봇 열기</a>
+        </div>
+        <section id="simulator-entry" class="detail" hidden aria-label="방송 불러오기">
+          <p id="simulator-entry-message" role="status"></p>
+          <button type="button" id="simulator-entry-retry" class="secondary" hidden>다시 불러오기</button>
+        </section>
+        <section id="live-workspace" aria-label="전체 기획안 챗봇" hidden>
+          <div id="live-search">
+            <div id="live-thread"></div>
+            <div id="live-actions">
+              <div class="chat-chips"><button type="button" id="live-browse">프로모션 결정 대기 중인 기획안 모두 보기</button><button type="button" id="live-explain">화면 수치 해석</button><button type="button" id="live-other">다른 기획안 보기</button><button type="button" id="live-manual">대시보드 설명서</button></div>
+              <p id="live-status" role="status"></p>
+              <p id="live-file" hidden>방송을 찾으려면 상단의 ‘전체 챗봇 열기’를 선택하세요.</p>
+              <button id="live-retry" type="button" class="secondary" hidden>다시 시도</button>
             </div>
-          </fieldset>
-          <div id="store-controls" class="control-grid">
-            <div><label for="item-category">중분류</label><select id="item-category"></select></div>
-            <div><label for="item-search">상품 검색</label><input id="item-search" type="search" placeholder="상품명 일부"></div>
-            <div><label for="item-select">상품</label><select id="item-select"></select></div>
-            <div><label for="current-plan">현재안</label><select id="current-plan"></select></div>
-            <div><label for="stock">가용 재고 (개)</label><input id="stock" type="number" min="0" step="1"></div>
-            <div><label for="budget">혜택 예산 (원)</label><input id="budget" type="number" min="0" step="1"></div>
-            <div><label for="unit-cost">평소 단위 원가 (원)</label><input id="unit-cost" type="number" min="0" step="1"></div>
-            <div><label for="supplier-share">협력사 분담률 (%)</label><input id="supplier-share" type="number" min="0" max="100" step="5" placeholder="비우면 유형별 기본값"></div>
-            <div><label for="pace-day">행사 개시 뒤 경과일</label><select id="pace-day"><option value="1">1일</option><option value="3" selected>3일</option><option value="7">7일</option></select></div>
-            <div><label for="pace-sold">그때까지 나간 수량 (개, 증정분 포함)</label><input id="pace-sold" type="number" min="0" step="1" placeholder="행사 중일 때만 입력"></div>
           </div>
+        </section>
+        <form id="planning-form" class="planning-form" aria-label="기획안 조회" hidden>
+          <fieldset id="planning-tv" hidden>
+            <label>방송 ID<input id="planning-id" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="예 195800"></label>
+          </fieldset>
+          <fieldset id="planning-context" hidden>
+            <label>판매 채널<select id="planning-channel"></select></label>
+            <label>상품 중분류<select id="planning-group"></select></label>
+            <label>예정 판매일<input id="planning-sale-date" type="date"></label>
+          </fieldset>
+          <fieldset id="planning-new-tv" hidden>
+            <label>상품명 또는 용도<input id="planning-product" type="text" placeholder="선택 입력"></label>
+            <label>시작 시각<input id="planning-time" type="time"></label>
+            <label>예정 길이(분)<input id="planning-duration" type="number" min="1" placeholder="선택 입력"></label>
+            <label>생재방<select id="planning-live"><option value="">미정</option><option value="Y">생방송</option><option value="N">비생방송</option></select></label>
+          </fieldset>
+          <div class="planning-actions">
+            <button class="primary" type="submit">기획안 조회</button>
+            <button id="planning-example" class="text-button" type="button" hidden></button>
+          </div>
+          <p id="planning-status" role="status"></p>
+        </form>
+        <section class="head" id="simulator-head" aria-live="polite" aria-labelledby="head-message">
+          <span class="verdict" id="head-verdict"></span>
+          <h2 id="head-message"></h2>
+          <p id="head-facts" class="free-only"></p>
+          <small id="head-goal" class="free-only"></small>
+        </section>
+        <div class="brief" id="simulator-brief">
+          <div><p class="channel" id="simulator-channel">ONETV <span>/ 패션</span></p><h1 id="simulator-title" tabindex="-1">울 블렌드 니트 2종 세트</h1></div>
         </div>
-        <div id="store-view">
-          <section class="card results" aria-labelledby="baseline-title">
-            <header class="card-header"><div><h2 id="baseline-title">① 비교 기준 · 무행사 28일</h2><p id="baseline-detail"></p></div></header>
-            <div id="baseline-kpis" class="kpi-grid inset"></div>
-          </section>
-          <section class="card results" aria-labelledby="options-title">
-            <header class="card-header"><div><h2 id="options-title">② 대안별 결과와 현재안 대비 차이</h2><p id="options-detail"></p></div><span class="legend">막대 · 무행사 대비 증분 판매 / 선 · P10–P90</span></header>
-            <div id="options-chart" class="chart"></div>
-            <div id="options-table" class="table-scroll"></div>
-            <p class="card-note" id="options-note"></p>
-          </section>
-          <section class="card results" aria-labelledby="limits-title">
-            <header class="card-header"><div><h2 id="limits-title">③ 재고·예산 부족량과 손익분기점</h2><p>재고 소요는 P80 판매에 증정분을 더한 수량, 혜택액은 정상가 환산 할인·무료 증정분으로 계산합니다.</p></div></header>
-            <div id="limits-table" class="table-scroll"></div>
-            <div id="pace-table" class="table-scroll"></div>
-            <p class="card-note" id="pace-note"></p>
-          </section>
-          <section class="card results" aria-labelledby="basis-title">
-            <header class="card-header"><div><h2 id="basis-title">④ 근거</h2><p id="basis-detail"></p></div></header>
-            <div id="basis-table" class="table-scroll"></div>
-            <p class="card-note" id="basis-note"></p>
-          </section>
+        <div class="brief" id="lookup-brief" hidden>
+          <div><p class="channel" id="lookup-channel"></p><h1 id="lookup-title"></h1><p class="brief-meta" id="lookup-meta"></p></div>
         </div>
-        <div id="home-view" hidden>
-          <p class="card notice-card">홈쇼핑 가정 모드입니다. 증가율 기본값은 편의점 대응 유형의 DiD 결과(카드 할인 ↔ 결제할인 추가, 사은품 ↔ 콤보증정)이며 모두 입력 가정입니다.<span id="home-sensitivity"></span></p>
-          <div class="scenario-grid">
-            <form id="scenario-form" class="card scenario-form">
-              <div class="form-title"><h2>조건 입력</h2><button type="reset" class="text-button">기본값</button></div>
-              <fieldset><legend>상품과 제약</legend><div class="form-grid">
-                <label>기준 순주문 (건)<input type="number" name="baseline" min="0" max="10000000" required value="1000"></label>
-                <label>판매가 (원)<input type="number" name="price" min="1" max="100000000" required value="49000"></label>
-                <label>상품 원가 (원)<input type="number" name="cost" min="0" max="100000000" required value="28000"></label>
-                <label>가용 재고 (개)<input type="number" name="stock" min="0" max="10000000" required value="1250"></label>
-                <label>회사 부담 예산 (원)<input type="number" name="budget" min="0" max="10000000000000" required value="4000000"></label>
-                <label>최소 공헌이익률 (%)<input type="number" name="minimum" min="0" max="100" step="any" required value="30"></label>
-              </div></fieldset>
-              <fieldset><legend>혜택 비용</legend><div class="form-grid">
-                <label>카드 할인율 (%)<input type="number" name="cardRate" min="0" max="100" step="any" required value="5"></label>
-                <label>카드 적용률 (%)<input type="number" name="cardUse" min="0" max="100" step="any" required value="65"></label>
-                <label>할인 회사 부담률 (%)<input type="number" name="cardShare" min="0" max="100" step="any" required value="60"></label>
-                <label>사은품 원가·배송 (원/건)<input type="number" name="giftCost" min="0" max="100000000" required value="3200"></label>
-              </div></fieldset>
-              <fieldset><legend>순주문 증가율 가정 (%)</legend><div class="form-grid">
-                <label>카드 할인<input type="number" name="cardLift" min="-100" max="1000" step="any" required value="10"></label>
-                <label>사은품<input type="number" name="giftLift" min="-100" max="1000" step="any" required value="13"></label>
-                <label>동시 제공<input type="number" name="combinedLift" min="-100" max="1000" step="any" required value="18"></label>
-              </div></fieldset>
-            </form>
-            <div>
-              <div id="scenario-summary" class="scenario-summary" aria-live="polite"></div>
-              <section class="card results" aria-labelledby="scenario-table-title">
-                <header class="card-header"><div><h2 id="scenario-table-title">대안 비교</h2><p>손익은 회사 부담 혜택 비용과 상품 원가를 반영합니다.</p></div></header>
-                <div id="scenario-table" class="table-scroll"></div>
-                <p class="card-note">주문액은 혜택 차감 전입니다. 공헌이익률은 회사 부담 카드 할인 차감 후 매출을 기준으로 계산합니다. 순주문 1건당 상품 1개와 사은품 대상 전원 지급을 가정합니다.</p>
+
+        <section class="head lookup-head" id="lookup-head" aria-labelledby="lookup-decision" hidden>
+          <span class="verdict warn" id="lookup-verdict">재검토</span>
+          <h2 id="lookup-decision"></h2>
+          <p id="lookup-reason"></p>
+        </section>
+
+        <div class="planner" id="planning-layout">
+          <form class="controls" id="simulator-controls" onsubmit="return false" aria-label="기획안 설정">
+            <fieldset class="sblock" aria-label="목표 설정">
+              <label class="field">매출 목표 <span class="unit-input"><input id="goal-input" type="number" min="1" step="10" inputmode="numeric"><span id="goal-unit">만 원</span></span></label>
+              <div class="seg free-only" role="radiogroup" aria-label="선택 기준">
+                <label><input type="radio" name="criterion" value="goal" checked><span>목표 달성률</span></label>
+                <label><input type="radio" name="criterion" value="profit"><span>공헌이익</span></label>
+              </div>
+              <label class="field free-only">예상 시청 노출 <span class="unit-input"><input id="viewers-input" type="number" min="1" step="10" inputmode="numeric">명</span></label>
+            </fieldset>
+            <fieldset class="sblock bound-only">
+              <legend>프로모션 구성 <button type="button" id="competitor-info" aria-controls="competitor-panel" aria-expanded="false">경쟁사 사례 보기</button></legend>
+              <section id="competitor-panel" popover="manual" role="region" aria-labelledby="competitor-heading" hidden>
+                <div class="competitor-head"><h3 id="competitor-heading">경쟁사 프로모션 사례</h3><button type="button" id="competitor-close" aria-label="경쟁사 사례 닫기">닫기</button></div>
+                <div id="competitor-cases"></div>
               </section>
-            </div>
+              <div id="model-sliders"></div>
+              <button type="button" id="model-restore" class="text-button">AI추천으로 복원</button>
+              <button type="button" id="model-retry" class="secondary" hidden>예측 다시 시도</button>
+            </fieldset>
+            <fieldset class="sblock free-only">
+              <legend>프로모션 구성</legend>
+              <div class="promo">
+                <label class="check"><input type="checkbox" id="dc-on"> 즉시할인 <output id="dc-value">끔</output></label>
+                <input type="range" id="dc-range" min="0" step="0.1" value="0" list="dc-ticks" aria-label="즉시할인율">
+                <datalist id="dc-ticks"></datalist>
+                <small>실적: 5 · 7 · 10 · 12 · 15%, 그 사이는 추정</small>
+              </div>
+              <div class="promo">
+                <label class="check"><input type="checkbox" id="pt-on"> 구매 적립 <output id="pt-value">끔</output></label>
+                <input type="range" id="pt-range" min="0" step="0.1" value="0" list="pt-ticks" aria-label="적립률">
+                <datalist id="pt-ticks"></datalist>
+                <small>실적: 3 · 5 · 7%, 그 사이는 추정</small>
+              </div>
+              <div class="promo">
+                <label class="check"><input type="checkbox" id="gift-on"> 구매 사은품 <output id="gift-value">끔</output></label>
+                <input type="range" id="gift-range" min="0" step="100" value="0" aria-label="사은품 소비자 표시가 (원)">
+                <small id="gift-face-note"></small>
+              </div>
+              <div class="promo">
+                <label class="check"><input type="checkbox" id="card-on"> 카드 청구할인 <output id="card-value">끔</output></label>
+                <select id="card-select" aria-label="카드사"></select>
+                <input type="range" id="card-rate" min="0" step="0.1" value="0" list="card-ticks" aria-label="카드 청구할인율">
+                <datalist id="card-ticks"></datalist>
+                <small id="card-rate-note"></small>
+              </div>
+              <p id="free-benefit-summary" class="sub" aria-live="polite"></p>
+              <label class="field">광고비 <span class="unit-input"><input id="ad-input" type="number" min="0" step="10" value="0" inputmode="numeric">만 원</span></label>
+              <small class="hint">광고비는 데이터에 없어 직접 입력합니다.</small>
+            </fieldset>
+          </form>
+
+          <div class="outputs">
+            <section class="detail first" id="simulator-comparison" aria-label="시뮬레이션 결과">
+              <div class="metrics" id="plan-metrics"></div>
+              <p class="plan-note free-only" id="plan-note" hidden></p>
+              <div class="table-scroll free-only" id="plan-table"></div>
+            </section>
+            <section class="detail bound-only" id="model-evidence" aria-labelledby="model-evidence-title">
+              <h3 id="model-evidence-title">공헌이익 증감 비교</h3>
+              <figure class="model-figure">
+                <div id="model-profit-chart" class="model-chart" role="list" aria-labelledby="model-evidence-title"></div>
+              </figure>
+            </section>
+
+            <section class="detail first" id="lookup-comparison" aria-label="기획안 상세" hidden>
+              <h3 id="lookup-comparison-title">롯데 기획 조건</h3>
+              <p id="lookup-offers" class="sub"></p>
+              <div id="lookup-evidence"></div>
+            </section>
+
+            <section class="reference-panel detail" id="case-references" aria-labelledby="reference-title">
+              <div class="reference-heading">
+                <h3 id="reference-title">유사한 타사 프로모션</h3>
+                <p>타사가 공개한 구매 조건을 기획안에 인용할 수 있습니다.</p>
+              </div>
+              <div class="reference-filters">
+                <label>기획 기준일<input id="reference-cutoff" type="date" aria-describedby="reference-status"></label>
+                <label class="check"><input id="reference-year" type="checkbox"> 이전 연도 포함</label>
+                <label class="check"><input id="reference-known" type="checkbox"> 당시 공개된 자료만</label>
+              </div>
+              <p class="reference-status" id="reference-status" role="status"></p>
+              <div id="reference-cards"></div>
+              <button class="secondary" type="button" id="reference-more" aria-controls="reference-cards" aria-expanded="false" hidden>전체 보기</button>
+              <p class="sr" id="reference-copy-status" role="status"></p>
+            </section>
+
           </div>
         </div>
-      </section>
-      <section id="model" aria-labelledby="model-title" hidden>
-        <header class="page-header">
-          <div><h1 id="model-title" tabindex="-1">모델 검증</h1><p>3~11월 각 월을 그 이전에 끝난 행사로만 학습해 예측한 월별 롤링 검증입니다.</p></div>
-          <span class="source-label">2025 POS 실측 기반</span>
-        </header>
-        <div id="model-kpis" class="kpi-grid"></div>
-        <section class="card results" aria-labelledby="model-month-title">
-          <header class="card-header"><div><h2 id="model-month-title">월별 판매수량 오차율 (WAPE)</h2><p>선택 모델과 기준선(직전 28일 × 유형 평균)</p></div></header>
-          <div id="model-month" class="table-scroll"></div>
-        </section>
-        <section class="card results" aria-labelledby="model-arm-title">
-          <header class="card-header"><div><h2 id="model-arm-title">혜택 유형별 오차와 대안 예측</h2><p>대안 예측 증가율은 12월 1일 기준 전 상품의 중앙값입니다.</p></div></header>
-          <div id="model-arm" class="table-scroll"></div>
-          <p class="card-note" id="model-note"></p>
-        </section>
-      </section>
-      <section id="effects" aria-labelledby="effects-title" hidden>
-        <header class="page-header">
-          <div><h1 id="effects-title" tabindex="-1">유형별 효과</h1><p>같은 대분류·다른 중분류의 무행사 상품과 비교한 행사 첫 28일 효과</p></div>
-          <span class="source-label">2025 POS 실측 기반</span>
-        </header>
-        <div id="overview" class="kpi-grid" aria-label="분석 규모"></div>
-        <div class="card filters">
-          <div><label for="effect-axis">비교 조건</label><select id="effect-axis"></select></div>
-          <div><label for="effect-context">세부 조건</label><select id="effect-context"></select></div>
-          <fieldset class="metric"><legend>표시 지표</legend>
-            <div class="segments">
-              <label><input type="radio" name="metric" value="units" checked><span>순판매수량</span></label>
-              <label><input type="radio" name="metric" value="revenue"><span>순매출</span></label>
-            </div>
-          </fieldset>
-        </div>
-        <section class="card results" aria-labelledby="effect-chart-title">
-          <header class="card-header"><div><h2 id="effect-chart-title">무행사 대비 증분</h2><p id="effect-chart-detail"></p></div><span class="legend">선으로 표시한 범위 · 95% 신뢰구간</span></header>
-          <div id="effect-chart" class="chart"></div>
-          <div class="table-scroll" id="effect-table"></div>
-          <p class="card-note">유형마다 분석된 행사가 다릅니다. 증정 수량에는 무료분이 포함되며, 결제할인 추가는 기존 혜택 조건이 같은 상품과 비교합니다.</p>
-        </section>
-      </section>
-      <section id="evidence" aria-labelledby="evidence-title" hidden>
-        <header class="page-header">
-          <div><h1 id="evidence-title" tabindex="-1">대조군과 진단</h1><p>어떤 상품과 비교했고 결과가 대조군 구성에 얼마나 민감한지 확인합니다.</p></div>
-          <span class="source-label">2025 POS 실측 기반</span>
-        </header>
-        <div class="card evidence-method">
-          <h2>대조군 선정 기준</h2>
-          <div class="method-grid">
-            <div><strong>같은 대분류</strong><p>B4 대분류가 같고 중분류가 다른 상품을 후보로 봅니다.</p></div>
-            <div><strong>같은 날짜·점포군</strong><p>행사 전 28일과 행사 첫 28일의 B5 행사 이력을 확인합니다.</p></div>
-            <div><strong>사전 판매가 가까운 상품</strong><p>판매 추세·가격·점포 범위를 비교해 최대 30개에 가중치를 줍니다.</p></div>
-          </div>
-          <p class="card-note">중분류가 달라도 대체 구매가 생길 수 있습니다. 이 비교로 개별 상품의 잠식량을 확정하기는 어렵습니다.</p>
-        </div>
-        <section class="card results" aria-labelledby="diagnosis-title">
-          <header class="card-header"><div><h2 id="diagnosis-title">추정치 진단</h2><p id="evidence-selection"></p></div></header>
-          <div id="diagnosis-table" class="table-scroll"></div>
-          <p class="card-note">사전 추세 차이 또는 가짜 행사일 효과가 잡히면 추천 근거를 보류합니다. 다만 1+1 순매출은 평행추세 민감도 분석에서 위반이 사전 최대 주간 변화의 8.8배여야 결론이 뒤집혀 보류를 해제했고, 2+1 순매출(1.5배)은 주의를 유지합니다. 결제할인 추가의 가짜 행사일 검사는 미실시입니다.</p>
-        </section>
-        <section class="card results" aria-labelledby="cases-title">
-          <header class="card-header"><div><h2 id="cases-title">실제 상품 매칭</h2><p id="case-detail"></p></div><label class="inline-select">사례<select id="case-select"></select></label></header>
-          <div id="case-summary" class="case-summary"></div>
-          <div id="case-table" class="table-scroll"></div>
-        </section>
-        <section class="card results" aria-labelledby="sensitivity-title">
-          <header class="card-header"><div><h2 id="sensitivity-title">대조군을 바꾸면</h2><p>동일 행사 표본의 첫 28일 증분 순판매수량</p></div></header>
-          <div id="sensitivity-table" class="table-scroll"></div>
-        </section>
-        <section class="card results" aria-labelledby="holdout-title">
-          <header class="card-header"><div><h2 id="holdout-title">10~11월 예측 검증</h2><p id="holdout-detail"></p></div></header>
-          <div id="holdout-table" class="table-scroll"></div>
-        </section>
-      </section>
-      <section id="proxy" aria-labelledby="proxy-title" hidden>
-        <header class="page-header">
-          <div><h1 id="proxy-title" tabindex="-1">홈쇼핑 대응 실험</h1><p>홈쇼핑 MD 페인포인트를 편의점 전체 POS로 바꿔 실험했습니다. 본선 데이터가 오면 카드마다 적힌 변수만 바꿔 다시 실행합니다.</p></div>
-          <span class="source-label">2025 POS 전체 실측</span>
-        </header>
-        <div class="card filters"><div><label for="proxy-stage">업무 단계</label><select id="proxy-stage"></select></div></div>
-        <div id="proxy-cards" class="proxy-cards"></div>
-      </section>
-      <noscript><p class="card">이 대시보드를 사용하려면 브라우저에서 JavaScript를 활성화해 주세요.</p></noscript>
+        <noscript>프로모션을 비교하려면 JavaScript를 켜 주세요.</noscript>
+      </div>
     </main>
   </div>
+  <script type="application/json" id="broadcast-fixture">
+  { "channel": "ONETV", "group": "패션", "product": "울 블렌드 니트 2종 세트", "price": 79000, "date": "2026-12-10", "time": "20:00", "duration": 60, "live": "N" }
+  </script>
 </body>
 </html>
