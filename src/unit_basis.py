@@ -59,7 +59,7 @@ def _free_units(root, rows, name):
     keys = pl.DataFrame(rows, schema={"item": pl.String, "day": pl.Int64, "id": pl.String, "k": pl.Int64, "m": pl.Int64},
                         orient="row")
     assert keys.select("item", "day").is_unique().all(), "an item-day belongs to two events"
-    raw, = (root / "data/raw").glob("pos_data*.parquet")
+    raw, = (root / "data/raw_convenience").glob("pos_data*.parquet")
     stamp = {"input": input_stamp(raw),
              "keys": hashlib.sha256(keys.sort("item", "day").write_csv().encode()).hexdigest()}
     out = root / "data/processed/unit_basis"

@@ -63,7 +63,7 @@ def select_store_events(blocks, promos, master):
 
 
 def scan_pos(root):
-    path, = (root / "data/raw").glob("pos_data*.parquet")
+    path, = (root / "data/raw_convenience").glob("pos_data*.parquet")
     return (pl.scan_parquet(path).filter(pl.col("영업일자").is_between(20250101, 20250930))
             .select(day=pl.col("영업일자"), store=pl.col("점포코드"), receipt=pl.col("거래_고유키"),
                     item=pl.col("상품코드"), units=pl.col("매출수량"), revenue=pl.col("매출금액")))
@@ -227,7 +227,7 @@ def category_context(root, events, design, master):
              .select("onset_id", "item").unique().with_columns(registered=pl.lit(True)).collect())
     window = (peers.with_columns(day=pl.date_ranges(pl.col("start") - timedelta(days=28), pl.col("start") - timedelta(days=1)))
               .explode("day").with_columns(pl.col("day").dt.strftime("%Y%m%d").cast(pl.Int64)).drop("start"))
-    path, = (root / "data/raw").glob("pos_data*.parquet")
+    path, = (root / "data/raw_convenience").glob("pos_data*.parquet")
     pre = (pl.scan_parquet(path).select(day=pl.col("영업일자"), store=pl.col("점포코드"), item=pl.col("상품코드"),
                                       q=pl.col("매출수량"), rev=pl.col("매출금액"))
            .filter(pl.col("day").is_between(window["day"].min(), window["day"].max()),

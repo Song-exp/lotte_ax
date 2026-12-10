@@ -32,7 +32,7 @@ def _day(value):
 
 
 def _read_master(root):
-    return (pl.read_csv(root / "data/raw/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
+    return (pl.read_csv(root / "data/raw_convenience/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
             .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6),
                     category=pl.col("ITEM_MDDV_NM").str.strip_chars().replace("", None),
                     large_category=pl.col("ITEM_LRDV_NM").str.strip_chars().replace("", None))
@@ -73,7 +73,7 @@ def load_inputs(root, paths):
     from openpyxl import load_workbook
 
     root = Path(root)
-    source, = (root / "data/raw").glob("B5*.xlsx")
+    source, = (root / "data/raw_convenience").glob("B5*.xlsx")
     converted = root / "data/processed/b5_raw.parquet"
     if not converted.exists():
         convert_b5(source, converted)
@@ -97,7 +97,7 @@ def load_inputs(root, paths):
                  promo.filter(pl.col("item").is_in(items["item"].implode())).height,
                  items.height, items["category"].null_count()],
     })
-    price_history = (pl.read_csv(root / "data/raw/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
+    price_history = (pl.read_csv(root / "data/raw_convenience/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
                      .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6),
                              known=pl.col("ST_YMD").str.replace_all("-", "").str.to_date("%Y%m%d", strict=False),
                              price=pl.col("ST_SLEM_AMT").str.replace_all(",", "").cast(pl.Float64, strict=False))

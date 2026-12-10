@@ -295,6 +295,7 @@ function setMode(mode) {
   byId("store-view").hidden = mode !== "store";
   byId("store-controls").hidden = mode !== "store";
   byId("home-view").hidden = mode !== "home";
+  byId("home-controls").hidden = mode !== "home";
   byId("compare-source").textContent = mode === "store" ? "2025 POS 실측 기반 모델" : "사용자 입력 가정";
   byId("compare-source").classList.toggle("scenario-label", mode === "home");
 }

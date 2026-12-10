@@ -33,7 +33,7 @@ POST = "사후정산(원가)"
 
 def free_units(events):
     """Free units per post-settled gift event, from receipts of its first 28 days."""
-    raw, = (ROOT / "data/raw").glob("pos_data*.parquet")
+    raw, = (ROOT / "data/raw_convenience").glob("pos_data*.parquet")
     target = events.filter(pl.col("arm").is_in(list(PAID_PER_FREE)), pl.col("settle") == POST)
     keys = pl.DataFrame(
         [(r["item"], int((START + timedelta(days=r["day"] + k)).strftime("%Y%m%d")), r["id"], PAID_PER_FREE[r["arm"]])

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>편성 확정 후 프로모션을 고르는 피처 EDA</title>
+<style>
+:root{color-scheme:light;--ink:#172e32;--muted:#495e63;--line:#d2deda;--accent:#076b65;--soft:#edf6f3;--bg:#f2f5f2}
+*{box-sizing:border-box}html{scroll-padding-top:16px}body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.7 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}a{color:#0a645f;text-underline-offset:3px}a:focus-visible,summary:focus-visible,.tablewrap:focus-visible{outline:3px solid #885519;outline-offset:3px}.skip{position:absolute;top:-5em;background:white;padding:8px}.skip:focus{top:5px}
+header{background:#17383d;color:#fff;border-bottom:4px solid #93b8a6}header>div,.wrap{width:min(1250px,100%);margin:auto}header>div{padding:34px 38px 29px}header h1{margin:0 0 8px;font-size:clamp(26px,3.6vw,45px);letter-spacing:-.05em;line-height:1.25}header p{color:#e6efeb;margin:0;max-width:920px}.meta{color:#bcd7cb;font-size:14px;margin-top:12px}
+.wrap{display:grid;grid-template-columns:160px minmax(0,1fr);gap:24px;padding:24px 30px 48px}aside{align-self:start;position:sticky;top:16px}nav{display:grid;border-left:2px solid #b8ccc4}nav a{padding:7px 11px;text-decoration:none;font-size:14px;font-weight:600}nav a:hover,nav a:focus-visible{background:#dfece6}.navlabel{font-size:13px;color:var(--muted);margin:0 0 8px}main{min-width:0}
+section{padding:clamp(18px,3vw,34px);margin-bottom:16px;background:white;border:1px solid var(--line);border-radius:12px}h2,h3,h4{line-height:1.4;letter-spacing:-.04em}h2{font-size:clamp(22px,2.25vw,29px);margin:0 0 13px}h3{font-size:19px;margin:24px 0 5px}h4{font-size:15px;margin:13px 0 7px}p{margin:8px 0 12px}strong{color:#164f4a}code{font-size:.89em;color:#314c50}.note,figcaption{color:var(--muted);font-size:14px}.callout{padding:12px 16px;background:var(--soft);border-left:4px solid var(--accent)}
+.tablewrap{max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:12px 0 15px}.tablewrap table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.5}th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}thead th{background:#eaf2ef;font-weight:600}tbody th,thead th:first-child{text-align:left}tbody tr:nth-child(even){background:#f7f9f7}tbody tr:last-child>*{border-bottom:0}.feature-matrix th,.feature-matrix td{text-align:left}.feature-matrix th:first-child{width:15%}.feature-matrix th:nth-child(2){width:33%}details{margin:12px 0;padding:10px 13px;border:1px solid var(--line);border-radius:8px}summary{cursor:pointer;font-weight:650}.support{background:#f4f8f6;border-radius:8px;margin:18px 0 8px;padding:14px 18px}.support figcaption{color:var(--ink);font-size:16px;font-weight:700}.barrow{display:grid;grid-template-columns:6.5em 1fr 5em;gap:9px;align-items:center;margin:5px 0;font-size:14px}.barrow b{text-align:right;font-variant-numeric:tabular-nums}.track{height:10px;background:#e0e8e4;border-radius:2px;overflow:hidden}.track i{display:block;height:100%}.broad{background:#79978d}.strict{background:var(--accent)}.refs{padding-left:21px}.refs li{margin:8px 0}figure svg{max-width:100%;height:auto}
+@media(max-width:840px){header>div{padding:24px 20px}.wrap{display:block;padding:14px 10px 30px}aside{position:static}nav{display:flex;overflow:auto;border:0;margin-bottom:12px}nav a{flex:none;border-bottom:2px solid var(--line)}.navlabel{display:none}.tablewrap th,.tablewrap td{min-width:72px}.feature-matrix table{min-width:560px}}
+@media print{body{background:white;font-size:10pt}aside,.skip{display:none}header{background:white;color:#172e32}header p,.meta{color:#304849}header>div,.wrap{display:block;padding:0}.wrap{margin-top:10pt}section{padding:0;border:0}h2,h3{break-after:avoid}.tablewrap{overflow:visible}table{font-size:8pt}tr,figure{break-inside:avoid}}
+</style></head><body>
+<a class="skip" href="#summary">본문으로 이동</a>
+<header><div><h1>편성 확정 후 프로모션을 고르는 피처 EDA</h1>
+<p>같은 방송에 쿠폰·적립·사은품·무이자 조건을 바꿔 적용할 때, 무엇을 고정하고 어떤 차이를 비교할 수 있는지 살펴봤습니다.</p>
+<p class="meta">{{dates}} · LIVE·ONETV 40·60분 방송 {{episodes}}회 · 환불 추적 가능 {{mature}}회</p></div></header>
+<div class="wrap"><aside><p class="navlabel">분석 순서</p><nav aria-label="분석 순서">{{nav}}</nav></aside><main>
+<section id="summary"><h2>어디까지 결론이 났나요?</h2>
+<p><strong>Phase 1에서는 대조군을 찾는 기준을 정했습니다.</strong> 기존 EDA가 선택한 채널·품목·방송 길이·특약·시작 시간대에 더해,
+같은 상품의 반복 편성과 결정 전 주문 이력을 확인합니다. 편성을 맞춘 뒤에도 재편성 간격과 과거 수요에 차이가 남습니다.</p>
+<p><strong>Phase 2에서는 고객에게 제시할 조건과 회사 비용을 구분했습니다.</strong> 쿠폰·적립은 등록 요율과 상한 적용 후 실효율을,
+사은품은 지정 품목과 매입가를 사용합니다. 카드·무이자는 결제 기록에서 실제 사용과 비용을 확인할 수 있습니다.
+제공 개월을 늘렸을 때의 주문 변화는 과거 자료만으로 정하기 어렵습니다.</p>
+{{figure}}
+<p class="note">5분 방송 {{excluded}}회는 단시간 편성이라 제외했습니다. 행사가 미등록인 회차에도 청구할인이나 무이자가 발생할 수 있습니다.
+표에는 등록 조건별 차이를 표시하고, 실제 추가 마케팅 지원의 기여는 후속 검증 대상으로 둡니다.</p></section>
+{{body}}
+<section id="evidence"><h2>기존 자료와 이번에 보완한 범위</h2>
+<p>기존 보고서는 전환율 예측 피처와 원천 데이터의 품질을 다뤘습니다. 이번 자료에는 대조군을 맞춘 뒤의 사전 수요 차이,
+등록 요율별 주문·이익과 불확실성, 전체 카드 결제 표본의 할부 비용을 추가했습니다.</p>
+<details><summary>실제 집행안 예측에서는 행사 피처가 얼마나 도움이 됐나요?</summary>
+<p>앞서 2026년 8~10월 4,048회에 대해 총주문을 예측한 트리 모델의 WAPE(절대오차 합/실제 주문 합)는
+행사 피처를 제외하면 33.79%, 등록 유형·요율·상한과 실효율을 추가하면 33.74%였습니다. 8월 1일~10월 20일의 3,562회에서
+실현 공헌이익의 회차당 평균 절대오차는 행사 입력 제외 213,688원, 포함 213,387원이었습니다. 같은 미래 방송에서 입력 묶음을 바꾼 회고 비교입니다.
+이 차이는 예측력을 설명합니다. 고객에게 제시한 조건을 바꿨을 때의 추가 이익은 대조 회차의 비교와 별도의 현장 검증으로 판단합니다.</p></details>
+<ul class="refs"><li><a href="홈쇼핑_1단계_전환율_EDA.html#validation">기존 전환율 EDA와 피처 선택 결과</a></li>
+<li><a href="홈쇼핑_EDA_보고서.html#input">방송·주문 무결성과 기존 EDA 보고서</a></li>
+<li><a href="../../../docs/본선_분석계획.md">본선 분석계획과 비선형 모델 검증 결과</a></li></ul>
+<p class="note">챌린지 내부 합성자료를 사용했습니다. 표와 그림은 이 파일 안에 들어 있습니다.
+모델의 실제 집행안 예측 성적과 여기서 제시한 과거 등록안 간 차이는 별개로 검증합니다.</p>
+<details><summary>재현 방법</summary><code>.venv/Scripts/python.exe tools/build_homeshop_feature_eda.py</code></details></section>
+</main></div></body></html>

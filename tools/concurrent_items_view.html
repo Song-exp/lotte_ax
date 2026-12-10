@@ -1,0 +1,51 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>동시간대 경쟁 상품 탐색기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#182c40;background:#f4f7f9;font:15px/1.65 "Malgun Gothic",sans-serif}
+header{background:#15283d;color:white;padding:24px max(18px,calc((100% - 1180px)/2))}main{max-width:1216px;margin:auto;padding:15px 18px 44px}
+h1{margin:3px 0;font-size:clamp(25px,4vw,38px)}h2{font-size:20px;margin:0}p{margin:5px 0 12px}header small{color:#b9d4de}
+section{border:1px solid #d5e0e7;background:white;border-radius:12px;margin:12px 0;padding:18px}
+.metrics,.controls{display:flex;flex-wrap:wrap;gap:8px 20px}.metrics{margin-top:14px}.metrics div{padding:2px 15px 3px 0}.metrics strong{display:block;font-size:24px;color:#14636b}.metrics span,small{color:#506576;font-size:13px}
+label{display:grid;font-size:13px;gap:2px}input,select,button{font:inherit;border:1px solid #adbdc8;border-radius:5px;padding:5px 8px;background:#fff;color:inherit}
+input{width:min(78vw,270px)}button{cursor:pointer}button:disabled{opacity:.45}.scroll{overflow:auto;max-height:520px}table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+th,td{padding:7px 9px;text-align:left;vertical-align:top;border-bottom:1px solid #e2e8ec}
+th{background:#eaf1f4;white-space:nowrap;position:sticky;top:0}tbody tr:nth-child(even){background:#f9fbfc}
+#matches td{min-width:78px}#matches td:nth-child(2),#matches td:nth-child(4){min-width:190px}td small{display:block;white-space:nowrap}
+a{color:#12646e}footer{display:flex;align-items:center;gap:6px;padding:8px 0}output{flex:1;color:#4a6574}.links{display:flex;flex-wrap:wrap;gap:5px 16px;margin:8px 0}
+@media(max-width:620px){main{padding:7px 10px}section{padding:12px}.metrics{display:grid;grid-template-columns:1fr 1fr}.metrics strong{font-size:20px}}
+</style>
+<header><small>롯데홈쇼핑 프로모션 시뮬레이터 · 2026년 6–10월 · KST</small><h1>동시간대 경쟁 상품 탐색기</h1>내부 LIVE 채널의 합성 편성과 CJ·GS·현대·NS 본채널의 공개 상품 구간을 분 단위로 대조했다.</header>
+<main><section><h2>같은 분류를 어느 채널에서 함께 편성했나</h2><p>뷰티·가전·패션·일반식품·건강식품 5개 분류를 사용했다. 내부 LIVE에는 재방송도 포함된다. 같은 분류 안에는 서로 다른 세부 품목이 있으므로 아래에서 두 상품명을 확인할 수 있다.</p><div id="metrics" class="metrics"></div></section>
+<section><h2>상품별 겹침 구간</h2><p>한 행은 내부 방송과 경쟁사 상품 구간 한 쌍이다. 한 회차에 여러 행이 있을 수 있다.</p>
+<div class="controls"><label>상품명·날짜·방송 ID<input type="search" id="q" placeholder="예: 김치, 194470"></label><label>상품군<select id="cat"><option value="">전체</option></select></label><label>경쟁 본채널<select id="channel"><option value="">전체</option></select></label></div>
+<footer><output id="status" aria-live="polite"></output><button id="prev">이전</button><button id="next">다음</button></footer>
+<div class="scroll" tabindex="0"><table id="matches"><thead><tr><th>방송 ID</th><th>롯데 상품 · 편성 시간</th><th>상품군</th><th>경쟁 상품 · 편성 시간</th><th>경쟁사</th><th>겹친 분</th><th>출처</th></tr></thead><tbody></tbody></table></div></section>
+<section><h2>경쟁 편성과 등록 쿠폰에 따른 내부 전환율</h2><p>네 본채널 모두 내부 회차 내내 분류 가능한 상품 구간이 관측됐고 시청 노출이 양수인 경우만 집계했다. 적립·사은품 행사는 제외했다. 전환율은 총주문 건수 합계 ÷ 시청 노출 합계다.</p>
+<div class="scroll"><table><thead><tr><th>같은 상품군 동시편성</th><th>내부 등록 행사</th><th>방송 수</th><th>주문 건수</th><th>시청 노출</th><th>전환율</th></tr></thead><tbody id="rates"></tbody></table></div>
+<p><small>내부 성과는 합성 데이터다. 위 표는 상품·편성 시각·할인율을 통제하기 전 관측값이다. 등록 행사 없음에도 카드 청구할인이 별도로 발생할 수 있다.</small></p></section>
+<section><h2>관측 범위와 자료</h2><p>경쟁사 자료는 기존 공개 아카이브에서 상품별 시각·분류를 다시 추출했다. 복합 방송에서 대표 상품에 프로그램 전체 시간만 붙은 행, 시각·지속시간이 맞지 않는 행은 제외했다. 분류는 제공처 분류를 매핑한 값이다. ‘겹침 미관측’은 네 채널에서 분류 가능한 구간이 내부 방송 전체를 덮는 경우에만 부여했다. 그 밖에 겹침을 발견하지 못한 회차는 ‘판정 보류’다.</p>
+<p>추가 출처인 홈쇼픽에서는 2026년 10월 상품 이력 11건을 확인했다. 기존 편성과 상품번호·채널·시작 시각이 일치한 10건 중 4건은 표시가격이 달랐다. 가격 차이를 쿠폰 할인으로 간주할 수 없어 두 가격을 따로 보관했다.</p>
+<div class="links"><a href="동시편성_상품쌍.parquet">상품쌍 전체</a><a href="내부방송_동시편성.parquet">내부 회차별 판정</a><a href="경쟁사_상품시간구간.parquet">경쟁사 상품 구간</a><a href="홈쇼픽_교차확인.parquet">홈쇼픽 대조 표본</a><a href="https://hdmzp.github.io/hdhs/">아카이브 안내</a><a href="https://homeshopick.com/products/gsshop/1137188840">홈쇼픽 원문 예시</a></div></section></main>
+<script type="application/json" id="data">__MATCH_DATA__</script>
+<script>
+const db=JSON.parse(document.querySelector('#data').textContent), el=id=>document.getElementById(id),fmt=n=>n.toLocaleString('ko-KR');
+const node=(t,v)=>{const x=document.createElement(t);x.textContent=v;return x};
+for(const [label,n] of [['분석 대상 내부 방송',db.n],['겹침 확인',db.counts.observed_match],['겹침 미관측',db.counts.observed_no_match],['판정 보류',db.counts.unknown]]){
+  const d=document.createElement('div');d.append(node('strong',fmt(n)+'회'),node('span',label));el('metrics').append(d)
+}
+for(const [k,i] of [['cat',4],['channel',5]]){[...new Set(db.rows.map(r=>r[i]))].sort().forEach(v=>el(k).add(new Option(v,v)))}
+const body=document.querySelector('#matches tbody'),per=20;let page=0, filtered=[];
+function filter(){const q=el('q').value.trim().toLowerCase();
+  filtered=db.rows.filter(r=>(!el('cat').value||r[4]===el('cat').value)&&(!el('channel').value||r[5]===el('channel').value)&&(!q||[r[0],r[1],r[3],r[8]].join(' ').toLowerCase().includes(q)));page=0;render()}
+function timeLine(a,b){return a.slice(0,16)+' ~ '+(a.slice(0,10)===b.slice(0,10)?b.slice(11,16):b.slice(0,16))}
+function render(){body.replaceChildren();for(const r of filtered.slice(page*per,(page+1)*per)){
+ const tr=body.insertRow();tr.insertCell().textContent=r[0];
+ tr.insertCell().append(node('span',r[3]),node('small',timeLine(r[1],r[2])));tr.insertCell().textContent=r[4];
+ tr.insertCell().append(node('span',r[8]),node('small',timeLine(r[6],r[7])));tr.insertCell().textContent=r[5];tr.insertCell().textContent=r[9];
+ const td=tr.insertCell();for(const [j,label] of [[10,'분석 원문'],[11,'월간 원본']]){if(!r[j])continue;const a=node('a',label);a.href=r[j];a.target='_blank';a.rel='noopener noreferrer';td.append(a,document.createElement('br'))}
+ }
+ el('status').textContent=fmt(filtered.length)+'쌍'+(filtered.length?' · '+fmt(page*per+1)+'–'+fmt(Math.min(filtered.length,(page+1)*per)):'');el('prev').disabled=page===0;el('next').disabled=(page+1)*per>=filtered.length}
+el('q').oninput=filter;el('cat').onchange=filter;el('channel').onchange=filter;el('prev').onclick=()=>{page--;render()};el('next').onclick=()=>{page++;render()};filter();
+for(const status of ['observed_match','observed_no_match'])for(const benefit of ['none','coupon']){
+ const g=db.groups.find(r=>r.competition_status===status&&r.registered_benefit===benefit);if(!g)continue;
+ const tr=el('rates').insertRow();for(const v of [status==='observed_match'?'있음':'미관측',benefit==='coupon'?'즉시할인 쿠폰':'등록 행사 없음',fmt(g.count),fmt(g.ORDER_COUNT),fmt(g.VIEWER_CNT),(100*g.ORDER_COUNT/g.VIEWER_CNT).toFixed(2)+'%'])tr.insertCell().textContent=v}
+</script></html>

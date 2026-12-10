@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>타사 프로모션 296건 · 수집부터 결과까지</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f4f5f1;color:#172b29;font:16px/1.65 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all}main,header>div,nav>div{max-width:1080px;margin:auto;padding:0 30px}header{background:#143b37;color:#fff;padding:52px 0 38px}h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.07em;line-height:1.15;margin:.28em 0}header p{color:#d5e8df;max-width:780px}header small{color:#c1dfcd;letter-spacing:.06em}a{color:#166054;text-underline-offset:3px}header a{color:white}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}.actions a{padding:6px 14px;border:1px solid #7caaa1;border-radius:5px;text-decoration:none}.actions a:first-child{background:#e5f2e6;color:#133e38}nav{background:white;border-bottom:1px solid #cdd9d0}nav>div{display:flex;flex-wrap:wrap;gap:18px;padding-top:12px;padding-bottom:12px}nav a{font-size:14px;font-weight:700;text-decoration:none}main{padding-bottom:65px}section{margin-top:44px}h2{letter-spacing:-.045em;font-size:28px;line-height:1.3;margin-bottom:14px}h3{font-size:18px;line-height:1.45;margin-bottom:5px}.lead,.note{color:#435a54}.box,.pair article,.steps li,details.candidate{background:#fff;border:1px solid #cdd9d0;border-radius:8px}.box,.pair article{padding:18px 22px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.pair strong{font-size:26px}.files{margin-top:12px;font-size:14px}.links{display:flex;flex-wrap:wrap;gap:6px 15px}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:0;list-style:none}.steps li{padding:18px}.steps b{display:block;color:#176951;font-size:28px}.steps li:last-child{border-color:#579477;background:#ebf5ee}code,pre{font-family:Consolas,monospace;overflow-wrap:anywhere}code{font-size:.9em}.date{font-variant-numeric:tabular-nums}.tablebox{overflow-x:auto;margin:12px 0}table{width:100%;border-collapse:collapse;background:white;white-space:nowrap}td,th{padding:8px 12px;text-align:right;border-bottom:1px solid #d9e1da}th:first-child,td:first-child{text-align:left}thead,tfoot{background:#e2ece4}caption{text-align:left;font-size:14px;color:#435a54;padding-bottom:5px}.pair article p+p,.box p+p{margin-top:6px}.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:12px}label{display:grid;color:#405a51;gap:3px;font-size:14px}.filters label:first-child{flex:1;min-width:min(240px,100%)}input,select,button{min-height:40px;font:inherit;border:1px solid #97aaa0;border-radius:4px;background:white;padding:5px 10px;color:inherit}button{cursor:pointer}button:disabled{opacity:.42;cursor:default}.pager,.foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pager{margin:10px 0}.pager span{margin-right:auto}.candidate{margin:7px 0}.candidate summary{cursor:pointer;padding:12px 14px;overflow-wrap:anywhere}.meta{color:#456258;font-size:13px;display:block;margin-left:1.15em}.detail{padding:0 16px 14px;overflow-wrap:anywhere}.detail p{margin:4px 0}.detail a{font-size:14px}.foot{margin-top:14px}pre{background:#183a35;color:#e8f2eb;border-radius:6px;padding:14px;overflow:auto;font-size:13px}.empty{padding:12px}.hint{font-size:14px;color:#435a54;margin:9px 0}a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c37133;outline-offset:2px}
+@media(max-width:700px){main,header>div,nav>div{padding-left:16px;padding-right:16px}header{padding:32px 0}.pair,.steps{grid-template-columns:1fr}.steps li{padding:12px 16px}.steps b{display:inline;margin-right:10px}.filters label{width:100%}section{margin-top:32px}.box,.pair article{padding:14px}nav>div{gap:7px 14px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header><div><small>2026.06.21 — 08.19 · 한국시간</small><h1>타사 프로모션 편성 후보 296건</h1><p>라방바 상품명에서 찾은 혜택 문구를 같은 채널·시간의 편성표와 연결했다. 한 행은 경쟁사 방송 한 편성이며, 같은 상품이 다른 날 방송되면 개별 행으로 남는다.</p>
+<div class="actions"><a href="#browse">296건 조회</a><a href="타사_프로모션_편성후보_296.csv" download>CSV 내려받기</a><a href="타사_프로모션_편성후보_296.parquet" download>Parquet 내려받기</a></div></div></header>
+<nav aria-label="보고서 목차"><div><a href="#sources">두 수집 경로</a><a href="#match">결합 기준</a><a href="#example">원본 대조 예시</a><a href="#coverage">채널별 결과</a><a href="#browse">전체 편성</a><a href="#rebuild">재생성</a></div></nav>
+<main>
+<section id="sources"><h2>두 수집 경로</h2><p class="lead">두 자료는 공개 저장소 <b>hdmzp/hdhs</b>의 같은 버전을 ZIP으로 보관해 추출했다. 라방바는 방송에서 소개한 구성과 혜택을, 편성표는 방송 구간과 표시가격을 확인하는 데 썼다.</p>
+<div class="pair"><article><h3>라방바 방송·상품 기록</h3><strong>23,711행</strong><p>2026년 6월 1일~8월 19일. 월별 JSON의 날짜별 배열에서 채널을 식별할 수 있고 거래액 필드가 정수인 기록을 읽었다. 후보를 고를 때에는 상품명 속 혜택 표현을 사용했다.</p><p><code>lavangba/data/YYYYMM.json</code><br>→ <code>recent_reported_sales.jsonl</code></p><div class="files links"><a href="https://github.com/hdmzp/hdhs/tree/ba437d6a6bfca875c38680e984eb50fd9284b7ce/lavangba/data">월별 수집 원천</a><a href="../../../external/public_202311_202610/recent_reported_sales.jsonl" download>전체 JSONL</a></div></article>
+<article><h3>홈쇼핑 채널별 편성표</h3><strong>50,069행</strong><p>2026년 6월 21일~10월 31일. 10개 세부 채널의 월별 JSON에서 상품명과 시작 시각이 있는 기록을 읽었다. 원천에 명시된 종료 시각·양수 표시가격·상품 링크를 함께 저장했다.</p><p><code>homeshopping/채널/YYYY-MM.json</code><br>→ <code>schedule_recent.jsonl</code></p><div class="files links"><a href="https://github.com/hdmzp/hdhs/tree/ba437d6a6bfca875c38680e984eb50fd9284b7ce/homeshopping">채널별 수집 원천</a><a href="../../../external/public_202311_202610/schedule_recent.jsonl" download>전체 JSONL</a></div></article></div>
+<p class="hint">최종 행이 참조한 원본은 라방바 월별 파일 3개와 6개 채널의 월별 편성표 18개다. 두 JSONL의 원본인 ZIP은 고정 커밋 전체를 보관한다.</p><div class="links"><a href="../../../external/source_snapshots/hdhs_public_schedule_20261124.zip" download>보관된 원본 ZIP</a><a href="https://github.com/hdmzp/hdhs/tree/ba437d6a6bfca875c38680e984eb50fd9284b7ce">수집 당시 저장소 버전</a></div></section>
+<section id="match"><h2>어떻게 296건이 되었나</h2><p>대상은 CJ온스타일·GS SHOP·현대홈쇼핑·NS홈쇼핑의 본채널과 보조채널이다. 이 네 업체의 원천 기록은 라방바 18,529행, 편성표 41,556행이다. 시작과 종료를 한국시간으로 맞추고 자정을 넘긴 편성은 종료일을 다음 날로 처리했다.</p>
+<ol class="steps"><li><b>12,376</b>두 자료에서 세부 채널·시작·종료가 모두 일치한 편성 구간</li><li><b>11,610</b>해당 구간에 양쪽 각각 한 행씩만 있는 1대1 편성</li><li><b>296</b>라방바 상품명에서 혜택 표현을 확인한 최종 후보</li></ol>
+<p>검색 항목은 증정·사은품, 무료체험·체험분, 무이자, 비율이 적힌 쿠폰·적립·할인, 숫자가 뒤따르는 쿠폰·적립금, 방송 한정 추가 구성, 리필 추가, 할인쿠폰이다. 혜택 문구는 원문 표현을 기준으로 읽어야 한다. 예를 들어 ‘체험분’만 적혀 있으면 무료 여부는 알 수 없다.</p></section>
+<section id="example"><h2>실제 편성 한 건을 원본까지 따라가기</h2><div class="box"><h3>CJ온스타일 플러스 · 변기클리너</h3><p class="date">2026년 7월 18일 15:45~16:45 · 후보 <code>R13959-S853</code></p>
+<div class="pair"><article><h3>라방바 13,959행</h3><p>“변기클리너 핸들2개+걸이2개+케이스2개+리필 16팩+체험분12개입”</p><p><b>리필 16팩과 체험분 12개입</b>의 근거다.</p><p><code>202607.json → ["20260718"][294]</code></p><a href="https://live.ecomm-data.com/report/hsshow/684b6638330733d23782c5571813e820">라방바 개별 보고서</a></article>
+<article><h3>편성표 853행</h3><p>“변기클리너 핸들2개 걸이2개 케이스2개 리필 16팩”</p><p>같은 60분 편성에 <b>표시가격 59,800원</b>이 기록됐다.</p><p><code>CJ_data/2026-07.json → days["2026-07-18"][22]</code></p><a href="https://raw.githubusercontent.com/hdmzp/hdhs/ba437d6a6bfca875c38680e984eb50fd9284b7ce/homeshopping/CJ_data/2026-07.json">해당 월 편성표</a></article></div>
+<p class="hint">양쪽 제목에는 모두 리필 16팩이 있다. 체험분 수량은 라방바에서만 확인되므로 데이터셋에도 두 제목을 각각 보존했다. JSONL 행은 1부터, 월별 JSON의 배열 인덱스는 0부터 센다.</p></div></section>
+<section id="coverage"><h2>채널별 결과</h2><div class="tablebox"><table><caption>세부 채널별 후보 편성 수 · 2026년, 단위 건</caption><thead><tr><th>세부 채널</th><th>6월</th><th>7월</th><th>8월</th><th>합계</th></tr></thead><tbody>
+<tr><td>CJ온스타일</td><td>6</td><td>28</td><td>22</td><td>56</td></tr><tr><td>CJ온스타일 플러스</td><td>5</td><td>21</td><td>14</td><td>40</td></tr><tr><td>GS SHOP</td><td>8</td><td>23</td><td>16</td><td>47</td></tr><tr><td>GS MY SHOP</td><td>6</td><td>25</td><td>10</td><td>41</td></tr><tr><td>현대홈쇼핑</td><td>11</td><td>51</td><td>8</td><td>70</td></tr><tr><td>현대홈쇼핑 플러스샵</td><td>9</td><td>28</td><td>5</td><td>42</td></tr><tr><td>NS홈쇼핑·NS샵플러스</td><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody><tfoot><tr><th>전체</th><th>45</th><th>176</th><th>75</th><th>296</th></tr></tfoot></table></div>
+<p>NS의 1대1 편성 2,283건에서는 이번 검색식에 해당하는 라방바 상품명이 없었다. 전체 후보 중 공백·대소문자를 정리해 양쪽 상품명이 일치하는 건은 <b>4건</b>, 제목 표기가 달라 원문 대조가 필요한 건은 <b>292건</b>이다. 가격이 있는 건은 283건, 상품 페이지 주소가 있는 건은 289건이다. 296건 모두 라방바 보고서 주소가 있다.</p>
+<p class="hint">외부 방송의 공개 구매 조건을 비교할 수 있다. 롯데 내부 방송과의 매칭, 실제 결제가격, 구매 전환율과 할인 효과는 이 결과의 측정 범위 밖이다.</p></section>
+<section id="browse"><h2>전체 편성 조회</h2><p class="lead">편성을 펼치면 상품명 두 개, 가격과 근거가 된 원본의 위치를 볼 수 있다.</p>
+<div class="box"><div class="filters"><label>상품명·혜택·후보 ID<input type="search" id="query" placeholder="예: 변기클리너 또는 R13959-S853"></label><label>세부 채널<select id="channel"><option value="">전체 채널</option></select></label><label>상품명 대조<select id="status"><option value="">전체 상태</option><option>공백·대소문자 정리 후 일치</option><option>원문 대조 필요</option></select></label></div>
+<div class="pager"><span aria-live="polite" id="count"></span><button type="button" id="prev">이전</button><button type="button" id="next">다음</button></div><div id="list"></div><noscript><p>전체 296건은 페이지 위의 CSV에서 열 수 있다.</p></noscript></div></section>
+<section id="rebuild"><h2>같은 원본으로 재생성하기</h2><p>프로젝트 루트에서 실행한다. 처음 두 명령은 보관 ZIP에서 전체 JSONL을 각각 추출한다. 마지막 명령은 두 파일에서 CSV·Parquet·이 HTML을 생성한다.</p>
+<pre><code>$py = ".\.venv\Scripts\python.exe"
+$zip = "data/external/source_snapshots/hdhs_public_schedule_20261124.zip"
+$out = "data/external/public_202311_202610"
+&amp; $py -X utf8 tools/import_public_schedule_snapshot.py $zip "$out/recent_reported_sales.jsonl" --sales
+&amp; $py -X utf8 tools/import_public_schedule_snapshot.py $zip "$out/schedule_recent.jsonl"
+&amp; $py -X utf8 tools/build_homeshop_competitor_offer_candidates.py</code></pre>
+<div class="foot"><a href="../../../../tools/import_public_schedule_snapshot.py">원본 추출 코드</a><a href="../../../../tools/build_homeshop_competitor_offer_candidates.py">편성 결합·출력 코드</a><a href="원본소스와_생성기준.md">원본 체크섬과 상세 기준</a></div></section></main>
+<script type="application/json" id="records">{{CANDIDATE_DATA}}</script>
+<script>
+const rows=JSON.parse(document.getElementById('records').textContent);
+const el=id=>document.getElementById(id);
+const channel=el('channel'), statusFilter=el('status'), query=el('query');
+for(const name of [...new Set(rows.map(row=>row['세부채널']))].sort()){
+  channel.add(new Option(name,name));
+}
+const pageSize=12;
+let page=0;
+function add(parent,tag,text,cls){
+  const node=document.createElement(tag);
+  node.textContent=text;
+  if(cls) node.className=cls;
+  parent.append(node);
+  return node;
+}
+function link(parent,label,url){
+  if(!url || !url.startsWith('https://')) return;
+  const a=add(parent,'a',label);
+  a.href=url;
+}
+function card(row){
+  const box=document.createElement('details');
+  box.className='candidate';
+  const summary=add(box,'summary',row['라방바_상품명']);
+  const start=row['방송시작_KST'], end=row['방송종료_KST'];
+  const endLabel=end.slice(0,10)===start.slice(0,10)?end.slice(11,16):end.slice(0,16).replace('T',' ');
+  add(summary,'span',[row['세부채널'], start.slice(0,16).replace('T',' ')+'~'+endLabel, row['혜택_검색항목']].join(' · '),'meta');
+  const content=add(box,'div','','detail');
+  add(content,'p','편성표 상품명 · '+row['편성표_상품명']);
+  const price=row['편성표_표시가_원'];
+  add(content,'p','표시가격 · '+(price==null?'미기재':price.toLocaleString('ko-KR')+'원')+' / '+row['상품명_대조']);
+  add(content,'p','후보 '+row['후보_ID']+' · 라방바 '+row['라방바_JSONL_행'].toLocaleString('ko-KR')+'행 / 편성표 '+row['편성표_JSONL_행'].toLocaleString('ko-KR')+'행');
+  add(content,'p','월별 JSON 위치 · 라방바 ['+row['라방바_날짜키']+']['+row['라방바_배열인덱스']+'] / 편성표 days['+row['편성표_날짜키']+']['+row['편성표_배열인덱스']+']');
+  const links=add(content,'div','','links');
+  for(const [label,key] of [['라방바 보고서','라방바_보고서_URL'],['라방바 월별 원본','라방바_아카이브_URL'],['편성표 월별 원본','편성표_아카이브_URL'],['상품 페이지','편성표_상품_URL']]) link(links,label,row[key]);
+  return box;
+}
+function render(){
+  const needle=query.value.trim().toLocaleLowerCase();
+  const matches=rows.filter(r=>(!channel.value || r['세부채널']===channel.value) && (!statusFilter.value || r['상품명_대조']===statusFilter.value) && ['후보_ID','라방바_상품명','편성표_상품명','혜택_검색항목'].some(k=>String(r[k]).toLocaleLowerCase().includes(needle)));
+  const pages=Math.ceil(matches.length/pageSize);
+  const from=page*pageSize;
+  el('count').textContent=matches.length+'건'+(pages?' · '+(page+1)+' / '+pages+'쪽':'');
+  el('prev').disabled=page===0;
+  el('next').disabled=page+1>=pages;
+  const list=el('list');
+  list.replaceChildren(...matches.slice(from,from+pageSize).map(card));
+  if(!matches.length) add(list,'p','해당 조건의 편성이 없습니다.','empty');
+}
+for(const [input,event] of [[query,'input'],[channel,'change'],[statusFilter,'change']]) input.addEventListener(event,()=>{page=0;render()});
+el('prev').addEventListener('click',()=>{page--;render()});
+el('next').addEventListener('click',()=>{page++;render()});
+render();
+</script></body></html>

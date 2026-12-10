@@ -2,6 +2,18 @@
 
 세븐일레븐 2025 POS로 혜택별 인과효과를 추정하고, MD용 대시보드와 에이전트 설계로 연결한 프로젝트다. 진행 상황은 [작업현황](docs/작업현황.md), 실험 결과는 [실험결과 기록](docs/실험결과_기록.md)에 있다.
 
+**홈쇼핑 본선 데이터**의 전처리·EDA, 채널별 모델 선택, 프로모션 증분 검증, TV 시연 모델 빌드는 [전처리부터 최종 모델까지](data/processed/homeshop/홈쇼핑_전처리부터_최종모델까지.html)에 정리했다. 0~3단계 원천 점검 결과는 [홈쇼핑 EDA 보고서](data/processed/homeshop/홈쇼핑_EDA_보고서.html)에 있다. 챌린지 원천과 해당 HTML은 팀 로컬의 `data/`에 보관한다. 저장소를 새로 받은 경우 압축을 푼 원천을 `data/raw/홈쇼핑_AX_Challenge_데이터/`에 둔 뒤 다음 명령을 프로젝트 루트에서 순서대로 실행한다.
+
+```powershell
+.venv/Scripts/python.exe tools/profile_homeshop_raw.py
+.venv/Scripts/python.exe tools/check_homeshop_integrity.py
+.venv/Scripts/python.exe -m src.homeshop_panel
+.venv/Scripts/python.exe tools/homeshop_design_eda.py
+.venv/Scripts/python.exe tools/homeshop_outcome_eda.py
+.venv/Scripts/python.exe tools/homeshop_order_flow.py
+.venv/Scripts/python.exe tools/build_homeshop_eda_report.py
+```
+
 ## 실행
 
 1. **환경.** Python 3.13.
@@ -11,7 +23,7 @@
    uv pip install -r requirements.txt
    ```
 
-2. **원천 데이터.** `data/raw/`에 아래 파일을 넣는다. `data/`는 git에 올리지 않는다.
+2. **원천 데이터.** `data/raw_convenience/`에 아래 파일을 넣는다. `data/`는 git에 올리지 않는다.
    - `pos_data_food_final_상품단위변환전.parquet` (POS, 약 2.4GB)
    - `B5_MNM_DATA.xlsx`
    - `B4_ITEM_DV_INFO.csv`
@@ -73,7 +85,7 @@
   git checkout eda-study-pages
   ```
 
-- 원천 데이터는 git에 없다. "실행" 2번의 파일 5개를 따로 받아 `data/raw/`에 넣는다.
+- 원천 데이터는 git에 없다. "실행" 2번의 파일 5개를 따로 받아 `data/raw_convenience/`에 넣는다.
 - `tools/run_pipeline.py --with-optional`을 한 번 돌리면 06~08 노트북, 검증 스크립트, 추가 실험, 대시보드 데이터가 다시 만들어진다. 캐시가 없는 빈 폴더에서 26분 걸렸다(Windows, 메모리 64GB). 무거운 실행이라 다른 실행과 겹치지 않게 하나씩 돌린다.
 - 맥·리눅스에서는 `.venv/Scripts/python.exe` 대신 `.venv/bin/python`을 쓴다.
 - 대시보드는 데이터 파일이 저장소에 들어 있어 원천 데이터 없이도 열린다.
@@ -90,7 +102,7 @@
 | 2 | [작업현황](docs/작업현황.md) | 전체 진행 상황 |
 | 3 | [실험결과 기록](docs/실험결과_기록.md) | 실험별 결과. 14장이 추가 실험(G1~G5, D1~D4)이다 |
 | 4 | [실험 검토 기록](docs/실험_검토기록.md) | 0.2의 코드 수정 11건, 0.3의 수정 전후 수치, 9장의 결정 기록 |
-| 5 | [본선 분석 계획](docs/본선_분석계획.md) | 7장 본선 자료에서 받을 것, 8장 편의점 실험에서 가져온 유의사항 |
+| 5 | [본선 기획·OT](docs/기획안.md), [본선 분석계획](docs/본선_분석계획.md), [실행계획](docs/본선_실행계획.md), [가설 검증계획](docs/홈쇼핑_가설과_인자.md) | 사업 질문과 평가 기준 → 관측 지표·비교 방법 → 단계별 산출물 → H1~H18의 검증 범위 |
 | 6 | [홈쇼핑 전이·재보정](docs/홈쇼핑_전이_재보정.md), [추가 실험 계획](docs/추가_실험계획.md) | 편의점 수치를 홈쇼핑 기본값으로 쓰는 방식, 추가 실험의 설계와 하지 않은 것 |
 | 7 | [에이전트 설계](docs/에이전트_설계.md), [구조 검토](docs/에이전트_구조_검토.md), [설계 고민거리](docs/에이전트_설계_고민거리.md), [배포 절차](docs/에이전트_배포_절차.md) | 챗봇의 흐름과 검증 규칙, 빠진 것과 반영 상태(6장), 실제 데이터가 온 뒤 정할 것, 서버에 올리는 순서 |
 
@@ -99,7 +111,7 @@
 - **07·08 노트북은 직접 고치지 않는다.** `tools/build_notebook_07.py`, `tools/build_notebook_08.py`를 고치고 빌더를 돌린 뒤 `tools/run_pipeline.py --from 07`을 실행한다. `.ipynb`를 직접 고치면 다음 빌드 때 사라진다.
 - **수치가 바뀌면 문서도 고친다.** 실험결과 기록의 해당 장을 고치고, 실험 검토 기록 0.2에 수정 번호를, 0.3에 전후 수치를 남긴다.
 - **이미 정한 것은 실험 검토 기록 9장에 있다.** 수량은 돈 낸 수량으로 센다, 협력사 분담률은 유형별 값을 대표 기준으로 쓴다, 08의 원가 비율 피처는 유지한다, 기온 실험(D5)은 하지 않는다 등이다.
-- **본선 자료가 오면** 본선 분석 계획 7장으로 받은 컬럼을 확인하고, `config/homeshop_proxy_map.json`의 교체 컬럼을 채워 같은 실험을 다시 돌린다. 계획을 바꾸면 그 문서 6장에 날짜와 사유를 적는다.
+- **본선 합성데이터.** [원천 매핑](docs/홈쇼핑_원천_매핑.md)과 [지원 범위](docs/홈쇼핑_지원범위.md)를 확인하고 각 실험에 필요한 변수가 관측되는 범위에서 실행한다. 계획 변경은 본선 분석계획 6장에 날짜와 사유를 적는다.
 - **대시보드 코드(`dist/compare.js`, `dist/app.js`)의 함수 이름과 `model-data.js`의 키는 바꾸지 않는다.** 에이전트(`agent/`)가 같은 계산을 맞춰 쓰고, `tests/test_agent_parity.py`가 두 계산을 대조한다.
 - **대시보드 계산식을 바꾸면 `agent/tools.py`도 같은 식으로 맞춘다.** 맞추지 않으면 화면과 챗봇의 숫자가 갈라지고, `tests/test_agent_parity.py`가 실패한다.
 - **에이전트의 판정 규칙은 두 곳에 있다.** `agent/verify.py`의 `judge`와 `dist/chat.js`의 `chatJudge`다. 함께 고친다. `tests/test_agent_chat.py`가 둘을 대조한다.

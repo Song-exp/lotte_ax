@@ -1,0 +1,136 @@
+{
+  "title": "자사 판매 콘텐츠의 종류·구성별 프로모션 분석 스키마",
+  "grain": "현재 LIVE·ONETV 분석은 40·60분 방송 한 회 × 대표 SKU를 쓴다. 5분 재방송은 피처 이력과 학습·평가·대조군에서 제외한다. EC·ETV의 판매기회 및 행사 비교 단위는 날짜 × 채널 × 상품 중분류다. 두 단위 모두 가전·건강식품·뷰티·생활·식품·주방·패션을 포함한다. 기획안은 동일 관측 단위와 적용 고객 조건에 연결한다.",
+  "units": "주문 건수는 건, 주문상품 수량은 개, 금액은 원, 온라인 방문은 세션 수다. 예측 기댓값은 실수다. _pct는 7.5가 7.5%인 실수, 요율 차이는 %p. 미확인 조건은 null, 확인된 미제공은 0. 온라인 표본 0건은 해당 셀에 추출된 주문이 0건이라는 뜻이다. 시각은 KST.",
+  "groups": [
+    {
+      "role": "콘텐츠 종류와 구성 C · 지원 범위와 효과를 볼 층",
+      "fields": [
+        ["CHANNEL, BD_PRGM_ID", "enum, int?", "40·60분 방송 회차 전수", "LIVE와 ONETV는 방송 ID로 편성·대표 SKU·전수 실적을 연결한다. 편성 길이 40·60분으로 먼저 범위를 정한 뒤 판매량 예측과 행사 비교를 수행한다."],
+        ["DATE, CHANNEL, MGROUP", "일자, enum, string · 온라인 복합 PK", "온라인 판매기회·등록 행사 관측", "세션 원천이 제공하는 단위는 날짜×채널×중분류다. 온라인에 등록된 EC 행사 998개, ETV 행사 719개의 대상은 모두 해당 중분류(MG)다. 개별 페이지별 진열·노출·무구매 기회는 확인할 수 없다."],
+        ["GOODS_CODE, SGROUP, DGROUP", "string, string, string", "온라인 구매 표본 상세·상품 마스터", "표본 주문에서 구매된 상품 코드와 더 세밀한 상품 분류를 연결할 수 있다. EC 61,373건·1,400 SKU, ETV 31,867건·3,571 SKU다. 이를 SKU별 진열·노출의 분모로 쓸 수 없다."],
+        ["PRGM_TYPE_CODE, LIVE_YN, EXPT_RUN_MTIME, GOODS_CODE, MGROUP, CATEGORY_NM", "범주, bool 코드(Y/N), 분, SKU, 중분류, 품목", "기본 구성 · 방송", "생방·재방과 길이, 대표 SKU·상품군을 함께 보존한다. 같은 채널에서도 생방송 여부가 다를 수 있다. 편성 한 회에 대표상품 한 종이 기록되며 세트 구성품 상세는 미제공."],
+        ["SOURCE_BD_PRGM_ID, SALE_MEDIA_CODE", "int?, string", "ETV 표본 주문의 참조·귀속", "참조 방송은 ETV 주문 상품의 편성 이력이다. EC·ETV 매출은 모두 EC에 귀속하고 방송 결과에 합산하지 않는다. ETV 셀은 같은 날짜에 여러 SKU·참조 회차를 포함할 수 있다."],
+        ["content_version_id, creative_format, placement_id, assortment_version, content_fixed_at", "string?, enum?, string?, string?, datetime?", "추가 수집 · 판매 콘텐츠별 기획본", "콘텐츠 자산·기획본의 ID와 적용 시각, 상세페이지·영상·배너 등 제작 유형, 노출 위치, 판매 SKU·옵션·묶음 구성을 기록한다. 현재 온라인 데이터에서 확인 가능한 수준은 EC/ETV·중분류·날짜다."],
+        ["content_composition, benefit_contrast", "구성별 층, 기본안·제안안", "분석 설계", "상품·구성·유통 형식을 고정한 상태에서 혜택만 바꾸면 해당 구성 안에서의 혜택 효과를 추정한다. 기본 구성품을 그대로 두고 사은품을 추가하면 사은품이 T다. 기획안이 본품 구성이나 노출 위치도 함께 바꾸면 두 변화가 결합된 안으로 기록한다."]
+      ]
+    },
+    {
+      "role": "식별자와 시점",
+      "fields": [
+        ["BD_PRGM_ID", "int · PK", "실측 패널", "방송 ID. 대표상품은 GOODS_CODE(string)."],
+        ["BD_START_DT, BD_END_DT", "datetime", "실측 패널", "편성과 추적 가능 기간. 종료 후 21일 경과한 회차의 실적을 사용."],
+        ["forecast_cutoff, return_observed", "datetime, bool", "검증", "예측 입력을 만들 수 있는 마지막 시각과 환불 추적 여부. 기존 방송 요율 모델은 월초로 대용하며 최종 평가 이력은 2026-08-01에 고정한다. 온라인 순실적도 21일의 추적 기간을 확보한 셀을 표시한다."],
+        ["scenario_id, eligible_segment_id", "string, string", "기획안 키", "방송 ID 또는 온라인 셀 키와 함께 기획안·카드사·자격·중복 가능 조합을 식별한다. 콘텐츠 기획본이 확보되면 해당 버전도 연결한다."],
+        ["ELIGIBLE_PROMO_CODE, PROMO_CODE", "string?, string", "두 채널군 공통 · 등록 단위", "편성 또는 온라인 일별 셀에 기록한 적격 행사 코드를 행사 기준정보에 연결한다. 한 행사가 여러 날짜에 걸칠 수 있어 온라인 분석은 일별 셀 수와 고유 행사 수를 구분한다."]
+      ]
+    },
+    {
+      "role": "혜택 결정 전 배경 X · 예측 입력과 교란 보정",
+      "fields": [
+        ["GOODS_CODE, CHANNEL, CATEGORY_NM, LIVE_YN", "string", "기존 방송 모델 1·2 용도별 사용", "40·60분 방송 예측은 채널·품목을 회귀 입력으로, SKU를 이력 키로 쓴다. 방송 실측 비교는 SKU·채널·생방송 여부를 편성 매칭에, 품목×채널을 이력 대체에 쓴다. 이 그룹의 기존 회귀·실험 표시는 해당 방송 범위의 결과다."],
+        ["MGROUP", "string", "온라인 셀·비교 키", "온라인의 일별 세션과 주문을 집계하는 상품 중분류다. EC와 ETV를 나눠 같은 중분류에서 기본안과 제안안을 비교한다."],
+        ["relative_price_ratio_90d", "float 배?", "TV 사전 X 실험·매칭 민감도", "기준가/직전 90일 같은 중분류의 다른 SKU 기준가 중앙값. SKU당 마지막 편성 기준가만 반영한다. 개발 학습 P10·50·90은 0.65·1.00·1.53배. 예측은 연속값을 사용했고, 효과 비교에서는 1배 미만·이상으로 나눠 점검했다. 4개 평가 기간에서 오차 개선이 일관되지 않았다."],
+        ["season_sin_{MGROUP}, season_cos_{MGROUP}, festival_before_{MGROUP}, festival_after_{MGROUP}", "float 14개·0/1 14개", "TV·온라인 달력 추가 실험", "판매일의 연간 주기를 해당 중분류에 부여한다. 설·추석 14일 전~전날, 당일~7일 후를 7개 중분류와 교차한다. 기본 계절성에 추가하여 평가했다. 명절 구간은 모델 2의 민감도 분석에도 썼다."],
+        ["goal_history_net_sales", "float 원?", "모델 1 · TV 실적 이력", "21일 추적이 끝난 과거 방송 3회 이상에서 SKU·채널·길이·시작 시, SKU·채널·길이, 중분류·채널·길이·시작 시 순으로 양의 평균 순매출을 찾는다. 기획 매출목표가 없어도 계산할 수 있다."],
+        ["historical_slot_units, historical_unit_estimate, sku_prior_n, sku_units_relative_to_slot", "float 개/회, float 개/회, int 회, float 배", "모델 1 · TV 수량·이익 분해 모형", "종료 후 21일이 지난 실적으로 채널·길이·행사 유형→시각→중분류 순으로 기준수량을 추정한다. 희소 조합을 상위 조합으로 수축하고, SKU가 과거 편성 조건에서 기록한 상대수요를 곱한다. 기획 혜택 유형에 따라 편성 기준을 다시 조회한다."],
+        ["historical_margin, effective_unit_benefit_rate", "float 비율, float %", "TV 과거 이익률 및 제안안 유효 요율", "과거 같은 채널·길이·행사 유형·중분류의 공헌이익 합/총주문액 합으로 이익률을 구한다. 쿠폰/적립은 기준가 1개 구매 시 적용 가능한 상한을 반영한다. 이전 값으로 만든 이력과 제안 요율로 예상수량·단위이익을 추정한다."],
+        ["goal_to_prior_net_sales", "float 배?", "기획 목표 원액과 함께 진단 전용", "목표배수는 PSAL_GOAL_AMT를 유사 편성의 평균 순매출로 나눈 값이다. 기획 목표액 원본의 지원 결정 전 확정 시점·전제 혜택을 검증한 후 운영 예측이나 인과 보정에 반영할 수 있다."],
+        ["weekday, quarter", "요일, 연도분기", "온라인 판매 달력", "요일은 채널×중분류와 함께 예측에 사용한다. 동일 채널·중분류·요일·연도분기가 모델 2의 판매일 비교 조건이다."],
+        ["sessions_mean_7d, sessions_same_weekday_4w, sessions_change_7v28", "float 세션/일, float 세션/일, float 비율", "온라인 익일 예측 · 방문 이력 검증", "동일 채널×중분류에서 어제까지 7일 평균 세션, 지난 4주 같은 요일의 평균 세션, 직전 7일/28일 평균 세션−1을 계산한다. 창이 불완전하거나 분모가 0이면 미상 처리한다."],
+        ["mature_units_mean_28d, mature_profit_mean_28d, mature_units_change_7v28", "float 개/일, float 원/일, float 개/일", "온라인 익일 예측 · 성숙 수요 이력 검증", "판매일 기준 22일 전까지의 데이터로 최근 28일의 표본 순수량·공헌이익 평균, 7일 평균 순수량−28일 평균 순수량을 계산한다. 과거 결과를 사용할 때 21일 환불 관측창이 닫혀야 한다."],
+        ["registered_share_28d, coupon_share_28d, days_since_registered", "float 비율, float 비율, int 일?", "온라인 익일 예측 · 행사 반복 이력 검증", "이전 28일의 행사 등록일·쿠폰 등록일 비중과 직전 등록일에서 해당 판매일까지의 경과일. 고객에게 마지막으로 노출된 날짜는 관측하지 못하므로 행사 편성 이력으로 해석한다."],
+        ["etv_tv_minutes_7d, etv_tv_offer_share_7d, etv_tv_hours_since_last, etv_tv_unique_skus_7d", "float 분, float 비율, float 시간?, float 종", "ETV 익일 예측 · 이전 TV 편성 연계 검증", "같은 중분류에서 이전 7일간 40·60분 TV 편성의 총 시간·등록 행사 편성 비중·고유 SKU 수와 마지막 종료 방송 이후 경과 시간을 계산한다. 온라인 개인별 방송 노출은 미상이다. 후속 기간에 오차가 커져 선정하지 않았다."],
+        ["planned_impressions, planned_assortment_mix, planned_reference_price, available_inventory", "사전 노출 수, 구성 비중, 원, 개", "결정 직전 확정본 필요", "상품 구성·기준가격·재고·예정 노출이 혜택 결정 전에 확정된 경우 C 또는 X에 포함한다. 광고비·배치·가격을 혜택과 함께 바꾸는 안은 해당 항목도 처치에 기록한다."],
+        ["BASE_PRICE, EXPT_RUN_MTIME, start_hour, weekday", "int · 원/분/시/요일", "모델 1·2 용도별 사용", "모델 1은 기준가의 로그값과 채널×시각, 예정 방송 길이, 요일을 쓴다. 모델 2 매칭은 실제 시작 시와 예정 길이를 쓴다."],
+        ["prior_airings, prior_units, prior_profit", "int 회, float 개/회, float 원/회", "40·60분 방송 수량·이익 예측의 기본 이력", "같은 SKU×채널×길이에서 예측 기준일까지 종료 후 21일 이상 경과한 방송의 횟수, 평균 총주문상품수량, 평균 공헌이익이다. 이 확장 모델은 BASE_PRICE를 원 단위로 쓴다."],
+        ["days_since_product_airing, previous_offer_kind, previous_offer_rate_pct, recent_units_change", "float 일?, 범주?, float %?, int 개?", "40·60분 방송 · 재편성·직전 혜택 묶음 검증", "같은 SKU×채널의 직전 종료 편성 이후 이번 편성까지 경과일과 직전 등록 유형·요율(쿠폰·적립만), 같은 SKU×채널×길이의 최근 두 성숙 회차 총상품수량 차이다. 이전 편성은 해당 예측 기준일까지 종료된 장편에서만 찾는다."],
+        ["slot_airings_90d, slot_avg_views_90d, slot_units_per_1000_views_90d, slot_return_share_90d", "int 회, float 노출/회, float 개/천 노출, float 비율", "40·60분 방송 · 비교 시간대 이력 검증", "같은 채널×중분류×시작 시×길이에서 기준 21일 전을 끝으로 앞선 90일의 편성 횟수, 평균 시청 노출, 노출 천 회당 총상품수량, 취소 제외 주문 중 반품 비율. 관측창이 불완전하거나 비율 분모가 0이면 미상 처리한다."],
+        ["SPCOT_YN, channel_hour, log_price, season_sin, season_cos", "범주 / float", "모델 1 회귀 입력", "특약 여부, 채널×시각, log(1+기준가), 월의 주기 성분."],
+        ["history_count, history_net, history_profit", "float", "모델 1 회귀 입력", "월초 기준 종료 후 21일 지난 동일 SKU·채널 미등록 회차의 수(log1p)·평균 순주문·평균 공헌이익. 실현 카드할인은 허용. 이력 부재는 횟수 0, 두 평균 null."],
+        ["log_gap, prior_none, prior_coupon, prior_points, prior_gift, net_trend", "float / 0·1", "추가 피처 검증 완료", "직전 방송 경과일(log1p), 직전 등록 행사 유형, 성숙한 최근 미등록 두 회의 순주문 차이. 쿠폰에서 개선한 후보이며 현행 기본 스코어러와 별도."],
+        ["airings_28, airings_90, promo_share_28, promo_share_90", "float · log1p(회), 비율 0~1", "추가 피처 실험", "같은 채널·품목·시작 시·예정 길이에서 이전 28/90일 종료 편성 횟수와 등록 행사 비율. 관측창이 짧거나 비율 분모가 없으면 해당 값은 null."],
+        ["special_fee_type, dedicated_program, prior_fee_rate", "0·1, 0·1, float 비율", "추가 피처 실험", "상품의 LIMIT_SALE_YN·FRAME_YN 표시와 품목×채널의 성숙 미등록 과거 수수료매출 합계/순주문액 합계. 현행 스코어러와 별도."],
+        ["expected_viewers", "float · 예상 시청 노출 수", "기존 총주문 전환 검증에 사용", "검증 월 이전 방송의 채널×시작 시×예정 길이별 VIEWER_CNT 평균. 처음 본 조합은 과거 전체 평균. 전환율 예측에 곱해 총주문을 예측한다. 모델 1의 순주문·이익 직접 예측과 모델 2의 매칭에서는 미사용."],
+        ["SALE_EXPT_CQTY, PSAL_GOAL_AMT, EXPT_CONV_RATE", "int 개, int 원, float %", "원천 기획값 · 확정 시점 미상", "성숙한 40·60분 방송 47,738회 모두 예상 판매수량·매출목표·예상 전환율이 있다. 지원 결정 전 버전이 확인되면 원값과 같은 상품·편성의 이전 성숙 실적 대비 목표배수, 목표액/예정 분을 평가한다. 이번 안을 이미 반영한 목표는 사전 공통 X에서 제외한다."]
+      ]
+    },
+    {
+      "role": "기획안 입력 T · 고객에게 제시한 조건",
+      "fields": [
+        ["baseline_offer_version, proposal_offer_version, assignment_time", "버전 ID, 버전 ID, datetime?", "기획안 · 과거 배정 시점 미상", "주어진 콘텐츠에서 이미 합의한 기본 혜택과 이번에 추가·변경할 유형, 요율, 지급 상한, 사은품, 적용 고객을 각각 저장한다. 기존 데이터에서 최종 등록 조건만 식별되는 경우 분석도 그 등록 대비로 한정한다."],
+        ["registered_benefit, COUPON_DIV_CODE, coupon_class", "enum, string?, string", "모델 1·2 용도별 사용", "등록 유형 none/coupon/points/gift. 모델 1은 유형별로 학습하고 쿠폰 구분(MD/PL/MK, 결측은 none)을 범주로 쓴다. 모델 2에서는 선택한 대비에 따라 등록 조건으로 집단을 정한다."],
+        ["DC_SAVU_RATE, MAX_DC_SAVU_AMT", "등록 int %·int 원", "실측 패널", "등록된 쿠폰 또는 적립의 요율·상한. 기획안에서는 유형별 float 요율로 분리."],
+        ["effective_rate", "float %", "모델 1 요율 반영 회귀 후보", "기준가 1개 구매 시 min(명목 요율, 100×등록 상한/BASE_PRICE). 선택된 예측 방식이 요율을 사용하지 않으면 같은 X에서 요율만 바꿔도 예측은 같다."],
+        ["list_price_krw, sale_price_krw", "int 원", "기획안 산식", "동일 장바구니의 기준 정가와 쿠폰 전 판매가. 정가 고지 기록이 없으면 BASE_PRICE 대용 여부를 명시."],
+        ["coupon_pct, points_pct, card_pct", "float %", "기획안 산식", "순차 적용하는 고객 제시 요율. 여러 카드에서 선택해야 하면 카드·자격별로 따로 계산."],
+        ["coupon_cap_krw, card_cap_krw, points_cap_krw", "int 원?", "기획안 산식", "건당 상한. 상한 없음으로 확인된 안은 계산 시 무상한. 조건 미상인 실측 회차의 전체 합산은 미상."],
+        ["card_basis, points_basis, stackable", "enum, enum, bool", "기획안 산식", "청구할인·적립의 계산 원금과 실제 중복 자격. 원 단위 절사·상한을 혜택별로 적용."],
+        ["CARD_BANK_CODE, CARD_DC_RATE", "string?, int %?", "선택된 카드 옵션 · 결제 후 관측", "실제 선택한 카드사와 양수 적용률은 해당 옵션의 기획 요율로 간주. 같은 방송의 복수 카드·요율을 보존. 표본에서 선택되지 않은 옵션은 미상."],
+        ["GIFT_CODE, gift_unit_value_krw, gift_quantity", "string?, int 원, int 개", "기획안 산식", "사은품 ID·고객 제안가(OPRI)·제공 수량. 당사 손익에는 지급수량과 별도 매입가(PUAMT)·분담률을 적용."],
+        ["displayed_offer_pct, half_price_wording", "float %?, bool?", "표시 로그 필요", "실제 고지한 혜택률과 ‘반값’ 문구 여부. 산식 결과에서 화면 문구를 역으로 채우지 않는다."]
+      ]
+    },
+    {
+      "role": "소비심리 가설 · 추가 수집용 조건과 노출 기록",
+      "fields": [
+        ["creative_version_id, offer_fixed_at, framing_code", "string?, datetime?, enum?", "추가 수집 · 방송 전 기획본", "동일 가격과 혜택을 금액·비율·무료 증정·월 납입액 중 어떻게 제시할지 기록. 표시 정가·혜택률·반값 문구와 함께 기획 버전을 식별한다."],
+        ["min_purchase_krw, bundle_units, interest_free_months_offered", "int 원?, int 개?, int 개월?", "추가 수집 · 방송 전 제공 조건", "구매 문턱·세트 구성·제안한 무이자 개월 수. 고객이 선택한 장바구니 금액·결제 개월은 사후 실적에 보존."],
+        ["planned_offer_end_at, planned_quantity_limit", "datetime?, int 개?", "추가 수집 · 방송 전 한정 조건", "마감 예정 시각과 사전 한정 수량. 등록 기간과 실제 방송 중 연장·품절 시각을 따로 기록한다."],
+        ["checkout_step_count, free_return_offered, free_install_offered", "int 단계?, bool?, bool?", "추가 수집 · 방송 전 채널·기획안별 조건", "주문 경로의 결제 단계 수, 무료 반품·설치 약속. 기본 채널 정책과 이번 안에서 새로 제공한 조건을 구별한다."],
+        ["planned_host_id, demo_planned, offered_option_count", "string?, bool?, int 개?", "추가 수집 · 방송 전 편성·구성", "진행자, 시연 예정 여부, 고객에게 제시할 구매 가능 옵션 수. 신뢰·시연·선택 부담 가설에 사용한다."],
+        ["display_event_at, display_event_type, displayed_count", "datetime?, enum?, int?", "추가 수집 · 방송 중 사건", "기획본·방송과 연결해 카운트다운·잔여 수량·주문 수 표시의 실제 시각과 숫자를 기록한다. 사전 예측에는 제외하며 표시 전후 반응 분석에 사용한다."]
+      ]
+    },
+    {
+      "role": "T에서 파생한 연속값·반값 문턱",
+      "fields": [
+        ["cash_after_statement_credit_krw, cash_saving_pct, cash_remaining_pct", "int 원, float %, float %", "기획안 산식", "청구할인 정산까지의 현금 부담, 기준가 대비 현금 절감률과 잔존율. 적립·사은품 제외."],
+        ["total_face_equivalent_krw, total_face_equivalent_pct", "int 원, float %", "기획안 산식", "기준가 대비 가격 차액·쿠폰·카드·조건부 적립 액면·사은품 제안가를 더한 명목 혜택액과 그 비율."],
+        ["reference_less_face_value_krw, face_remaining_pct", "int 원, float %", "기획안 산식", "정가−명목 총혜택, (정가−명목 총혜택)/정가×100. 혜택의 지급시점과 종류는 별도로 보존."],
+        ["cash_half_price_reached, face_equivalent_half_reached", "bool, bool", "기획안 산식", "각 절감률이 반올림 전 50% 이상인지. 등록조건 분석과 실제 50% 광고 효과는 별도."],
+        ["cash_minus_50_pp, face_minus_50_pp, displayed_minus_50_pp", "float, float, float? · %p", "기획안 산식", "현금 절감률·액면 환산율·고지율에서 50을 뺀 부호 있는 거리. 화면을 확인할 수 없으면 표시 거리도 null."],
+        ["previous_offer_pct, change_from_previous_pp", "float %?, float %p?", "참조가격 가설 · 파생 후보", "동일 SKU·채널·혜택 유형에서 직전 방송의 등록 조건으로 계산한 실효율은 과거 X, 이번 기획안의 실효율에서 직전 값을 뺀 차이는 T에 따라 변한다. 비교 이력이 없으면 null."]
+      ]
+    },
+    {
+      "role": "실측 Y와 비교 설계",
+      "fields": [
+        ["ORDER_COUNT, CANCELLED_COUNT, RETURNED_COUNT, orders_net", "int 건", "방송 전수 · 기존 모델 1·2 결과", "회당 전수 순주문 = 총주문−취소−반품. 세 원천 건수로 결과를 산출한다."],
+        ["ORD_CQTY", "int 개", "방송 전수 · 직접 관측한 총 주문수량", "방송 확장 모델의 직접 관측 목표는 broadcast_results의 회차별 총 주문상품 수량(ORD_CQTY)과 공헌이익(CONTB_PRFT_AMT)이다. 취소·반품 원천 열은 건수다. 수량을 목표로 한 모델 성능은 기존 순주문 모델과 별도로 검증한다."],
+        ["net_units_derived", "int 개", "방송 전수 금액에서 파생한 순판매수량", "고정 단가에서 순주문액에 완료 주문의 즉시할인액을 다시 더해 단가로 나눈다. (NET_SALE_AMT + DRT_SPAMT_COUPON_AMT) / BASE_PRICE. 40·60분 방송 귀속 표본 주문 177,789건 모두 완료 상태의 수량과 일치하며, 전수 48,224회 모두 정수이고 0~ORD_CQTY 범위에 있다. 같은 회차 내 복수 단가, 부분 환불 또는 쿠폰 회계 처리 변경 시 원천과 재검증한 뒤 사용한다."],
+        ["VIEWER_CNT", "int · 회차 총 시청 노출 수", "전환율 분모 · 방송 종료 후 실측", "기존 총주문 전환 지표는 ORDER_COUNT/VIEWER_CNT. 고유 시청자 수나 분 단위 동시 시청자는 미제공. 현재 회차의 실측 노출은 사전 X에서 제외."],
+        ["NET_SALE_AMT, FEE_PSAL_AMT, CONTB_TOT_COST_AMT, CONTB_PRFT_AMT", "int 원", "모델 1·2 결과는 공헌이익", "공헌이익 = 수수료매출−당사 공헌비용. 쿠폰은 순주문액에 이미 반영. 환불·할인을 중복 차감하지 않는다."],
+        ["TCOM_BRDN_AMT, NORS_FEE_AMT, DRT_SPAMT_SAVEAMT, DRT_SPAMT_GIFT_AMT", "int 원", "당사 비용 검산", "당사 카드 부담·무이자 수수료·적립·사은품 비용의 합이 공헌비용. 협력사 부담과 고객에게 제시한 사은품 제안가는 당사 비용에서 제외."],
+        ["CARD_RQT_DC_AMT, NORS_FEE_AMT, is_control", "int 원, int 원, bool", "방송 전수 · 모델 2 운영 분류", "운영상 무프로모션은 미등록이면서 전수 청구할인 0원인 방송이다. 일반 카드 결제·무이자 수수료만 있는 방송도 포함한다. 이 실현 기준에는 사후 카드 선택이 반영된다."],
+        ["trial, quarter, source", "bool, datetime, enum", "모델 2 대비별", "실제 등록에 따른 양 군, 방송 시작일의 해당 분기 첫날, 사전 수요 점수 출처(sku_channel/category_channel/no_history). 카드 포함 범위는 대비마다 명시."]
+      ]
+    },
+    {
+      "role": "온라인 일별 결과 Y · 주문 표본과 방문 세션",
+      "fields": [
+        ["sample_orders, sample_net_orders", "int 건, int 건", "EC·ETV 일×채널×중분류 · 주문 표본", "주문 시각의 날짜·채널·상품 중분류로 표본 주문을 집계한다. 총주문은 표본 주문 행 수이고 순주문은 최종 상태 OK인 건수다. 주문이 뽑히지 않은 셀도 방문 표의 키를 유지해 표본 실적 0으로 집계한다."],
+        ["sample_units, sample_net_units", "int 개, int 개", "온라인 판매수량 목표 · 표본", "sample_units는 해당 셀의 모든 표본 주문 ORD_CQTY 합, sample_net_units는 최종 상태 OK인 주문의 ORD_CQTY 합이다. 전체 온라인 거래의 SKU·셀별 추출 확률은 미제공이다."],
+        ["sample_profit_krw", "int 원", "온라인 공헌이익 목표 · 표본", "환불·비용이 반영된 모든 표본 주문의 CONTB_PRFT_AMT를 셀별로 합산한다. 순주문 수량과 달리 OK 주문으로 합계 범위를 제한하지 않는다."],
+        ["SESSION_CNT", "int 세션", "온라인 방문 전수 집계 · 당일 결과", "online_daily_traffic의 일×채널×중분류별 세션 수. 혜택이 유입을 바꿀 수 있어 판매 총효과의 사전 보정에서는 과거 세션만 쓴다. 표본 주문/당일 세션은 온라인 전수 전환율과 분모·분자 범위가 다르다."],
+        ["sample_card_discount_orders", "int 건", "온라인 카드 · 사후 사용 진단", "주문 표본에서 카드 할인이 발생한 주문 수. 미등록 셀의 표본 카드할인 0건은 카드 혜택 미제공을 뜻하지 않는다. 온라인 주 비교는 적격 등록 행사 유무·유형·강도를 사용하고 양 군에 카드 사용을 허용한다."]
+      ]
+    },
+    {
+      "role": "예측 결과와 실측 증분",
+      "fields": [
+        ["baseline, proposal, delta", "안별·차이별 레코드", "기존 방송 요율 모델 1 출력", "기존 40·60분 예측은 각각 net_orders(float 건)·contribution_profit_krw(float 원)를 산출한다. delta는 제안−기본. 안별 근거·훈련범위·비교 표본 수를 함께 제공."],
+        ["base_episodes, trial_episodes, cells, skus", "int", "모델 2 출력", "대조 방송·행사 방송·공통 편성 조합·고유 상품 수. 시나리오 점수는 표본에서 제외."],
+        ["difference, ci95", "float, float[2]", "기존 방송 모델 2 출력", "회당 순주문·공헌이익의 행사−대조 차이 및 SKU 단위 재표본 95% 구간. 실측 비교와 과거 이력 보정 결과를 구분."],
+        ["content_stratum, baseline_offer, proposal_offer, outcome_name, outcome_scope", "종류·구성, 기획안 둘, 지표, 모집단·단위", "4개 채널 확장 출력 설계", "콘텐츠 층 C마다 지원 가능한 프로모션 대비를 지정한다. 모델 1은 같은 C와 사전 X에서 기획안별 예상 판매량·이익 및 차이를, 모델 2는 같은 층과 목표 콘텐츠 분포에서 실제 집행 결과의 보정 차이를 원래 단위로 제공한다. 방송 전수와 온라인 표본은 각각 따로 추정·검증한다."],
+        ["n_control, n_treated, blocks, clusters, distinct_promotions", "int, int, int, int, int?", "4개 채널 매칭 결과", "방송은 회차, 온라인은 날짜×채널×중분류로 양 군 수를 센다. blocks는 양쪽이 있는 비교 조합, clusters는 해당 SKU 또는 분기 수, distinct_promotions는 실제 등록된 고유 행사 수다. 미등록 카드 단독 비교의 등록 행사 수는 null."],
+        ["delta_gross_units, delta_net_units, delta_profit", "float 개?, float 개?, float 원?", "4개 채널 구성별 관측 차이", "각 공통 조합 안의 적용−대조 평균을 실제 적용 행 수로 가중한다. TV 전수와 온라인 표본을 구분한다. 양쪽 실측이 없으면 세 값 모두 null."],
+        ["delta_profit_low, delta_profit_high", "float 원?, float 원?", "구성별 민감도", "TV에서 SKU 하나, 온라인에서 연도분기 하나씩 제외한 관측 차이의 최솟값·최댓값이다. 한 묶음 이하에서는 null. 95% 신뢰구간과 구분한다."],
+        ["units_mae, profit_mae", "float 개, float 원", "4개 채널 시계열 예측 평가", "실측 수량·금액의 평균절대오차를 평가한다. 채널별 표본·전수 단위와 7개 중분류 동등가중 정규화 오차를 함께 보고한다."],
+        ["retained_model, retained_forecast, forecast, actual, scale", "모델명, float, float, float, float", "1단계 평가행별 결과", "retained_forecast는 채택 판단을 반영한 예측이다. forecast는 채택 여부와 관계없이 과거 3개 기간에서 고른 후보의 예측이다. actual은 실측, scale은 학습 구간의 상품 또는 채널·중분류 기준 규모다. TV 수량·이익은 수량·단위이익 분해, ETV 수량은 규모 보정 부스팅을 선정했다."],
+        ["history_asof", "일자 · KST 0시", "온라인 기획일 대용", "등록 행사 기간의 모든 판매일에는 행사 시작일의 과거 정보만 사용한다. 미등록일은 그날 0시 기준이며 캠페인 시작 전 이력이 없으면 결측이다. 매일 0시에 재예측하는 운영 방식도 따로 검증했다."],
+        ["selection.group, selection.target", "피처 묶음, 결과변수", "온라인 예측 시점·목표별 개발 기간 선정", "행사 시작일 고정 시 EC·ETV 모두 순수량에는 방문 이력 3개, 이익에는 방문·성숙 수요·등록 이력 9개를 골랐다. 매일 갱신 시 EC 순수량도 9개를 골랐다. 모델 2는 채널×중분류×요일×연도분기로 매칭한다."]
+      ]
+    }
+  ]
+}

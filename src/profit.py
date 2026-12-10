@@ -50,7 +50,7 @@ def regular_costs(root, promo):
                         post=pl.col("settle").cast(pl.String).str.contains("사후정산").fill_null(False)).filter(pl.col("cost") > 0)
     b5 = rows.group_by("item").agg(b5=pl.col("cost").max(), post=pl.col("cost").filter(pl.col("post")).max(),
                                    price=pl.col("list_price").filter(pl.col("list_price") > 0).median())
-    a7 = (pl.read_csv(Path(root) / "data/raw/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
+    a7 = (pl.read_csv(Path(root) / "data/raw_convenience/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
           .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6),
                   a7=pl.col("ST_CPM_AMT").str.replace_all(",", "").cast(pl.Float64, strict=False))
           .filter(pl.col("a7") > 0).group_by("item").agg(pl.col("a7").max()))

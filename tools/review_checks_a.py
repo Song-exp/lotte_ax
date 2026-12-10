@@ -57,7 +57,7 @@ def regular_costs(test):
     promo = proxy_promos(load_promos(ROOT / "data/processed/b5_raw.parquet", include_event_code=True))
     by_item = {k[0]: g for k, g in promo.group_by("item")}
     b5_max = dict(promo.filter(pl.col("promo_cost") > 0).group_by("item").agg(pl.col("promo_cost").max()).iter_rows())
-    a7 = dict(pl.read_csv(ROOT / "data/raw/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
+    a7 = dict(pl.read_csv(ROOT / "data/raw_convenience/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
               .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6),
                       cost=pl.col("ST_CPM_AMT").str.replace_all(",", "").cast(pl.Float64, strict=False))
               .filter(pl.col("cost") > 0).group_by("item").agg(pl.col("cost").max()).iter_rows())

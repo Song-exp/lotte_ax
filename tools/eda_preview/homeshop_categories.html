@@ -1,0 +1,60 @@
+<dialog id="category-dialog" aria-labelledby="category-name">
+  <header><div><p id="category-table"></p><h2 id="category-name"></h2></div>
+    <form method="dialog"><button type="submit" class="secondary" autofocus>닫기</button></form></header>
+  <p id="category-desc"></p>
+  <p id="category-scope"></p>
+  <label id="category-search-wrap" hidden>값 또는 의미 검색<input id="category-search" type="search"></label>
+  <div class="category-scroll"><table><thead><tr><th scope="col">원본 값</th><th scope="col">의미</th></tr></thead>
+    <tbody id="category-body"></tbody></table></div>
+</dialog>
+<style>
+  [data-category-field] > code {cursor:pointer}
+  .category-open {padding:1px 5px;margin:2px 0 2px 5px;color:#135c60;background:#edf6f5;border:1px solid #b8d7d6;border-radius:4px;font-family:inherit;font-size:12px;line-height:1.5}
+  .category-open:hover {background:#d9efec}
+  #category-dialog {width:min(540px,94vw);max-height:86vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:18px;color:var(--ink)}
+  #category-dialog::backdrop {background:#16263865}
+  #category-dialog header {display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #category-dialog h2 {font:700 19px Consolas,monospace;overflow-wrap:anywhere}
+  #category-table,#category-scope {color:var(--muted);font-size:13px}
+  #category-desc,#category-search-wrap {margin-top:8px}
+  #category-dialog .category-scroll {max-height:50vh;overflow:auto;margin-top:12px;border:1px solid var(--line);border-radius:6px}
+  #category-dialog th,#category-dialog td {white-space:normal;overflow-wrap:anywhere}
+</style>
+<script>
+(() => {
+  const dialog = document.getElementById('category-dialog');
+  const search = document.getElementById('category-search');
+  const body = document.getElementById('category-body');
+  let rows = [];
+
+  function renderValues() {
+    const query = search.value.trim().toLowerCase();
+    const visible = rows.filter(([v, meaning]) => ((v ?? 'NULL') + ' ' + meaning).toLowerCase().includes(query));
+    body.replaceChildren(...visible.map(([v, meaning]) => {
+      const tr = document.createElement('tr'), value = document.createElement('td'), label = document.createElement('td');
+      const code = document.createElement('code');
+      code.textContent = v === null ? 'NULL' : String(v);
+      value.append(code); label.textContent = meaning; tr.append(value,label); return tr;
+    }));
+    if (!visible.length) {
+      const td = body.insertRow().insertCell(); td.colSpan = 2; td.textContent = '일치하는 값이 없습니다.';
+    }
+  }
+  document.addEventListener('click', event => {
+    const owner = event.target.closest('[data-category-field]');
+    if (!owner || (!event.target.closest('button') && !window.getSelection().isCollapsed)) return;
+    const entry = byKey.get(owner.dataset.categoryTable), column = owner.dataset.categoryField;
+    rows = entry.categories[column];
+    document.getElementById('category-table').textContent = entry.title + ' · ' + entry.key;
+    document.getElementById('category-name').textContent = column;
+    document.getElementById('category-desc').textContent = entry.schema.find(s => s[0] === column)[2];
+    const hasNull = rows.some(([value]) => value === null);
+    document.getElementById('category-scope').textContent = '원본 전체 ' + entry.row_count.toLocaleString('ko-KR')
+      + '행 기준 · 관측 범주 ' + (rows.length - Number(hasNull)) + '개' + (hasNull ? ' · NULL 있음' : '');
+    search.value = ''; document.getElementById('category-search-wrap').hidden = rows.length < 12;
+    renderValues(); dialog.showModal();
+  });
+  search.addEventListener('input',renderValues);
+  window.addEventListener('hashchange',()=>{if(dialog.open) dialog.close();});
+})();
+</script>

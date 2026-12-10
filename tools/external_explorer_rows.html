@@ -1,0 +1,107 @@
+<style>
+  #all-records {margin-top:14px}
+  #all-records summary {padding:13px 16px;cursor:pointer;font-weight:700}
+  #all-records details[open] summary {border-bottom:1px solid var(--line)}
+  #all-records .help {margin:10px 16px}
+  #all-records .filters {align-items:end}
+  #all-records .filters label {max-width:26em}
+  #all-records td {max-width:29em;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+  #all-records th {white-space:nowrap}
+  #all-records td:first-child {color:var(--muted)}
+  #all-records .record-buttons {display:flex;gap:6px}
+  #all-records button:disabled {opacity:.48;cursor:default}
+  #all-records footer {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
+</style>
+<section class="card" id="all-records" hidden>
+  <details id="all-expand"><summary>외부 적재행 전체 조회</summary>
+    <p class="help">이 테이블에 적재한 모든 행에서 값을 검색할 수 있다. 첫 열은 파일 행 번호이고, —는 NULL이다.</p>
+    <div class="filters"><label>전체 행에서 검색<input id="all-search" type="search" placeholder="상품명, 날짜, 코드 또는 값"></label>
+    <label>검색 컬럼<select id="all-column"></select></label></div>
+    <div class="scroll" tabindex="0" aria-label="외부 적재행 전체 목록"><table><thead id="all-head"></thead><tbody id="all-body"></tbody></table></div>
+    <footer><output id="all-status" aria-live="polite"></output><div class="record-buttons">
+      <button class="secondary" type="button" id="all-prev">이전</button><button class="secondary" type="button" id="all-next">다음</button>
+    </div></footer>
+  </details>
+</section>
+<script type="application/json" id="all-packed">__EXTERNAL_COLUMN_DATA__</script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const el = id => document.getElementById(id);
+  const packed = JSON.parse(el('all-packed').textContent);
+  const pages = new Map(JSON.parse(el('data').textContent).filter(p => p.kind === 'schema').map(p => [p.key,p]));
+  const strings = new Intl.NumberFormat('ko-KR');
+  const pageSize = 25;
+  let entry, columns, matches = [], offset = 0, generation = 0, timer;
+  function draw() {
+    const body = document.createDocumentFragment();
+    for (const index of matches.slice(offset,offset+pageSize)) {
+      const tr = document.createElement('tr');
+      tr.insertCell().textContent = strings.format(index+1);
+      for (const values of columns) {
+        const value = values[index];
+        tr.insertCell().textContent = value == null ? '—' : String(value);
+      }
+      body.append(tr);
+    }
+    if (!matches.length) {
+      const row = document.createElement('tr'), cell = row.insertCell();
+      cell.colSpan = entry.schema.length+1;cell.className='empty';
+      cell.textContent = entry.row_count ? '검색 결과가 없습니다.' : '공개 자료에서 이 테이블에 적재한 행은 0개입니다.';
+      body.append(row);
+    }
+    el('all-body').replaceChildren(body);
+    const interval = matches.length ? ' · '+strings.format(offset+1)+'–'+strings.format(Math.min(offset+pageSize,matches.length))+' 표시' : '';
+    el('all-status').textContent = '검색 결과 '+strings.format(matches.length)+' / 전체 '+strings.format(entry.row_count)+'행'+interval;
+    el('all-prev').disabled=offset===0;el('all-next').disabled=offset+pageSize>=matches.length;
+  }
+  function filter() {
+    if (!entry || !columns) return;
+    const q=el('all-search').value.trim().toLocaleLowerCase('ko');
+    const selected=el('all-column').value;
+    const scope=selected==='' ? columns : [columns[Number(selected)]];
+    matches=[];
+    for (let i=0;i<entry.row_count;i++) {
+      if (!q || scope.some(values=>values[i]!=null && String(values[i]).toLocaleLowerCase('ko').includes(q))) matches.push(i);
+    }
+    offset=0;draw();
+  }
+  async function open() {
+    if (!entry || !el('all-expand').open || columns) return;
+    const local=generation, key=entry.key;
+    el('all-status').textContent='적재행을 여는 중…';
+    try {
+      let result=[];
+      if (entry.row_count) {
+        const bytes=Uint8Array.from(atob(packed[key]),ch=>ch.charCodeAt(0));
+        const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        result=await new Response(stream).json();
+      }
+      if (local!==generation) return;
+      columns=result;filter();
+    } catch(error) {
+      if(local===generation) el('all-status').textContent='이 브라우저에서 전체 행을 열 수 없습니다. 위의 외부 Parquet 링크로 같은 데이터를 확인할 수 있습니다.';
+    }
+  }
+  function route() {
+    generation++; clearTimeout(timer);
+    entry=pages.get(location.hash.slice(1));columns=null;matches=[];offset=0;
+    el('all-records').hidden=!entry;el('all-expand').open=false;
+    el('all-search').value='';el('all-head').replaceChildren();el('all-body').replaceChildren();
+    el('all-status').textContent='';el('all-column').replaceChildren(new Option('전체 컬럼',''));
+    el('all-prev').disabled=true;el('all-next').disabled=true;
+    if (!entry) return;
+    const header=document.createElement('tr');
+    ['파일 행', ...entry.schema.map(field=>field[0])].forEach((name,i)=>{
+      const th=document.createElement('th');th.scope='col';th.textContent=name;header.append(th);
+      if(i) el('all-column').add(new Option(name,String(i-1)));
+    });
+    el('all-head').append(header);
+  }
+  el('all-expand').addEventListener('toggle',open);
+  el('all-search').oninput=()=>{clearTimeout(timer);timer=setTimeout(filter,110);};
+  el('all-column').onchange=filter;
+  el('all-prev').onclick=()=>{offset=Math.max(0,offset-pageSize);draw();};
+  el('all-next').onclick=()=>{if(offset+pageSize<matches.length){offset+=pageSize;draw();}};
+  window.addEventListener('hashchange',route);route();
+});
+</script>

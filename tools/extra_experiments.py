@@ -84,7 +84,7 @@ def load_design():
 
 
 def item_names():
-    return dict(pl.read_csv(ROOT / "data/raw/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
+    return dict(pl.read_csv(ROOT / "data/raw_convenience/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
                 .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6), name=pl.col("ITEM_NM"))
                 .group_by("item").agg(pl.col("name").drop_nulls().sort().first()).iter_rows())
 
@@ -119,7 +119,7 @@ def promo_terms(events):
 
 def scan(keys):
     """Per (id, phase): totals, floor sums Σ⌊q/k⌋ over paying receipts, and the receipt histogram by quantity."""
-    raw, = (ROOT / "data/raw").glob("pos_data*.parquet")
+    raw, = (ROOT / "data/raw_convenience").glob("pos_data*.parquet")
     assert keys.select("item", "day").is_unique().all(), "an item-day belongs to two windows"
     per = (pl.scan_parquet(raw)
            .select(day=pl.col("영업일자").cast(pl.Int64), item=pl.col("상품코드").str.strip_chars().str.zfill(6),
@@ -1022,7 +1022,7 @@ def g5(design):
     """Does a promotion take sales from close substitutes? log(first 28 days ÷ 28 days before) of promotion-free
     items inside a scope around the promoted item, minus the same for promotion-free items of the other middle
     categories of its large category (tools/review_checks_07b.py R07-7; the first scope reproduces it)."""
-    b4 = (pl.read_csv(ROOT / "data/raw/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
+    b4 = (pl.read_csv(ROOT / "data/raw_convenience/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
           .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6), name=pl.col("ITEM_NM"),
                   small=pl.col("ITEM_SMDV_NM").str.strip_chars())
           .group_by("item").agg(pl.col("name").drop_nulls().sort().first(), pl.col("small").drop_nulls().sort().first()))

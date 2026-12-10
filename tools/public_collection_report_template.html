@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>외부 데이터 수집 보고서 | 홈쇼핑·이커머스</title>
+<style>
+:root{--ink:#172c28;--sub:#495d56;--green:#07654f;--dark:#124b40;--line:#cfd8d2;--wash:#f0f4ec;--paper:#fbfbf6;--amber:#95521d;--mono:"IBM Plex Mono",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:68px}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 "Inter","Malgun Gothic","맑은 고딕",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}a{color:var(--green);text-underline-offset:3px}a:hover{color:#003b2c}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button:disabled{opacity:.4;cursor:default}a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid #f19c37;outline-offset:2px}
+.wrap{max-width:1232px;padding:0 48px;margin:auto}.mast{border-bottom:1px solid var(--line);background:#fff}.mast .wrap{display:flex;align-items:center;justify-content:space-between;min-height:61px;gap:14px}.brand{font-weight:750;display:flex;gap:11px;align-items:center}.mark{display:inline-flex;gap:3px;align-items:flex-end;width:25px;height:22px}.mark i{width:6px;background:var(--green);height:52%}.mark i:nth-child(2){height:96%}.mark i:nth-child(3){height:74%;background:#77a575}.tools{display:flex;gap:15px;align-items:center}.tools a,.tools button{font-size:13px;color:var(--sub);background:none;border:0;padding:5px;text-decoration:none}.tools button{border-left:1px solid var(--line);padding-left:18px}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:7%;align-items:center;padding-top:46px;padding-bottom:36px}.date{font:600 12px/1.4 var(--mono);color:var(--green);letter-spacing:.04em}h1{font-size:clamp(43px,5.1vw,72px);line-height:1.12;letter-spacing:-.073em;margin:15px 0 19px}h1 span{display:block}.lead{color:var(--sub);font-size:16px;margin:0;max-width:535px;line-height:1.75}.hero-chart{color:white;background:var(--dark);border-radius:14px;padding:22px 28px 24px}.hero-chart h2{color:#dcecdf;font-size:14px;margin:0 0 3px;letter-spacing:0}.hero-number{display:block;font:bold clamp(38px,4vw,55px)/1.2 var(--mono);letter-spacing:-.055em;margin-bottom:15px}.hero-number i{font:normal 14px "Malgun Gothic",sans-serif;letter-spacing:0;margin-left:6px}.group{display:grid;grid-template-columns:80px 1fr 64px;gap:10px;align-items:center;font-size:12px;line-height:1.9}.group>i{height:4px;background:#ffffff22;border-radius:3px;overflow:hidden}.group i b{display:block;height:100%;background:#bce5a5;min-width:1px}.group strong{font:normal 12px var(--mono);text-align:right;color:#e8f4e5}.strip{display:grid;grid-template-columns:repeat(4,1fr);padding:16px 0 22px;border-top:1px solid var(--line)}.strip div{padding-left:24px;border-left:1px solid var(--line)}.strip div:first-child{padding-left:0;border:0}.strip b{display:block;font:700 29px/1.35 var(--mono);letter-spacing:-.05em}.strip span{color:var(--sub);font-size:13px}
+.jump{background:rgba(251,251,246,.98);position:sticky;top:0;z-index:5;border-block:1px solid var(--line)}.jump .wrap{display:flex;gap:24px;align-items:center;overflow:auto;scrollbar-width:thin}.jump a{white-space:nowrap;text-decoration:none;color:var(--sub);font-size:13px;font-weight:650;padding:12px 0 10px;border-bottom:3px solid transparent}.jump a:hover,.jump a.active{color:var(--green);border-color:var(--green)}
+main section{padding:34px 0 38px;border-bottom:1px solid var(--line)}h2{font-size:clamp(25px,3vw,35px);line-height:1.3;letter-spacing:-.06em;margin:0 0 9px}h3{font-size:19px;line-height:1.45;letter-spacing:-.035em;margin:20px 0 8px}.section-intro{max-width:920px;color:var(--sub);margin:0 0 21px}.note,small,.refs{font-size:13px;color:var(--sub)}.refs{margin:11px 0 0}.steps{list-style:none;counter-reset:stage;padding:0;margin:22px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:0 30px}.steps li{counter-increment:stage;position:relative;padding:14px 2px 16px 42px;border-top:1px solid var(--line)}.steps li:before{content:counter(stage,decimal-leading-zero);position:absolute;left:0;top:17px;font:600 15px var(--mono);color:var(--green)}.steps h3{margin:0 0 5px;font-size:17px}.steps p,.step-note{font-size:14px;color:var(--sub);margin:0}.steps a{font-size:12px}
+.table-wrap{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:9px;background:#fff}table{border-collapse:collapse;width:100%;font-size:13px;line-height:1.55;text-align:left}th{background:#eaf0e8;font-weight:700;color:#354a43;text-align:left;white-space:nowrap}th,td{padding:10px 13px;vertical-align:top;border-bottom:1px solid #e3e8e0}tr:last-child td{border:0}td small{display:block;margin-top:4px;font-size:11px}td code{font:11.5px/1.6 var(--mono);overflow-wrap:anywhere}caption{padding:8px;font-weight:bold}tbody tr:hover{background:#f7faf5}.num,.numbers td:not(:first-child){font-variant-numeric:tabular-nums}.numbers td:not(:first-child),.numbers th:not(:first-child){text-align:right}.years{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0 12px}.year{background:var(--wash);border-radius:9px;padding:15px}.year b{font:700 20px var(--mono)}.year span{float:right;font-size:12px;color:var(--sub)}.track{margin:10px 0 4px;height:6px;background:#d7e1d3;border-radius:4px;overflow:hidden}.track i{display:block;height:100%;background:#4a876a}.year small{font-size:12px}
+details{margin:12px 0;border:1px solid var(--line);border-radius:9px;background:white;padding:0 16px}summary{cursor:pointer;padding:12px 0;color:var(--ink);font-weight:650}summary::marker{color:var(--green)}details[open]{padding-bottom:13px}details .table-wrap{max-height:550px}details .table-wrap th{position:sticky;top:0}details .note{margin:0 0 10px}
+.method-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.panel,.case{border:1px solid var(--line);background:#fff;border-radius:12px;padding:18px 20px}.panel h3,.case h3{margin:0 0 8px}.panel p,.case p{font-size:14px;color:var(--sub);margin:6px 0}.statline{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:6px 0;font-size:13px}.statline b{font:600 16px var(--mono)}.statline:last-child{border:0}.case{margin-top:17px;background:#f4f2e7;border-color:#ded8bb}.case strong{color:#6f4017}.call{border-left:3px solid #589076;background:var(--wash);padding:10px 15px;font-size:14px;color:var(--sub)}.schema td:first-child{font-family:var(--mono);font-size:12px}.registry td:nth-child(1){min-width:185px}.registry td:nth-child(6){min-width:240px}.registry td:nth-child(5){white-space:nowrap;font-variant-numeric:tabular-nums}.registry td:nth-child(7){min-width:88px}
+.switch{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.switch button,.pager button{background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 13px;font-size:13px}.switch button[aria-pressed=true]{background:var(--dark);border-color:var(--dark);color:white}.filters{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;align-items:end}.filters label{font-size:12px;color:var(--sub);display:grid;gap:3px}.filters label:first-child{flex:1;min-width:180px}.filters input,.filters select{background:white;border:1px solid #afc0b6;border-radius:6px;padding:8px 11px;font-size:14px;min-width:0;max-width:100%}.pager{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin:10px 0}.pager output{margin-right:auto;font-size:13px;color:var(--sub)}.find td{min-width:84px}.find td:first-child{min-width:200px}.find td small{font-size:11px}.find code{font-size:11px}footer{padding:25px 0 40px;color:var(--sub);font-size:13px}footer .wrap{display:flex;justify-content:space-between;gap:16px}footer a{white-space:nowrap}[hidden]{display:none!important}
+@media(max-width:800px){.wrap{padding-left:22px;padding-right:22px}.hero{gap:25px;grid-template-columns:1fr 1fr}.hero-chart{padding:17px}.jump .wrap{gap:20px}.years{grid-template-columns:repeat(2,1fr)}.numbers table{min-width:700px}.method-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.wrap{padding-left:16px;padding-right:16px}.mast .wrap{min-height:49px}.brand{font-size:13px}.tools{gap:1px}.tools button{padding-left:9px}.hero{display:block;padding-top:27px;padding-bottom:19px}.hero-chart{margin-top:20px}.hero h1{font-size:43px}.hero-number{font-size:36px}.group{line-height:1.7}.strip{grid-template-columns:repeat(2,1fr);gap:13px}.strip div{padding-left:12px}.strip div:nth-child(3){border:0;padding:0}.strip b{font-size:24px}.strip span{font-size:12px}.steps{grid-template-columns:1fr}.year b{font-size:16px}.year span{float:none;display:block}.filters label{flex:1}.filters label:first-child{flex-basis:100%}.find table{min-width:590px}main section{padding:26px 0}.registry table{min-width:790px}details .table-wrap table{min-width:650px}.schema table{min-width:620px}}
+@media print{@page{size:A4 landscape;margin:12mm}body{font-size:10pt;background:white}html{scroll-behavior:auto}.wrap{max-width:none;padding-left:0;padding-right:0}.jump,.tools,.switch,.filters,.pager,footer,.search-pane{display:none}.hero,.strip,.years,.panel,.case,summary{break-inside:avoid}main section{padding:16px 0}.hero{padding-top:12px}h1{font-size:36px}h2{font-size:23px}.hero-chart{background:#e1ece6!important;color:#154236!important}.hero-chart h2,.group strong{color:#154236}.table-wrap,details .table-wrap{overflow:visible;max-height:none}th,td{padding:4px 7px;font-size:9pt}tr{break-inside:avoid}.registry td{min-width:0!important}.registry td small{font-size:7pt}.hero-chart,.track,.group,.table-wrap{-webkit-print-color-adjust:exact;print-color-adjust:exact}details .table-wrap th{position:static}.registry,.schema{break-inside:auto}a{text-decoration:none}}
+</style></head>
+<body id="top"><header class="mast"><div class="wrap"><div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>홈쇼핑 프로모션 시뮬레이터</div><div class="tools"><a href="../public_202311_202610.zip">데이터 ZIP ↓</a><button id="print" type="button">인쇄</button></div></div></header>
+<div class="wrap"><div class="hero"><div><div class="date">2023.11.01 — 2026.10.31</div><h1><span>외부 데이터</span>수집 보고서</h1><p class="lead">홈쇼핑 5개사와 이커머스 3개사의 방송 편성, 행사, 판매 성과를 수집했다. 각 수치의 집계 단위와 원문, 내부 데이터와 연결되는 범위를 정리했다.</p></div>
+<div class="hero-chart"><h2>공개 자료에서 수집한 관측</h2><strong class="hero-number">@@TOTAL@@<i>행</i></strong>@@GROUPS@@</div></div>
+<div class="strip"><div><b>@@URLS@@</b><span>고유 원천 URL</span></div><div><b>811 <small>/ 1,096일</small></b><span>편성 상품을 확인한 날짜</span></div><div><b>17건</b><span>회사·공급사 발표 방송 실적</span></div><div><b>20,643행</b><span>양수 방송 거래액 추정치</span></div></div></div>
+<nav class="jump" aria-label="보고서 목차"><div class="wrap"><a href="#method">수집 절차</a><a href="#coverage">업체·연도별 건수</a><a href="#manifest">자료원별 건수</a><a href="#estimation">추정 근거</a><a href="#evidence">공개 실적</a><a href="#schema">스키마 검증</a><a href="#browse">원문 조회</a></div></nav>
+<main class="wrap">
+<section id="method"><h2>수집 절차</h2><p class="section-intro">공개 페이지에서 확인한 관측을 먼저 저장한 뒤, 방송·상품·행사 단위가 확인되는 값만 내부 스키마에 연결했다. 업체별 매출을 비교할 때는 출처가 밝힌 측정 기간과 단위도 함께 확인해야 한다.</p>
+<ol class="steps">
+<li><h3>대상과 날짜 기준 설정</h3><p>롯데·CJ·GS·현대·NS홈쇼핑, 쿠팡·네이버·11번가를 대상으로 삼았다. 편성은 방송일, 뉴스와 영상은 게시일, 재무는 실적 기간 말일로 기간을 판정했다. 기간 안에 발표한 다음 달 행사 예고는 게시 기록으로 남겼다.</p></li>
+<li><h3>공개 자료 검색·수집</h3><p>공식 뉴스룸·공시·채널, 공개 편성표 사이트맵, 날짜별 순위 페이지와 버전이 고정된 GitHub 스냅숏을 조회했다. 직접 조회한 유튜브 147건과 공식 채널·게시일을 검색 색인에서 확인한 11건은 확인 경로를 구분했다.</p></li>
+<li><h3>날짜·단위·출처 보존</h3><p>20개 JSONL에 업체, 관측일, 출처 URL과 원래 단위를 기록했다. 기사 한 편에서 여러 상품 가격·지표를 추출할 수 있다. ‘약’, ‘이상’, ‘시작가’와 원·달러를 별도로 보존했다.</p></li>
+<li><h3>중복 제거와 상품·방송 식별</h3><p>7개 편성 자료의 135,604행에서 출처·업체·채널·게시 시각·상품 키·표시가격이 같은 235행을 합쳐 @@OFFERS@@행을 만들었다. 날짜·시각이 정각으로 뭉친 블로그 표는 편성 상품 자료로 보관했다.</p></li>
+<li><h3>성과와 편성 연결</h3><p>발표 실적에는 회차·상품·집계 시간을 남겼다. 제3자 추정치는 업체·세부 채널·시작 분이 일치하는 편성에 연결하고, 상품명이 한 상품 키와 일치할 때만 상품까지 연결했다.</p></li>
+<li><h3>내부 형식으로 저장·검증</h3><p>20개 내부 테이블의 컬럼·순서·타입과 연도별 파일 경로를 적용했다. Parquet 32개의 스키마, 기본키 중복·누락, 참조키, 원천 행 수를 검증했다. 각 변환 행의 출처는 원천 파일명과 1부터 시작하는 행 번호로 추적한다.</p></li></ol>
+<p class="refs"><a href="source_links.parquet">출처 연결표</a> · <a href="summary.json">집계 원본</a></p></section>
+<section id="coverage"><h2>업체·연도별 수집 건수</h2><p class="section-intro">원천 관측행은 한 업체에서 확보한 모든 자료의 합이다. 편성 상품·양수 추정치·행사·공시·SNS는 분석 목적에 맞게 다시 센 값으로, 이 열들을 더하면 원천 합계와 달라진다.</p>
+<div class="numbers">@@COMPANIES@@</div>
+<p class="note">이커머스 행사 118건은 쿠팡 77건, 11번가 35건, 네이버 6건이다. 11번가 상품 광고가격 437건 가운데 금액이 특정된 표시는 296건, 시작가나 가격대 표시는 141건이다. <a href="commerce_public_offers.jsonl">상품별 원문 표현</a></p>
+<div class="years">@@YEARS@@</div><p class="note">2023년은 11~12월, 2026년은 1~10월이다. 날짜의 분모는 해당 기간의 달력일이다. 편성표·랭킹 6개 자료에서 649일이 확인됐고, 홈쇼핑모아 상품 상세 페이지로 162일을 추가 확인했다. 811일은 적어도 상품 한 건을 확인한 일수다.</p>
+<p class="refs"><a href="monthly_coverage.csv">업체·월·원천별 관측 수</a> · <a href="schedule_days_by_month.csv">업체·월별 편성 날짜 충족도</a> · <a href="schedule_offers.parquet">편성 상품 통합표</a></p></section>
+<section id="manifest"><h2>자료원별 수집 내역</h2><p class="section-intro">각 파일의 행 수와 고유 URL을 다시 셌다. 같은 원문이 여러 파일의 근거로 쓰일 수 있어 전체 URL 수는 주소를 통합한 뒤 한 번씩 집계했다. 아래의 날짜는 각 파일에 기록한 관측일 기준이다.</p>
+<details class="registry" open><summary>원천 파일 20개 · @@TOTAL@@행</summary>@@SOURCE_TABLE@@</details>
+<details><summary>접근 범위와 수집 공백</summary>
+<p>현대홈쇼핑 랭킹은 293일을 조회해 27일에서 1,055행을 확보했다. 168일은 상품 카드가 없었고 98일은 요청 실패였다. 홈쇼핑모아 상품 페이지는 검색으로 확보한 후보 중 269개를 채택했다. 유튜브 영상은 공식 계정의 표본이며, 인스타그램 10건은 쿠팡 9건과 GS SHOP 1건이다.</p><p>Google 트렌드의 한국 주간 브랜드 관심도 요청은 HTTP 429를 반환했다. 네이버 데이터랩 공개 폼에서도 기간별 결과를 확보하지 못했다. 세션 수, 검색량, 매출을 대체하는 수치는 만들지 않았다.</p>
+<p class="refs"><a href="hmall_rank_fetch_log.json">현대 랭킹 조회 로그</a> · <a href="ayaan_fetch_log.json">Ayaan Life 로그</a> · <a href="ayaan_developer_fetch_log.json">Ayaan Developer 로그</a> · <a href="mr_gicheon_fetch_log.json">미스터 기천 로그</a></p></details></section>
+<section id="estimation"><h2>방송 거래액 추정치의 근거</h2>
+<p class="section-intro">라방바 데이터랩은 홈쇼핑 웹페이지의 여러 요소로 방송 중 거래액을 추정한다고 설명한다. 제공자가 산출한 원 단위 값을 가져왔으며 공개 설명에서 모델 산식·가중치·오차 범위는 확인되지 않는다.</p>
+<div class="method-grid"><div class="panel"><h3>금액을 사용할 수 있는 행</h3><p>2026.06.01–08.19 · 홈쇼핑 5개사 · 총 23,711행</p>
+<div class="statline"><span>양수 → 분석용 추정 금액에 원값 저장</span><b>20,643</b></div><div class="statline"><span>0 → 원뜻 미확인, 분석용 NULL</span><b>3,048</b></div><div class="statline"><span>음수 → 원뜻 미확인, 분석용 NULL</span><b>20</b></div>
+<p class="note">양수 행이 가리키는 고유 보고서 URL은 20,332개다. 방송 전체 한 행 또는 한 방송 안의 상품 구간 여러 행이 들어 있다.</p></div>
+<div class="panel"><h3>양수 20,643행의 편성 연결</h3><p>같은 업체·채널·시작 분으로 방송 키가 연결된 행은 @@LINKED@@개다.</p>
+<div class="statline"><span>방송과 상품명까지 일치</span><b>@@EXACT@@</b></div><div class="statline"><span>방송만 일치</span><b>10,921</b></div><div class="statline"><span>일치하는 편성 없음</span><b>5,482</b></div><div class="statline"><span>같은 시각에 보고서가 복수여서 보류</span><b>6</b></div></div></div>
+<div class="case"><h3>원행에서 확인하는 예</h3><p>@@SAMPLE_DATE@@ · @@SAMPLE_CHANNEL@@ · @@SAMPLE_NAME@@</p>
+<p><strong>추정 거래액 @@SAMPLE_VALUE@@원</strong>. 원천 파일의 @@SAMPLE_ROW@@번째 행에 저장된 <code>source_sales_amt</code>가 양수여서 같은 값을 <code>estimated_gross_transaction_value_krw</code>에 담았다. 원본 배열의 위치는 <code>source_day</code>와 <code>source_row</code>에 있다.</p><p class="refs">@@SAMPLE_URL@@ · <a href="recent_reported_sales.jsonl">추출 원행</a></p></div>
+<p class="call">쿠폰과 취소를 반영하지 않은 금액이어서 내부 순주문액 <code>NET_SALE_AMT</code>와 측정 기준이 다르다. 제공사는 롯데홈쇼핑의 웹페이지 구조 차이로 해당 채널의 추정 정확도가 낮을 수 있다고 안내한다. 편성 연결률은 매출 추정의 정확도를 나타내지 않는다.</p>
+<p class="refs"><a href="https://live.ecomm-data.com/comm/list?post_no=1440" target="_blank" rel="noopener">제공사 거래액 정의 ↗</a> · <a href="https://live.ecomm-data.com/comm/list?post_no=1200" target="_blank" rel="noopener">롯데홈쇼핑 관련 제공사 답변 ↗</a> · <a href="broadcast_sales_estimates.parquet">편성 키와 거래액 추정치</a></p></section>
+@@EVIDENCE@@
+<section id="schema"><h2>내부 스키마와의 대응</h2><p class="section-intro">20개 테이블 중 11개에 관측값을 적재했다. 나머지 9개는 동일한 컬럼·타입을 갖춘 빈 테이블이다. 0행은 이 수집에서 공개 자료를 확보하지 못했다는 뜻이다.</p>
+<p>상품은 업체와 상품 번호를 우선 사용하고 번호를 확인하기 어려우면 상품명으로 외부 키를 생성했다. 방송은 외부용 음수 정수 키를 사용했다. 내부 합성 고객·상품 코드와의 동일성은 보장되지 않는다. 정액 쿠폰의 여러 구매 구간과 기사에 발표된 금액대는 원천 파일에 남아 있다.</p>
+<details class="schema"><summary>20개 테이블의 행 수와 값이 있는 컬럼</summary>@@SCHEMA@@</details>
+<p class="note">회사·공급사 발표 방송 실적 17건 중 주문 건수가 구체적으로 보고된 2건만 <code>broadcast_results.ORDER_COUNT</code>에 적재했다. 미공개 금액은 NULL이다. 주문·결제·환불 및 협력사 정산 원장에는 접근하지 못했다. 연도별 빈 테이블의 링크는 대표 2023년 파일을 연다.</p>
+<p class="refs"><a href="schema_coverage.csv">스키마 충족도</a> · <a href="reported_episode_results.parquet">발표 방송 실적 통합표</a></p></section>
+<section id="browse"><h2>원문 조회</h2><p class="section-intro">원천 URL 4,785개와 거래액 추정 원행 23,711개를 검색할 수 있다. 보고서 안에 조회 목록을 포함했다. 외부 원문을 열 때는 인터넷 연결이 필요하다.</p>
+<div class="search-pane"><div class="switch" aria-label="조회 자료"><button data-mode="sources" aria-pressed="true">원천 URL</button><button data-mode="estimates" aria-pressed="false">거래액 추정 원행</button></div>
+<div class="filters"><label>검색어<input type="search" id="q" placeholder="제목, 업체, URL 또는 파일명"></label><label>업체<select id="firm"><option value="">전체 업체</option></select></label><label id="fileLabel">원천 파일<select id="file"><option value="">전체 파일</option></select></label><label id="statusLabel" hidden>금액 상태<select id="quality"><option value="">전체 상태</option><option value="positive">양수 추정</option><option value="zero">원값 0</option><option value="negative">원값 음수</option></select></label></div>
+<div class="pager"><output id="status" aria-live="polite"></output><button type="button" id="prev">이전</button><button type="button" id="next">다음</button></div>
+<div class="table-wrap find" tabindex="0"><table><thead id="findhead"></thead><tbody id="findbody"></tbody></table></div><noscript>검색하려면 자바스크립트를 켜세요. 위의 자료원별 표와 실적 표에서는 원문 링크를 그대로 사용할 수 있습니다.</noscript></div>
+</section></main><footer><div class="wrap"><span>수집 기준일 2026.11.24 · 시간 기준 KST · 재무 수치 통화는 원문 기준</span><a href="#top">맨 위로 ↑</a></div></footer>
+<script type="application/json" id="directory">@@DATA@@</script><script>
+'use strict';
+const db=JSON.parse(document.querySelector('#directory').textContent);
+const el=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString('ko-KR');
+const text=(tag,t)=>{const x=document.createElement(tag);x.textContent=t;return x};
+const anchor=(u,t)=>{const x=text('a',t);x.href=u;x.target='_blank';x.rel='noopener noreferrer';return x};
+const opt=(s,v,t)=>s.add(new Option(t,v));
+db.companies.forEach(c=>opt(el('firm'),c,c));Object.entries(db.names).forEach(([k,v])=>opt(el('file'),k,v));
+const labels={channel_minute_exact_title:'방송·상품 연결',channel_and_minute:'방송 연결',no_matching_schedule:'편성 미확인',ambiguous_reports:'복수 보고서'};
+let mode='sources',page=0,shown=[],perPage=12;
+function refresh(){
+  const q=el('q').value.trim().toLocaleLowerCase(), c=el('firm').value, f=el('file').value, st=el('quality').value;
+  shown=mode==='sources'?db.sources.filter(([url,files,cs,n,title])=>(!c||cs.includes(c))&&(!f||files.includes(f))&&(!q||[url,...files,...files.map(k=>db.names[k]),...cs,title].join(' ').toLocaleLowerCase().includes(q))):
+      db.estimates.filter(([co,ch,d,n,v,m,url,,line])=>(!c||c===co)&&(!st||st===(v>0?'positive':v<0?'negative':'zero'))&&(!q||[co,ch,d,n,v,url,line,labels[m]].join(' ').toLocaleLowerCase().includes(q)));
+  page=0;render();
+}
+function cell(tr,...items){const td=document.createElement('td');items.forEach(x=>td.append(x));tr.append(td)}
+function render(){
+ const heads=mode==='sources'?['대표 항목과 원문','업체','원천 파일','해당 URL 관측행']:['상품·원문','업체·채널','방송 시작','원천 금액 · 원','연결 결과','스냅숏'];
+ const hr=document.createElement('tr');heads.forEach(v=>hr.append(text('th',v)));el('findhead').replaceChildren(hr);
+ const frag=new DocumentFragment();
+ for(const r of shown.slice(page*perPage,(page+1)*perPage)){
+   const tr=document.createElement('tr');
+   if(mode==='sources'){
+     const [u,fs,cs,n,title]=r;
+     cell(tr,anchor(u,title||new URL(u).hostname),text('small',new URL(u).hostname));cell(tr,cs.join(' · '));cell(tr,...fs.map(f=>text('small',f+'.jsonl')));cell(tr,fmt(n));
+   }else{
+     const [co,ch,d,n,v,m,u,arc,line]=r;
+     cell(tr,anchor(u,n||'방송 원문'));cell(tr,co,text('small',ch));cell(tr,d);cell(tr,fmt(v),text('small',v>0?'추정 거래액':'분석용 NULL'));cell(tr,labels[m]);cell(tr,anchor(db.archives[arc],'월간 원본'),text('small','추출 파일 '+fmt(line)+'행'));
+   }frag.append(tr);
+ }
+ if(!shown.length){const tr=document.createElement('tr'),td=text('td','검색 결과가 없습니다.');td.colSpan=heads.length;tr.append(td);frag.append(tr)}
+ el('findbody').replaceChildren(frag);
+ el('status').textContent=fmt(shown.length)+'건'+(shown.length?' · '+fmt(page*perPage+1)+'–'+fmt(Math.min(shown.length,(page+1)*perPage))+' 표시':'');
+ el('prev').disabled=page===0;el('next').disabled=(page+1)*perPage>=shown.length;
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{
+ if(mode===b.dataset.mode)return;mode=b.dataset.mode;
+ document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+ el('fileLabel').hidden=mode!=='sources';el('statusLabel').hidden=mode==='sources';el('q').value='';
+ el('q').placeholder=mode==='sources'?'제목, 업체, URL 또는 파일명':'상품명, 날짜, 원행 번호 또는 보고서 URL';refresh();
+}));
+el('q').addEventListener('input',refresh);['file','firm','quality'].forEach(k=>el(k).addEventListener('change',refresh));
+el('prev').onclick=()=>{if(page>0){page--;render()}};el('next').onclick=()=>{if((page+1)*perPage<shown.length){page++;render()}};refresh();
+el('print').onclick=()=>window.print();
+let closed=[];window.addEventListener('beforeprint',()=>{closed=[...document.querySelectorAll('details:not([open])')];closed.forEach(x=>x.open=true)});
+window.addEventListener('afterprint',()=>{closed.forEach(x=>x.open=false);closed=[]});
+const tabs=[...document.querySelectorAll('.jump a')],sections=tabs.map(a=>document.querySelector(a.hash));
+function position(){let active=0;sections.forEach((s,i)=>{if(s.getBoundingClientRect().top<=100)active=i});tabs.forEach((a,i)=>a.classList.toggle('active',i===active))}
+addEventListener('scroll',position,{passive:true});position();
+</script></body></html>

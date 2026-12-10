@@ -58,8 +58,8 @@ def _slot():
 
 def build_extended_panel(root, *, refresh=False):
     root = Path(root)
-    path, = (root / "data/raw").glob("pos_data*.parquet")
-    b3 = root / "data/raw/B3_OLN_ODR_DLVR.csv"
+    path, = (root / "data/raw_convenience").glob("pos_data*.parquet")
+    b3 = root / "data/raw_convenience/B3_OLN_ODR_DLVR.csv"
     cache = root / "data/processed/proxy_experiments"
     cache.mkdir(parents=True, exist_ok=True)
     stamp = {"pos": input_stamp(path), "b3": input_stamp(b3),
