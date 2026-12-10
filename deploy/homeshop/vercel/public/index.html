@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>롯데홈쇼핑 · 프로모션 결정</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="chat.css">
+  <link rel="stylesheet" href="broadcast.css">
+  <link rel="stylesheet" href="plan-references.css">
+  <link rel="stylesheet" href="live-planning.css">
+  <script defer src="promo-model.js"></script>
+  <script defer src="broadcast.js"></script>
+  <script defer src="competitor-promotions.js"></script>
+  <script defer src="plan-kpi-inputs.js"></script>
+  <script defer src="model-binding.js"></script>
+  <script defer src="chat.js"></script>
+  <script defer src="plan-reference-data.js"></script>
+  <script defer src="plan-references.js"></script>
+  <script defer src="live-planning.js"></script>
+<script defer src="/employee-menu.js"></script></head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <div class="layout">
+    <header class="header"><div class="brand"><a class="brand-home" href="?mode=live" aria-label="롯데홈쇼핑 홈 · 새 대화 시작"><img class="logo-img" src="lotte-homeshopping-logo.png" alt="롯데홈쇼핑"></a><span class="app-title">프로모션 어시스턴트</span></div><form class="employee-account" method="post" action="/api/session" hidden><span></span><input type="hidden" name="action" value="logout"><button type="submit">로그아웃</button></form></header>
+    <main id="main" tabindex="-1">
+      <div class="workspace">
+        <div class="planning-toolbar">
+          <input type="hidden" id="planning-mode" value="live">
+          <a id="live-launch" href="http://127.0.0.1:8100/?mode=live" hidden>전체 챗봇 열기</a>
+        </div>
+        <section id="simulator-entry" class="detail" hidden aria-label="방송 불러오기">
+          <p id="simulator-entry-message" role="status"></p>
+          <button type="button" id="simulator-entry-retry" class="secondary" hidden>다시 불러오기</button>
+        </section>
+        <section id="live-workspace" aria-label="전체 기획안 챗봇" hidden>
+          <div id="live-search">
+            <div id="live-thread"></div>
+            <div id="live-actions">
+              <div class="chat-chips"><button type="button" id="live-browse">프로모션 결정 대기 중인 기획안 모두 보기</button><button type="button" id="live-explain">화면 수치 해석</button><button type="button" id="live-other">다른 기획안 보기</button><button type="button" id="live-manual">대시보드 설명서</button></div>
+              <p id="live-status" role="status"></p>
+              <p id="live-file" hidden>방송을 찾으려면 상단의 ‘전체 챗봇 열기’를 선택하세요.</p>
+              <button id="live-retry" type="button" class="secondary" hidden>다시 시도</button>
+            </div>
+          </div>
+        </section>
+        <form id="planning-form" class="planning-form" aria-label="기획안 조회" hidden>
+          <fieldset id="planning-tv" hidden>
+            <label>방송 ID<input id="planning-id" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="예 195800"></label>
+          </fieldset>
+          <fieldset id="planning-context" hidden>
+            <label>판매 채널<select id="planning-channel"></select></label>
+            <label>상품 중분류<select id="planning-group"></select></label>
+            <label>예정 판매일<input id="planning-sale-date" type="date"></label>
+          </fieldset>
+          <fieldset id="planning-new-tv" hidden>
+            <label>상품명 또는 용도<input id="planning-product" type="text" placeholder="선택 입력"></label>
+            <label>시작 시각<input id="planning-time" type="time"></label>
+            <label>예정 길이(분)<input id="planning-duration" type="number" min="1" placeholder="선택 입력"></label>
+            <label>생재방<select id="planning-live"><option value="">미정</option><option value="Y">생방송</option><option value="N">비생방송</option></select></label>
+          </fieldset>
+          <div class="planning-actions">
+            <button class="primary" type="submit">기획안 조회</button>
+            <button id="planning-example" class="text-button" type="button" hidden></button>
+          </div>
+          <p id="planning-status" role="status"></p>
+        </form>
+        <section class="head" id="simulator-head" aria-live="polite" aria-labelledby="head-message">
+          <span class="verdict" id="head-verdict"></span>
+          <h2 id="head-message"></h2>
+          <p id="head-facts" class="free-only"></p>
+          <small id="head-goal" class="free-only"></small>
+        </section>
+        <div class="brief" id="simulator-brief">
+          <div><p class="channel" id="simulator-channel">ONETV <span>/ 패션</span></p><h1 id="simulator-title" tabindex="-1">울 블렌드 니트 2종 세트</h1></div>
+        </div>
+        <div class="brief" id="lookup-brief" hidden>
+          <div><p class="channel" id="lookup-channel"></p><h1 id="lookup-title"></h1><p class="brief-meta" id="lookup-meta"></p></div>
+        </div>
+
+        <section class="head lookup-head" id="lookup-head" aria-labelledby="lookup-decision" hidden>
+          <span class="verdict warn" id="lookup-verdict">재검토</span>
+          <h2 id="lookup-decision"></h2>
+          <p id="lookup-reason"></p>
+        </section>
+
+        <div class="planner" id="planning-layout">
+          <form class="controls" id="simulator-controls" onsubmit="return false" aria-label="기획안 설정">
+            <fieldset class="sblock" aria-label="목표 설정">
+              <label class="field">매출 목표 <span class="unit-input"><input id="goal-input" type="number" min="1" step="10" inputmode="numeric"><span id="goal-unit">만 원</span></span></label>
+              <div class="seg free-only" role="radiogroup" aria-label="선택 기준">
+                <label><input type="radio" name="criterion" value="goal" checked><span>목표 달성률</span></label>
+                <label><input type="radio" name="criterion" value="profit"><span>공헌이익</span></label>
+              </div>
+              <label class="field free-only">예상 시청 노출 <span class="unit-input"><input id="viewers-input" type="number" min="1" step="10" inputmode="numeric">명</span></label>
+            </fieldset>
+            <fieldset class="sblock bound-only">
+              <legend>프로모션 구성 <button type="button" id="competitor-info" aria-controls="competitor-panel" aria-expanded="false">경쟁사 사례 보기</button></legend>
+              <section id="competitor-panel" popover="manual" role="region" aria-labelledby="competitor-heading" hidden>
+                <div class="competitor-head"><h3 id="competitor-heading">경쟁사 프로모션 사례</h3><button type="button" id="competitor-close" aria-label="경쟁사 사례 닫기">닫기</button></div>
+                <div id="competitor-cases"></div>
+              </section>
+              <div id="model-sliders"></div>
+              <button type="button" id="model-restore" class="text-button">AI추천으로 복원</button>
+              <button type="button" id="model-retry" class="secondary" hidden>예측 다시 시도</button>
+            </fieldset>
+            <fieldset class="sblock free-only">
+              <legend>프로모션 구성</legend>
+              <div class="promo">
+                <label class="check"><input type="checkbox" id="dc-on"> 즉시할인 <output id="dc-value">끔</output></label>
+                <input type="range" id="dc-range" min="0" step="0.1" value="0" list="dc-ticks" aria-label="즉시할인율">
+                <datalist id="dc-ticks"></datalist>
+                <small>실적: 5 · 7 · 10 · 12 · 15%, 그 사이는 추정</small>
+              </div>
+              <div class="promo">
+                <label class="check"><input type="checkbox" id="pt-on"> 구매 적립 <output id="pt-value">끔</output></label>
+                <input type="range" id="pt-range" min="0" step="0.1" value="0" list="pt-ticks" aria-label="적립률">
+                <datalist id="pt-ticks"></datalist>
+                <small>실적: 3 · 5 · 7%, 그 사이는 추정</small>
+              </div>
+              <div class="promo">
+                <label class="check"><input type="checkbox" id="gift-on"> 구매 사은품 <output id="gift-value">끔</output></label>
+                <input type="range" id="gift-range" min="0" step="100" value="0" aria-label="사은품 소비자 표시가 (원)">
+                <small id="gift-face-note"></small>
+              </div>
+              <div class="promo">
+                <label class="check"><input type="checkbox" id="card-on"> 카드 청구할인 <output id="card-value">끔</output></label>
+                <select id="card-select" aria-label="카드사"></select>
+                <input type="range" id="card-rate" min="0" step="0.1" value="0" list="card-ticks" aria-label="카드 청구할인율">
+                <datalist id="card-ticks"></datalist>
+                <small id="card-rate-note"></small>
+              </div>
+              <p id="free-benefit-summary" class="sub" aria-live="polite"></p>
+              <label class="field">광고비 <span class="unit-input"><input id="ad-input" type="number" min="0" step="10" value="0" inputmode="numeric">만 원</span></label>
+              <small class="hint">광고비는 데이터에 없어 직접 입력합니다.</small>
+            </fieldset>
+          </form>
+
+          <div class="outputs">
+            <section class="detail first" id="simulator-comparison" aria-label="시뮬레이션 결과">
+              <div class="metrics" id="plan-metrics"></div>
+              <p class="plan-note free-only" id="plan-note" hidden></p>
+              <div class="table-scroll free-only" id="plan-table"></div>
+            </section>
+            <section class="detail bound-only" id="model-evidence" aria-labelledby="model-evidence-title">
+              <h3 id="model-evidence-title">공헌이익 증감 비교</h3>
+              <figure class="model-figure">
+                <div id="model-profit-chart" class="model-chart" role="list" aria-labelledby="model-evidence-title"></div>
+              </figure>
+            </section>
+
+            <section class="detail first" id="lookup-comparison" aria-label="기획안 상세" hidden>
+              <h3 id="lookup-comparison-title">롯데 기획 조건</h3>
+              <p id="lookup-offers" class="sub"></p>
+              <div id="lookup-evidence"></div>
+            </section>
+
+            <section class="reference-panel detail" id="case-references" aria-labelledby="reference-title">
+              <div class="reference-heading">
+                <h3 id="reference-title">유사한 타사 프로모션</h3>
+                <p>타사가 공개한 구매 조건을 기획안에 인용할 수 있습니다.</p>
+              </div>
+              <div class="reference-filters">
+                <label>기획 기준일<input id="reference-cutoff" type="date" aria-describedby="reference-status"></label>
+                <label class="check"><input id="reference-year" type="checkbox"> 이전 연도 포함</label>
+                <label class="check"><input id="reference-known" type="checkbox"> 당시 공개된 자료만</label>
+              </div>
+              <p class="reference-status" id="reference-status" role="status"></p>
+              <div id="reference-cards"></div>
+              <button class="secondary" type="button" id="reference-more" aria-controls="reference-cards" aria-expanded="false" hidden>전체 보기</button>
+              <p class="sr" id="reference-copy-status" role="status"></p>
+            </section>
+
+          </div>
+        </div>
+        <noscript>프로모션을 비교하려면 JavaScript를 켜 주세요.</noscript>
+      </div>
+    </main>
+  </div>
+  <script type="application/json" id="broadcast-fixture">
+  { "channel": "ONETV", "group": "패션", "product": "울 블렌드 니트 2종 세트", "price": 79000, "date": "2026-12-10", "time": "20:00", "duration": 60, "live": "N" }
+  </script>
+</body>
+</html>
