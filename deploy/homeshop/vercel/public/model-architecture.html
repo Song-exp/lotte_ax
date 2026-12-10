@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>프로모션 시연 서버 · 모델 연결 구조</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ee;color:#1e302e;font:16px/1.65 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+header{background:#173e37;color:#fff}header>div,main,nav,footer{width:min(1140px,calc(100% - 40px));margin:auto}header>div{padding:34px 0}h1{margin:12px 0 5px;font-size:clamp(25px,4vw,40px);line-height:1.25}h2{line-height:1.35;margin:0 0 14px;font-size:23px}h3{font-size:17px;margin:0 0 4px}
+a{color:#0f6654;text-underline-offset:.2em}header a{color:#ddf5e6}nav{display:flex;gap:15px;flex-wrap:wrap;padding:18px 0 2px}
+section{margin:16px 0;padding:22px;background:white;border:1px solid #d8ded3;border-radius:12px}p{margin:6px 0 12px}
+.lanes,.outputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.node,.band{border:1px solid #c6d8cd;border-radius:8px;padding:14px 17px;background:#edf5ec}.node.alt{background:#f2f2f9;border-color:#d2d4e3}
+.band{background:#e2eee8;margin:12px 0}.edge{color:#476055;font-size:14px;margin:8px 0;text-align:center}.node p,.band p{margin:2px 0}
+table{width:100%;border-collapse:collapse;font-size:.93rem}th,td{padding:8px 10px;text-align:left;vertical-align:top;border-bottom:1px solid #d7dfd6}th{background:#edf3eb}
+.scroll{overflow-x:auto}code,pre{font-family:Consolas,"Courier New",monospace}code{font-size:.93em}pre{background:#173831;color:#eff7ee;border-radius:8px;padding:14px;overflow:auto;line-height:1.55}
+details{margin:12px 0}summary{cursor:pointer;color:#145742;font-weight:700}li{margin-bottom:4px}footer{padding:6px 0 24px}a:focus-visible,summary:focus-visible{outline:3px solid #e8a548}
+@media(max-width:700px){header>div,main,nav,footer{width:calc(100% - 24px)}section{padding:14px}.lanes,.outputs{grid-template-columns:1fr}table{min-width:560px}}
+</style></head>
+<body><header><div><a href="./?mode=live">시연 대시보드</a><h1>프로모션 예측 서버의 연결 구조</h1><p>10개 방송 기획안 · 실제 대조 방송 10회 · 학습 모델 직접 추론 · 대회 OpenAI 게이트웨이</p></div></header>
+<nav aria-label="목차"><a href="#flow">요청 흐름</a><a href="#evidence">수치와 근거</a><a href="#contract">API</a><a href="#deploy">네이버 서버 실행</a><a href="#check">검증</a></nav>
+<main><section id="flow"><h2>기획안 검색부터 혜택 비교까지</h2>
+<div class="band"><h3>과거 기획안 검색</h3><p>“원티비에서 가방을 팔았던 기획안 찾아줘.” 서버는 시연 DB에서 조건에 맞는 방송을 찾아 카드 목록으로 돌려준다. 검색 결과가 한 건이어도 MD가 카드를 선택해야 예측 화면이 열린다.</p></div>
+<p class="edge">기획안 카드 선택 → 방송 ID로 원본 조회 → 같은 대화가 오른쪽으로 이동하고 프로모션 시뮬레이터에 매출목표와 예측 표시</p>
+<div class="lanes"><div class="node"><h3>현재 화면의 수치 해석</h3><p>“공헌이익 그래프의 두 막대는 뭐가 달라?” 브라우저가 표시를 마친 방송 ID, 혜택 설정, 입력 목표를 보낸다. 서버가 같은 모델·정산 자료에서 화면의 숫자를 확인해 예상 증분과 과거 실측의 비교 기준을 설명한다.</p></div>
+<div class="node alt"><h3>다른 기획안 살펴보기</h3><p>“다른 패션 기획안 보여줘.” 현재 방송을 제외한 DB 후보를 카드로 표시한다. 카드를 눌러 방송을 선택한 뒤 화면의 슬라이더에서 혜택을 조절할 수 있다. 왼쪽 위 롯데홈쇼핑 로고를 누르면 대화와 선택을 초기화하고 홈을 연다.</p></div></div>
+<p class="edge">↓ 질문 의도에 따라 서버가 현재 화면의 해석 또는 후보 카드를 반환한다</p>
+<div class="outputs"><div class="node"><h3>SQLite · 실제 기획과 대조 회차</h3><p>선정한 적용 방송 10개와 미등록 대조 방송 10개. 방송 ID로 상품·편성·판매예상수량과 원본 매출목표를 가져온다. 실제 등록 조건에 대응하는 대조 회차와 양쪽 정산 실적을 조회한다.</p></div>
+<div class="node alt"><h3>모델 · 선택안과 미등록안의 예측</h3><p>기획 시점에 동결한 입력으로 TV 회귀 트리 225개를 실행한다. 수량·공헌이익을 두 안에서 계산한 뒤 수량 증분과 이익 증분을 구한다. 학습 완료 모델과 입력은 압축 파일 하나에 포함된다.</p></div></div>
+<p class="edge">↓ 서버가 예측·매칭 실적·근거 유무를 구조화해 반환한다</p>
+<div class="band"><h3>결과 표시</h3><p>상단에 판단과 최종 제안 프로모션을 표시한다. 현재 선택의 예상 공헌이익과 예상 매출액을 원 단위로 나란히 보여준다. 예상 매출액은 방송 판매가와 예상 총주문수량의 곱으로, 쿠폰과 취소·반품 정산 전 총주문금액이다. 공헌이익 그래프에는 매칭된 실제 방송 쌍의 정산 차이를 함께 표시한다. 채팅의 ‘대시보드 설명서’는 화면 조작 방법을 안내한다.</p></div></section>
+<section id="competitors"><h2>프로모션 구성 옆의 경쟁사 사례</h2>
+<p>‘경쟁사 사례 보기’에 마우스를 올리거나 키보드·터치로 열면 경쟁 채널, 실제 방송 일시, 상품명에 적힌 혜택, 근거 링크가 표시된다. 기획 상세 API는 선택한 방송 ID를 기준으로 SQLite의 <code>competitor_promotion</code> 296건에서 사례를 찾는다.</p>
+<p>라방바 상품명과 편성표를 세부 채널·시작·종료로 연결한 공개 편성이다. 편성표의 판매 상품과 라방바 원본 분류로 중분류를 대응시킨다. 선택한 롯데 방송과 같은 해에 이미 종료한 편성 중 유사 품목을 먼저 고른다. 한국시간 시작 시각 차이가 60분 이내인 사례를 앞에 놓고, 다른 시간대의 유사 품목도 보여준다. 해당 품목이 없으면 같은 중분류에서 시간대가 가까운 사례만 따로 표시한다. 날짜만 있는 기획안의 과거 범위는 해당 날짜 전날까지다.</p>
+<p>예측 API는 기존 롯데 모델로 수량과 공헌이익을 계산한다. 외부 사례는 혜택을 설계할 때 인용할 수 있는 과거 방송 근거다.</p></section>
+<section id="evidence"><h2>시연에서 확인할 수 있는 값</h2>
+<p>10건 중 실제 집행안의 예상 공헌이익 증분이 가장 큰 기획은 <strong>ONETV 가방 1345 · 방송 198805</strong>다. 원본 매출목표는 <strong>3,111,859원</strong>, 당시 판매예상수량은 DB의 편성값이다. 실제 12% 쿠폰안의 대조 방송은 <strong>194861</strong>이다.</p>
+<div class="scroll"><table><thead><tr><th>같은 방송의 설정</th><th>예상 총주문상품수량</th><th>예상 공헌이익</th><th>미등록 대비 이익 증분</th><th>이 방송의 관측</th></tr></thead><tbody>
+<tr><td>미등록 기본안</td><td>25.68개</td><td>471,208원</td><td>0원</td><td>미집행 대안</td></tr>
+<tr><td>실제 12% 쿠폰 · MK</td><td>30.63개</td><td>525,258원</td><td>+54,050원</td><td>매칭 실측 차이 +156,080원</td></tr>
+<tr><td>공통 즉시할인 7% · MD</td><td>30.63개</td><td>544,163원</td><td>+72,955원</td><td>미집행 대안</td></tr>
+<tr><td>구매적립 5%</td><td>30.93개</td><td>502,297원</td><td>+31,089원</td><td>미집행 대안</td></tr>
+</tbody></table></div>
+<p>한 번에 한 혜택을 적용한다. 즉시할인은 5~15%, 구매적립은 3~7%, 사은품 표시가는 1,000~7,000원, 카드 청구할인은 7~10%로 조절한다. 양 끝은 내부 데이터에서 관측된 값이며 범위 안의 중간값으로도 시뮬레이션할 수 있다. 혜택을 끄면 미등록안으로 돌아간다. ‘AI추천으로 복원’은 이 기획안에서 비교한 후보 중 예상 공헌이익이 가장 큰 설정을 선택한다. 공헌이익 그래프에는 현재안의 예상 증분과 유사한 실제 방송 쌍의 정산 차이를 원 단위로 표시한다. 같은 채널·중분류·혜택 유형에서 동일 SKU를 우선하며, 다른 요율의 사례에는 실제 집행 요율을 표시한다.</p>
+<p>1단계 목표는 총주문상품수량(개)과 공헌이익(원)이다. 2단계는 같은 방송에서 혜택만 바꾼 예측 차이를 매칭된 두 방송의 실측 차이와 대조한다. 두 방송의 판매예상수량까지 일치할 필요는 없으므로 미관측 반사실의 오차를 직접 측정한 값으로 해석할 수 없다. 예측 목표달성률에는 별도 순매출 모델이 필요하며, 실제 목표달성률은 정산 순매출 ÷ 원본 목표로 계산한다.</p></section>
+<section id="contract"><h2>서비스와 데이터 계약</h2><div class="scroll"><table><thead><tr><th>요청</th><th>입력</th><th>반환</th></tr></thead><tbody>
+<tr><td><code>GET /healthz</code></td><td>서버 상태 확인</td><td>상태, 방송 수, 모델 버전</td></tr>
+<tr><td><code>GET /api/demo/plans</code></td><td>시연용 목록</td><td>10개 방송, 안정 순위·효과 순위, LLM 설정 여부</td></tr>
+<tr><td><code>POST /api/demo/search</code></td><td><code>{"query":"원티비에서 가방을 팔았던 기획안 찾아줘"}</code></td><td>조건에 맞는 기획안 카드 목록과 건수. 일치하는 방송이 없으면 빈 목록을 반환한다.</td></tr>
+<tr><td><code>GET /api/demo/plans/198805</code></td><td>선정한 방송 ID</td><td>당시 기획·목표액·대조 회차·허용 혜택, 추천 설정 <code>recommended_setting</code>, <code>competitor_promotions</code> 과거 사례 최대 3건</td></tr>
+<tr><td><code>POST /api/demo/predict</code></td><td><code>{"broadcast_id":198805,"setting":"points5"}</code></td><td>기본안·제안안·증분, 매칭 근거와 관측 여부</td></tr>
+<tr><td><code>POST /api/demo/predict</code></td><td><code>{"broadcast_id":198805,"proposal":{"coupon_pct":0,"points_pct":0,"gift_value_krw":0,"card_pct":7.5}}</code></td><td>선택 요율, 구매당 청구할인액과 적용 후 금액. 카드 적용안의 공헌이익은 미추정으로 반환한다.</td></tr>
+<tr><td><code>POST /api/demo/chat</code></td><td>한국어 질문, 최근 대화, 현재 방송·설정·입력 목표</td><td>화면 수치 해석 또는 선택 가능한 기획안 카드</td></tr>
+</tbody></table></div><p>게이트웨이를 설정한 서버에서는 자연어 검색마다 <code>gpt-6-sol</code>을 호출한다. 서버는 시연 DB의 후보와 대화 문맥을 사용하고, 반환된 방송 ID를 검증해 카드의 상품·혜택·목표액을 SQLite에서 가져온다. 키가 없는 서버에서는 DB 조건 검색을 사용한다.</p>
+<p>자유 입력 질문은 <code>route_chat</code>에서 수치 해석 주제 또는 DB 후보 ID로 분류한다. <code>explain_dashboard</code>는 현재 화면의 모델 결과를 근거로 답하고, <code>search_plans</code>는 검증한 ID의 카드만 반환한다. 빠른 실행 버튼은 서버에서 직접 처리한다. 혜택 변경은 사용자가 화면에서 조작할 때 적용한다. 쿠폰·적립의 단일 요율은 학습 모델로 예측한다. 사은품 표시가는 구매당 혜택액에, 제공 유무는 수요에 반영한다. 카드 청구할인율을 선택하면 구매당 할인액을 계산한다. API 키는 서버에 두고 브라우저는 같은 출처의 백엔드에 접속한다.</p></section>
+<section id="deploy"><h2>네이버 클라우드 Linux 서버로 옮기기</h2>
+<p>배포 파일 <code>homeshop-demo-ncp.tar.gz</code>에는 대시보드, Python 서버, 학습 모델, 시연용 DB, 점검 도구와 Docker 구성이 들어 있다. 원천 데이터나 재학습 과정 없이 실행할 수 있다. 게이트웨이 키와 서버 비밀번호는 대상 서버의 환경에 설정한다.</p>
+<pre><code>tar -xzf homeshop-demo-ncp.tar.gz
+cd homeshop-demo
+sha256sum -c SHA256SUMS
+cp deploy/homeshop/.env.example deploy/homeshop/.env
+chmod 600 deploy/homeshop/.env</code></pre>
+<p><code>deploy/homeshop/.env</code>의 <code>GATEWAY_KEY</code>에 본인에게 배정된 키를 넣는다. 기본 모델은 <code>gpt-6-sol</code>, 기본 주소는 <code>https://gateway-us.pydantic.dev/proxy/lotte-ax-challenge</code>다. 요청은 이 주소 뒤의 <code>/responses</code>로 보낸다. 운영 시 접근을 제한할 계정은 <code>DEMO_USER</code>와 <code>DEMO_PASSWORD</code>로 설정할 수 있다.</p>
+<p><strong>Docker Compose 실행</strong></p>
+<pre><code>docker compose -f deploy/homeshop/compose.yaml up --build -d
+python3 deploy/homeshop/check.py --env-file deploy/homeshop/.env</code></pre>
+<p><strong>Python으로 직접 실행</strong> · 번들 루트에서 실행한다.</p>
+<pre><code>python3 -m homeshop_runtime.server --env-file deploy/homeshop/.env --host 127.0.0.1 --port 8100</code></pre>
+<p>개인 시연은 PC에서 <code>ssh -L 8100:127.0.0.1:8100 사용자@서버주소</code>로 연결한 뒤 <code>http://127.0.0.1:8100/?mode=live</code>를 연다. 여러 사람이 접속하는 배포에서는 HTTPS 리버스 프록시를 127.0.0.1:8100으로 연결하고 원래 Host 헤더를 전달한다. NCP ACG에서 발표용 HTTPS와 관리자 SSH의 접근 대상을 지정한다. <a href="https://guide.ncloud-docs.com/docs/server-access-vpc">NCP 서버 접속 안내</a> · <a href="https://guide.ncloud-docs.com/docs/server-acg-vpc">ACG 설정</a></p></section>
+<section id="check"><h2>설치 후 검증</h2><p>첫 명령은 10건의 목표·대조 회차와 110개 조건의 응답을 점검한다. 두 번째 명령은 기획안 검색과 선택 후 예측 질문을 대회 게이트웨이에 보내므로 참가자 예산을 사용한다.</p>
+<pre><code>python3 deploy/homeshop/check.py --env-file deploy/homeshop/.env
+python3 deploy/homeshop/check.py --env-file deploy/homeshop/.env --live-llm</code></pre>
+<p>예측 서비스와 LLM 호출 성공은 개별적으로 확인한다. 수동 예측이 성공하면 198805의 구매적립 5% 이익 증분은 +31,089원이다. <code>llm_configured</code>는 서버에 키와 설정이 로드되었다는 뜻이며 외부 인증·예산·모델 접근 성공은 실제 호출에서 확인된다. 운영 환경을 바꾼 후에는 서버를 다시 시작한다.</p></section>
+</main><footer><a href="./?mode=live">대시보드 열기</a></footer></body></html>

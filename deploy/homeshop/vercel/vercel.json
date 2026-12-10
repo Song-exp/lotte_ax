@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "public",
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "Cache-Control", "value": "private, no-store" }] }
+  ],
+  "rewrites": [
+    { "source": "/login", "destination": "/api/session?view=login" },
+    { "source": "/api/demo/:path*", "destination": "/api/gateway?route=:path*" },
+    { "source": "/healthz", "destination": "/api/gateway?route=healthz" }
+  ]
+}
