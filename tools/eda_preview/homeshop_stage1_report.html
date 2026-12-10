@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phase 1 EDA · 판매 콘텐츠별 프로모션과 대조군</title>
+<style>
+:root{color-scheme:light;--ink:#173333;--muted:#546b69;--line:#d5e1dc;--accent:#00655a;--paper:#fffefa;--soft:#edf5ef;--stripe:#f5f7f3}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:18px}body{margin:0;background:#f0f3ee;color:var(--ink);font:16px/1.7 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+a{color:#075f57;text-underline-offset:3px}a:focus-visible,summary:focus-visible,button:focus-visible,.tablewrap:focus-visible{outline:3px solid #bd641e;outline-offset:3px}.skip{position:absolute;top:-5em;left:1em;background:white;padding:5px 12px}.skip:focus{top:5px;z-index:10}
+.hero{background:#173e39;color:#fff;border-bottom:5px solid #a9c4ac}.hero-inner,.layout{max-width:1250px;margin:auto}.hero-inner{padding:30px 40px 28px}.kicker{font-size:13px;color:#c8e0ce;margin:0 0 6px;font-weight:650}.hero h1{font-size:clamp(28px,3.5vw,46px);line-height:1.24;letter-spacing:-.055em;margin:0 0 6px}.hero .lead{max-width:860px;color:#ebf4ed;margin:0}.hero .scope{color:#cce1ce;font-size:14px;margin:13px 0 0;font-variant-numeric:tabular-nums}
+.layout{display:grid;grid-template-columns:174px minmax(0,1fr);gap:26px;padding:22px 35px 46px}aside{position:sticky;top:22px;align-self:start}nav{border-left:2px solid #c5d7cb}nav a{display:block;text-decoration:none;color:var(--muted);font-size:14px;font-weight:550;padding:6px 9px;margin-left:-2px;border-left:2px solid transparent}nav a:hover,nav a[aria-current]{background:#e3ece4;color:var(--accent);border-color:var(--accent)}.nav-title{font-size:13px;color:var(--muted);margin:0 0 8px}
+main{min-width:0}section{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:24px clamp(17px,3.2vw,38px) 19px;margin:0 0 16px}section h2{font-size:clamp(21px,2.35vw,29px);letter-spacing:-.05em;line-height:1.4;margin:0 0 11px}h3{font-size:18px;line-height:1.45;letter-spacing:-.035em;margin:22px 0 6px}p{margin:9px 0 14px}p:last-child{margin-bottom:4px}strong{font-weight:720}.note,.sources,figcaption{font-size:14px;color:var(--muted)}.callout{background:var(--soft);border-left:3px solid #49866e;padding:12px 15px}.tablewrap{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:7px;margin:14px 0 16px}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}thead th{background:#e7efe8;color:#34564a;font-size:13px}tbody th,thead th:first-child{text-align:left}tbody th{font-weight:600}tbody tr:nth-child(even){background:#f6f8f3}tbody tr:hover{background:#edf4e7}tbody tr:last-child>*{border-bottom:0}figure{margin:15px 0}figure svg{height:auto;max-width:100%}figcaption{margin-bottom:4px}details{padding:10px 13px;background:#f5f7f2;border:1px solid var(--line);border-radius:7px;margin:12px 0}summary{font-weight:650;cursor:pointer}details[open]>summary{margin-bottom:8px}pre{overflow-wrap:anywhere;white-space:pre-wrap;background:#e8efea;border-radius:5px;padding:11px;color:#21443c}code,pre{font-family:Consolas,monospace;font-size:.9em}
+@media(max-width:880px){.layout{display:block;padding:15px 12px}aside{position:static}.nav-title{display:none}nav{display:flex;overflow-x:auto;border:0;margin:0 0 14px}nav a{flex:none;border:0;border-bottom:2px solid #d6ded4;margin:0;padding:6px 9px}.hero-inner{padding:24px}.tablewrap table{min-width:480px}}
+@media(max-width:520px){body{font-size:15px}.hero-inner{padding:18px 16px}.layout{padding:11px 7px}.hero .scope{font-size:12px}section{padding:17px 13px}th,td{padding:7px 8px}details{padding:9px}.note,figcaption{font-size:13px}#slots th[scope=row]{white-space:nowrap}#slots figure svg text{font-size:21px}}
+.error-figure{max-width:660px}.error-figure ul{padding:0;list-style:none;margin:8px 0 0}.error-figure li{display:grid;grid-template-columns:11.4em minmax(0,1fr) 6.3em;gap:8px;align-items:center;font-size:14px;margin:7px 0}.error-figure b{text-align:right;font-variant-numeric:tabular-nums}.bar-track{background:#e5ece6;height:10px;border-radius:2px}.bar-track i{display:block;height:100%;background:#78928b;border-radius:2px}.error-figure li:last-child i{background:#147462}
+@media(max-width:520px){.error-figure li{grid-template-columns:8.4em minmax(0,1fr) 5.3em;font-size:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{body{background:white;font-size:10pt}aside,.skip,#reader-tools{display:none!important}.hero{color:#173333;background:white;border-color:#34564a}.hero .kicker,.hero .lead,.hero .scope{color:#173333}.hero-inner,.layout{display:block;padding:0}.layout{margin-top:12px}section{border:0;padding:0;margin:17px 0}.tablewrap{overflow:visible}table{font-size:9pt}tr,figure{break-inside:avoid}h2,h3{break-after:avoid}}
+.factor-table td,.factor-table th{text-align:left;vertical-align:top}.factor-table tbody th{width:16%}.factor-table td:nth-child(2){width:32%}.nav-group{display:block;color:#52675e;font-size:12px;font-weight:bold;margin:16px 0 3px 9px}aside{max-height:calc(100vh - 45px);overflow-y:auto}
+.smd-figure{max-width:640px}.smd-item{margin:14px 0}.smd-item strong{font-size:15px}.smd-row{display:grid;align-items:center;grid-template-columns:3.5em 1fr 3em;gap:8px;font-size:13px}.smd-row b{text-align:right;font-variant-numeric:tabular-nums}.smd-track{display:block;background:#edf0ea;height:9px;border-radius:3px;overflow:hidden}.smd-track i{display:block;height:100%}.smd-track .raw{background:#83918a}.smd-track .matched{background:#176e60}
+@media(max-width:880px){aside{max-height:none;overflow:visible}.nav-group{display:none}}
+</style></head><body>
+<a class="skip" href="#content-design">분석 본문으로 이동</a>
+<header class="hero" data-reader-content="report-heading"><div class="hero-inner">
+<p class="kicker">롯데홈쇼핑 · Phase 1 EDA</p>
+<h1>어떤 판매 콘텐츠에서 어떤 프로모션이 효과적인가?</h1>
+<p class="lead">콘텐츠 종류와 기본 구성을 고정하고, 마케팅 지원을 추가할 때 판매수량과 공헌이익이 어떻게 달라지는지 비교합니다.
+방송은 같은 상품·편성의 회차, 온라인은 같은 판매 채널·상품 중분류의 날짜에서 대조군을 찾습니다.</p>
+<p class="scope">2023.11–2026.10 · LIVE·ONETV 40·60분 방송 · EC·ETV 온라인 판매 · 7개 상품 중분류</p>
+</div></header>
+<div class="layout"><aside><p class="nav-title">분석 순서</p><nav aria-label="분석 순서">
+<a href="#content-design">콘텐츠별 대조군·표본</a><a href="#content-xy-control">유형별 X·Y·대조군</a><a href="#factor-evidence">인자별 그래프·모델</a><a href="#forecast-improvement">1단계 모델 개선 결과</a><a href="#sales-x">판매량 예측 파생변수</a><a href="#candidate-study">세 후보의 EDA·성능</a><a href="#normalized-errors">품목별 정규화 오차</a><a href="#content-effects">구성·혜택별 비교 결과</a>
+<a href="#final-schema">공통 스키마·장편 검증</a><a href="#control-definition">장편 대조군 정의</a><a href="#control-overlap">비교 가능한 장편</a>
+<a href="#control-backtest">대조군 기준 실적 검증</a><a href="#control-balance">사전 인자와 균형</a>
+<a href="#model-xy">모델 입력 X와 정답 Y</a><a href="#dose-validation">미관측 요율 예측 검증</a><a href="#domain-design">도메인 피처와 순증분</a><a href="#model-plan">인과추론 표본과 모델</a>
+<a href="#source-audit">원천 인자 누락 점검</a>
+<span class="nav-group">장편 방송 전환율 분석</span>
+<a href="#scope">대상과 전환율 기준</a><a href="#slots">편성 시간대</a><a href="#weekday">평일·주말과 요일</a>
+<a href="#history">상품의 과거 방송</a><a href="#price">가격대</a><a href="#signals">온라인·앱·동시간대</a>
+<a href="#terms">기본 판매조건</a><a href="#validation">예측 결과와 선택</a><a href="#handoff">프로모션 순효과 검증</a>
+</nav></aside><main>{{body}}</main></div>
+<script>
+const links = Array.from(document.querySelectorAll('nav a'));
+function updateNavigation(){
+  const current = links.filter(link => document.getElementById(link.hash.slice(1)).getBoundingClientRect().top <= 84).at(-1) || links[0];
+  for (const link of links) {
+    if (link === current) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+let ticking=false;
+addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(()=>{updateNavigation();ticking=false;});}},{passive:true});
+updateNavigation();
+</script>
+{{annotations}}</body></html>

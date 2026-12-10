@@ -62,7 +62,7 @@ def profit_with_regular_cost(design, promo, full, matches):
     attrs, _ = event_attributes(design, promo, matches)
     info = {r["id"]: r for r in attrs.iter_rows(named=True)}
     b5_cost = dict(promo.filter(pl.col("promo_cost") > 0).group_by("item").agg(pl.col("promo_cost").max()).iter_rows())
-    a7_cost = dict(pl.read_csv(ROOT / "data/raw/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
+    a7_cost = dict(pl.read_csv(ROOT / "data/raw_convenience/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
                    .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6),
                            cost=pl.col("ST_CPM_AMT").str.replace_all(",", "").cast(pl.Float64, strict=False))
                    .filter(pl.col("cost") > 0).group_by("item").agg(pl.col("cost").max()).iter_rows())
@@ -95,7 +95,7 @@ def profit_with_regular_cost(design, promo, full, matches):
 
 def receipt_mix(matches):
     """R07-6. One line = one item inside one receipt, in the 28 days before and after onset."""
-    raw, = (ROOT / "data/raw").glob("pos_data*.parquet")
+    raw, = (ROOT / "data/raw_convenience").glob("pos_data*.parquet")
     keys = []
     for r in matches:
         if r["arm"] in ("gift_1p1", "gift_2p1"):

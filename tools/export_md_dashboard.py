@@ -41,7 +41,7 @@ def export():
     audit = pl.read_parquet(cache / "control_matches.parquet").filter(pl.col("layer") == "A")
     lookup = pl.read_parquet(cache / "effect_lookup.parquet")
     source = json.loads((cache / "pos_manifest.json").read_text(encoding="utf-8"))
-    raw, = (ROOT / "data/raw").glob("pos_data*.parquet")
+    raw, = (ROOT / "data/raw_convenience").glob("pos_data*.parquet")
     if any(source["input"][key] != value for key, value in input_stamp(raw).items()):
         raise ValueError("Refresh the analysis before exporting results for this POS snapshot.")
     if audit.filter(
@@ -58,7 +58,7 @@ def export():
     index = dict(items.select("item", "i").iter_rows())
     panel = read_daily(paths, items, include_unclassified=False)
     names = dict(
-        pl.read_csv(ROOT / "data/raw/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
+        pl.read_csv(ROOT / "data/raw_convenience/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
         .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6), name=pl.col("ITEM_NM"))
         .group_by("item").agg(pl.col("name").drop_nulls().sort().first()).iter_rows()
     )

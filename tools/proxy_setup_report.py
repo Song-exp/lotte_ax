@@ -34,7 +34,7 @@ def main():
     config = json.loads((ROOT / "config/promo_control_categories.json").read_text(encoding="utf-8"))
     items, promo, design, _ = build_design(ROOT, paths, config)
     codes = items["item"].to_list()
-    names = dict(pl.read_csv(ROOT / "data/raw/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
+    names = dict(pl.read_csv(ROOT / "data/raw_convenience/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
                  .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6), name=pl.col("ITEM_NM"))
                  .group_by("item").agg(pl.col("name").drop_nulls().sort().first()).iter_rows())
     rule = {"control_scope": "other_category", "profile_matching": True}
@@ -103,7 +103,7 @@ def main():
     report["forecast"]["P4_example"] = {**r, "cum_day1_3_7_28": [float(daily[:k].sum()) for k in (1, 3, 7, 28)]}
 
     first = item_first_last(ROOT)
-    a7 = set(pl.read_csv(ROOT / "data/raw/A7_NP_ITEM_INFO.csv", infer_schema_length=0)["ITEM_CD"]
+    a7 = set(pl.read_csv(ROOT / "data/raw_convenience/A7_NP_ITEM_INFO.csv", infer_schema_length=0)["ITEM_CD"]
              .str.strip_chars().str.zfill(6))
     new = first.filter(pl.col("f").is_between(pl.date(2025, 2, 1), pl.date(2025, 10, 31))).with_columns(
         a7=pl.col("item").is_in(list(a7)))

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>판매 예측 인자별 EDA · 홈쇼핑 Phase 1</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:1rem}body{margin:0;background:#f5f6f2;color:#1b3029;font:16px/1.72 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+a{color:#1c5e4c;text-underline-offset:3px}a:hover{text-decoration-thickness:2px}a:focus-visible,summary:focus-visible{outline:3px solid #a66f30;outline-offset:3px}
+.wrap,main{width:min(1180px,calc(100% - 64px));margin:auto}header{background:#183c32;color:white;padding:32px 0 38px}header a{color:#e1eee2}
+h1{font-size:clamp(1.9rem,4vw,3rem);letter-spacing:-.05em;line-height:1.24;margin:17px 0 10px}header p{color:#dee9e2;max-width:850px;margin:0}
+nav{background:#fff;border-bottom:1px solid #c8d4cc}nav .wrap{display:flex;gap:8px 28px;flex-wrap:wrap;padding:14px 0}nav a{font-weight:700;font-size:.94rem}
+main{padding-bottom:40px}section{margin:36px 0}h2{line-height:1.35;font-size:1.65rem;letter-spacing:-.035em;margin:0 0 13px}h3{line-height:1.38;font-size:1.23rem;margin:0}h4,h5{font-size:1rem;margin:18px 0 4px}p{margin:.5em 0 .8em}
+.panel,article{background:white;border:1px solid #d5ded5;border-radius:10px;padding:24px 28px}.panel>p{max-width:98ch}
+.scope{border-left:4px solid #396b57}article{margin:0 0 18px;scroll-margin-top:12px}.features>h2{margin:0 0 18px}.hypothesis{margin:.6em 0 1em}.hypothesis b,figcaption b{color:#285d47;margin-right:.6em}
+.study{display:grid;grid-template-columns:minmax(240px,1.02fr) minmax(260px,1fr);gap:clamp(18px,3vw,40px);border-top:1px solid #e2e8e1;padding-top:13px}
+figure{margin:0;align-self:start;min-width:0}figcaption{font-size:.87rem}figcaption span{color:#55665f;white-space:nowrap}
+figure img{display:block;width:100%;height:auto;margin:8px 0}.reading{border-left:1px solid #e2e8e1;padding-left:24px}.reading h4{font-size:.87rem;color:#425c50}.reading h4:first-child{margin-top:0}.reading p{font-size:.94rem}
+details{border-top:1px solid #dae1d9;padding:8px 0}summary{color:#285642;cursor:pointer;font-weight:650}small{font-weight:400;font-size:.81rem;color:#4f645a;margin-left:7px}
+.index{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 25px}.index ul{padding-inline-start:23px;margin:6px 0}.index li{padding:3px 0}
+.tablewrap{overflow:auto;margin:12px 0 16px}table{width:100%;border-collapse:collapse;font-size:.91rem;text-align:left}td,th{padding:8px 10px;border-bottom:1px solid #e0e5dc;vertical-align:top}thead th{background:#edf1e9;font-weight:650}tbody th{font-weight:650}figure table{font-size:.82rem}
+#model-trials table{min-width:660px}#model-trials h5{font-size:1.15rem}.baseline table{white-space:nowrap}footer{padding:18px 0;background:#e8eee7;color:#3f574b}
+@media(max-width:750px){.wrap,main{width:calc(100% - 28px)}header{padding:24px 0}.study,.index{grid-template-columns:1fr}.reading{border-left:0;padding:0}.panel,article{padding:17px}nav .wrap{gap:6px 18px}section{margin:24px 0}.study{gap:14px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{body{background:white;font-size:10pt}nav,footer{display:none}.wrap,main{width:100%}article,figure{break-inside:avoid}header{background:white;color:#183c32}header p,header a{color:inherit}.study{grid-template-columns:1fr 1fr}.tablewrap{overflow:visible}}
+</style></head><body>
+<header><div class="wrap"><a href="{{main}}#content-design">← Phase 1 전체 EDA</a>
+<h1>판매 예측 인자별 EDA</h1><p>LIVE·ONETV 방송과 EC·ETV 온라인 판매에서 어떤 정보를 기획 단계에 쓸 수 있는지, 관측한 실적과 검증한 예측식으로 확인했다.</p></div></header>
+<nav aria-label="보고서 목차"><div class="wrap"><a href="#control">대조군과 측정 단위</a><a href="#baseline">기준선 대비 성능</a><a href="#index">인자별 그래프 {{count}}개</a><a href="#model-trials">검증한 모델·다음 후보</a></div></nav>
+<main>
+<section class="panel scope" id="control"><h2>대조군을 구성하는 조건</h2>
+<p><strong>TV는 같은 SKU·채널·시작 시·예정 길이·생재방 여부·연도분기 안에서 방송 1회끼리 비교한다.</strong> 같은 SKU를 맞추므로 상품 중분류도 같다. LIVE·ONETV의 40·60분을 사용하고 5분 재방송은 제외한다. 운영상 프로모션 O/X에서 무프로모션은 행사 미등록이면서 방송 전수 카드 청구할인이 0원인 경우다. 무이자 수수료만 발생하면 여기에 포함한다. 미등록이어도 청구할인액이 양수면 카드 혜택군이다.</p>
+<p><strong>EC·ETV는 같은 채널·상품 중분류·요일·연도분기 안에서 등록 행사일과 미등록일을 비교한다.</strong> 상품별 진열·노출을 복원할 수 있는 범위와 주문 표본의 판매 단위를 맞췄다. 온라인 표본에서 카드 사용이 없다는 사실만으로 전 고객에게 카드 혜택이 없었다고 확정할 수 없다.</p>
+<p>이 조건들은 상품 자체의 수요, 판매 기회, 계절과 시간대가 서로 다른 콘텐츠가 섞이는 것을 줄인다. 등록 쿠폰·적립·사은품을 각각 평가할 때는 양쪽에 카드 사용을 허용한 미등록군을 기준으로 삼는다. 기획 전에 아는 조건은 X, 이번 안에서 바꾸는 혜택은 T다. 모델 1은 구성별 수량·공헌이익의 기대값을, 모델 2는 비교 가능한 실측 집단에서 증분을 추정한다. <a href="{{main}}#content-xy-control">콘텐츠별 정의와 표본</a></p></section>
+<section class="panel baseline" id="baseline"><h2>학습 전체평균 대비 피처 발굴 단계의 예측 성능</h2>
+<p>이 표는 트리 계열 비교에 사용한 기존 예측식의 성능이다. <a href="홈쇼핑_1단계_트리모델_비교.html">LightGBM·CatBoost 등 트리 계열 비교와 피처 추가 후 성능</a></p>{{baseline}}</section>
+<section class="panel" id="index"><h2>인자별 그래프 {{count}}개</h2>
+<p>방송의 Y는 회차 전수 총주문상품수량·공헌이익, 온라인의 Y는 중분류·일의 표본 순판매수량·공헌이익이다. TV 개발 표본은 2026년 5월 1일에 21일 추적을 마친 40·60분 방송 {{tv_count}}회다. 채널·길이 그래프에는 5분 재방송도 참고로 표시했다. 온라인은 5월 평가에 걸친 첫 행사가 4월 26일 시작해, 그 전에 실적을 확정할 수 있었던 4월 4일까지의 {{online_count}}행을 썼다. 카드 요율은 결제 표본, 경쟁 편성의 관측 범위는 전체 성숙 방송을 센다.</p>
+<p>TV 편성 이력은 방송 월초와 예측 기준일 중 이른 시점까지, 온라인 이력은 행사 시작일(미등록은 판매일) 직전까지로 고정했다. 판매·이익 이력에는 그때까지 추적이 끝난 실적만 썼다. 그래프는 실제로 관측한 구간 차이다. 묶음으로 검증한 피처의 성능은 해당 묶음 전체의 결과로 표시했다. 1단계가 보간한 미관측 요율의 예측값은 2단계 대조군·실험군의 실측 표본 수에 더하지 않는다.</p>
+<div class="index">{{index}}</div></section>
+{{studies}}
+<section class="panel" id="model-trials"><h2>피처 발굴 단계의 채택식과 후속 모델 비교</h2>{{models}}</section>
+</main><footer><div class="wrap"><a href="#index">인자 목록으로 돌아가기</a> · <a href="{{main}}#forecast-improvement">Phase 1 전체 모델 결과</a> · <a href="../../../docs/홈쇼핑_가설과_인자.md">도메인 가설 검증표</a></div></footer>
+</body></html>

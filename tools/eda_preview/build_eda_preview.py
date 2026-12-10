@@ -12,7 +12,7 @@ from src.promo_types import load_promos
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-RAW = ROOT / "data/raw"
+RAW = ROOT / "data/raw_convenience"
 PROCESSED = ROOT / "data/processed"
 EDA = PROCESSED / "causal_eda"
 

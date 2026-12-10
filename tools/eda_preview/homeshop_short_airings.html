@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>홈쇼핑 5분 방송 EDA</title>
+<style>
+  :root {font:15px/1.6 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#192f3d;background:#eff4f6;--accent:#166960;--rule:#d9e4e8}
+  * {box-sizing:border-box} body {margin:0} main {max-width:1260px;margin:auto;padding:32px clamp(12px,4vw,52px) 48px}
+  h1,h2,h3,p {margin:0} h1 {font-size:clamp(28px,4vw,46px);letter-spacing:-.05em;line-height:1.2;margin:5px 0 10px}
+  h2 {font-size:22px;letter-spacing:-.04em;margin-bottom:6px} h3 {font-size:16px;margin:15px 0 5px}
+  p+p {margin-top:9px} a {color:var(--accent)} code {font:13px Consolas,monospace;overflow-wrap:anywhere}
+  .intro {font-size:16px} .muted, .scope {color:#465f6b;font-size:13px}
+  nav {display:flex;flex-wrap:wrap;gap:6px 17px;margin:15px 0 22px;font-weight:650;font-size:14px}
+  .cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin-bottom:16px}
+  .cards div,section {background:white;border:1px solid var(--rule);border-radius:12px}
+  .cards div {padding:12px 14px} .cards div:first-child {background:#dcf0eb;border-color:#aaccbd}
+  .cards span {display:block;color:#355363;font-size:13px}.cards strong {font-size:23px;font-variant-numeric:tabular-nums}
+  section {padding:clamp(13px,2.5vw,24px);margin-bottom:14px;scroll-margin-top:14px;min-width:0}
+  ul {margin:7px 0 0;padding-left:21px} li + li {margin-top:6px}
+  .split {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}
+  figure {margin:13px 0} figcaption {font-weight:700;margin-bottom:6px}
+  .bar-row {display:grid;grid-template-columns:minmax(98px,1fr) minmax(75px,2.2fr) minmax(56px,auto);gap:7px;align-items:center;min-height:26px;font-size:13px}
+  .track {background:#e6eeee;border-radius:4px;height:10px;overflow:hidden}.track i {background:#26786f;height:100%;display:block;border-radius:4px}
+  .bar-row strong {text-align:right;font-variant-numeric:tabular-nums}
+  .table-wrap {overflow:auto;border:1px solid var(--rule);border-radius:6px;margin:9px 0 10px}
+  table {width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  th,td {padding:7px 9px;text-align:left;border-bottom:1px solid #e9eef0} thead th {background:#ecf3f5}
+  tbody tr:nth-child(even) {background:#f8fafb} tbody tr:last-child>* {border-bottom:none}
+  details {margin-top:12px} summary {cursor:pointer;font-weight:700;color:var(--accent)}
+  .item-tools {display:flex;gap:8px 16px;flex-wrap:wrap;align-items:end;margin-top:12px}
+  .item-tools label {display:grid;gap:2px;font-size:13px;font-weight:650}
+  input,select,button {font:inherit;color:inherit;background:white;border:1px solid #b9cad0;border-radius:6px;padding:5px 8px}
+  button {cursor:pointer} button:disabled {opacity:.45;cursor:default}
+  .pagination {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+  :focus-visible {outline:3px solid #409d9c;outline-offset:2px}
+  @media(max-width:720px) {.split {grid-template-columns:1fr;gap:0} main {padding-top:20px}}
+</style>
+</head>
+<body>
+<main>
+  <header><p class="scope">{{SCOPE}}</p><h1>등록 행사 없는 5분 방송</h1>
+    <p class="intro"><code>ELIGIBLE_PROMO_CODE IS NULL</code>이며 종료 시각과 시작 시각의 차가 정확히 5분인 홈쇼핑 편성을 분석했다.</p>
+  </header>
+  <nav aria-label="보고서 목차"><a href="#time">편성 시간대</a><a href="#category">상품 분류</a><a href="#history">이전 방송·장편 중복</a><a href="#performance">실적·공헌이익률</a><a href="#products">상품별 조회</a></nav>
+  <div class="cards" aria-label="핵심 지표">{{CARDS}}</div>
+  <section aria-labelledby="summary"><h2 id="summary">요약</h2><ul>{{OVERVIEW}}</ul></section>
+  <section id="time" aria-labelledby="time-heading">
+    <h2 id="time-heading">편성 시간대</h2><p class="muted">시간대는 실제 시작 시각(KST), 주요 시간대 여부는 편성 파일의 <code>MAIN_TMSL_YN</code> 기준이다.</p>
+    <div class="split">{{HOUR_CHART}}<div><h3>시작 시각별 채널 구성</h3>{{HOUR_TABLE}}</div></div>
+    <h3>채널별 생방송·주요 시간대</h3>{{CHANNEL_TABLE}}
+    <p>{{HOUR_CONTEXT}}</p>
+  </section>
+  <section id="category" aria-labelledby="category-heading">
+    <h2 id="category-heading">상품 분류</h2>
+    {{CATEGORY_CHART}}
+    <p class="muted">상품 분류는 <code>products.CATEGORY_NM</code>이다. 이 표의 장편 중복은 원본 전체 기간에 두 길이 모두에서 관측된 동일 상품코드 기준이다.</p>
+    {{CATEGORY_TABLE}}
+  </section>
+  <section id="history" aria-labelledby="history-heading">
+    <h2 id="history-heading">이전 방송·장편 중복</h2>
+    <p>직전 편성은 같은 채널에서 시작 시각이 바로 앞인 편성이다. 상품 중복은 <code>GOODS_CODE</code>가 같은 경우이고, 시간 중첩은 두 방송이 실제로 동시에 진행된 경우다. 한 방송이 끝나는 시각에 다음 방송이 시작하면 중첩에서 제외한다.</p>
+    {{OVERLAP_CHART}}{{OVERLAP_TABLE}}
+    <p class="muted">장편은 5분 초과 편성(원본에서 40분·60분)이다. 이전 장편은 5분 방송 시작 시각까지 종료한 편성이다. 해당 상품 수는 조건을 만족한 5분 편성이 한 번 이상 있는 고유 상품 수다. 이전 동일 상품 장편이 있는 회차에서 가장 최근 장편 종료 후 간격의 중앙값은 {{LAST_GAP}}이었다.</p>
+    <p>{{CONTROL_CONTEXT}}</p>
+  </section>
+  <section id="performance" aria-labelledby="performance-heading">
+    <h2 id="performance-heading">실적·공헌이익률</h2>
+    <p>{{PERFORMANCE_NOTE}}</p>
+    <div class="split">{{PERFORMANCE_CHART}}{{MARGIN_CHART}}</div>
+    <h3>방송 길이와 채널별 실적</h3>
+    <p class="muted">비교표에는 등록 행사 코드가 NULL인 회차를 사용했다. 주문과 이익률은 각 길이에서 관측한 값이며 상품 구성, 시작 시각, 편성 형식의 차이를 함께 반영한다.</p>
+    {{PERFORMANCE_TABLE}}
+    <h3>5분 편성 중 이전 장편 여부별 실적</h3>{{HISTORY_TABLE}}
+    <p class="muted">총주문 / 노출은 <code>ORDER_COUNT</code> 합계를 <code>VIEWER_CNT</code> 합계로 나눈 값이다. 순주문은 취소·반품을 뺀 주문 수다. 순주문액 대비 공헌이익률과 수수료매출 대비 공헌이익률은 각각 해당 금액 합계를 분모로 쓴다. 5분 이력 집단은 다른 채널 장편도 포함한다.</p>
+    <h3>5분 방송의 카드 청구할인 검증</h3>
+    <p>{{CARD_AUDIT_SUMMARY}}</p>
+    {{CARD_AUDIT_TABLE}}
+    <p class="muted"><code>ELIGIBLE_PROMO_CODE</code>는 등록 캠페인의 대상 여부를 나타낸다. 카드 청구할인은 결제 단계에서 실제 차감된 금액이다. 결제 파일은 주문 표본이며, 방송에서 고객에게 고지한 카드 제공 조건은 원본에 없다.</p>
+  </section>
+  <section id="products" aria-labelledby="products-heading">
+    <h2 id="products-heading">상품별 5분 편성과 장편 이력</h2>
+    <p class="muted">장편 수는 전체 기간·전 채널 기준이다. 이전 장편 있는 5분 편성은 각 편성의 시작 시각을 기준으로 계산했다.</p>
+    <div class="item-tools">
+      <label>상품코드·상품명 검색<input id="item-query" type="search" autocomplete="off"></label>
+      <label>장편 이력<select id="item-filter"><option value="all">전체 상품</option><option value="present">전체 기간 장편 있음</option><option value="absent">전체 기간 장편 없음</option></select></label>
+    </div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="상품별 편성·실적"><table>
+      <thead><tr><th>상품코드</th><th>상품명</th><th>분류</th><th>5분 편성</th><th>전체 장편</th><th>이전 장편 있는 5분 편성</th><th>이전 같은 채널 장편 있는 5분 편성</th><th>실적 회차</th><th>순주문</th></tr></thead>
+      <tbody id="item-rows"></tbody></table></div>
+    <div class="pagination"><button type="button" id="item-prev">이전</button><span id="item-count" role="status"></span><button type="button" id="item-next">다음</button></div>
+  </section>
+  <section aria-labelledby="source-heading">
+    <h2 id="source-heading">집계 기준</h2>
+    <p>방송 편성, 편성상품, 상품 분류, 방송 전체 실적의 원천 Parquet를 사용했다. <code>BD_PRGM_ID</code>로 편성상품과 실적을 연결하고, <code>GOODS_CODE</code>로 상품을 연결했다. 주문 수와 금액은 회차에 직접 귀속된 방송 전체 실적 기준이다.</p>
+  </section>
+</main>
+<script type="application/json" id="item-data">{{ITEMS}}</script>
+<script>
+  const $=id=>document.getElementById(id);
+  const items=JSON.parse($('item-data').textContent);
+  const rowsPerPage=16;
+  let page=0;
+  function renderItems() {
+    const query=$('item-query').value.trim().toLowerCase();
+    const type=$('item-filter').value;
+    const matched=items.filter(row=>(type==='all'||(type==='present' ? row[4]>0 : row[4]===0))
+      && (row[0]+' '+row[1]+' '+row[2]).toLowerCase().includes(query));
+    const first=page*rowsPerPage;
+    const body=$('item-rows');
+    body.replaceChildren();
+    for (const row of matched.slice(first,first+rowsPerPage)) {
+      const tr=body.insertRow();
+      row.forEach((value,index)=>{tr.insertCell().textContent=index===8&&row[7]===0 ? '—' : typeof value==='number' ? value.toLocaleString('ko-KR') : value;});
+    }
+    if (!matched.length) {const td=body.insertRow().insertCell();td.colSpan=9;td.textContent='일치하는 상품이 없습니다.';}
+    $('item-count').textContent=matched.length ? (first+1).toLocaleString()+'–'+Math.min(first+rowsPerPage,matched.length).toLocaleString()+' / '+matched.length.toLocaleString()+'종' : '0종';
+    $('item-prev').disabled=page===0;
+    $('item-next').disabled=first+rowsPerPage>=matched.length;
+  }
+  function resetItems() {page=0;renderItems();}
+  $('item-query').addEventListener('input',resetItems);
+  $('item-filter').addEventListener('change',resetItems);
+  $('item-prev').onclick=()=>{page--;renderItems();};
+  $('item-next').onclick=()=>{page++;renderItems();};
+  renderItems();
+</script>
+</body>
+</html>

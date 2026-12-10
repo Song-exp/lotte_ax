@@ -29,11 +29,15 @@
     .metric span { display:block; color:var(--muted); font-size:13px; }
     .metric strong { display:block; font-size:23px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
     .panels { display:grid; grid-template-columns:minmax(225px,.78fr) minmax(0,1.8fr); gap:14px; align-items:start; }
+    .panels.raw-panels { grid-template-columns:minmax(0,1fr); }
+    .raw-panels .data-table-card { grid-row:1; }
+    .raw-panels #schema-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:0 16px; }
     .card { overflow:hidden; } .card-head { padding:14px 16px 10px; } .card-head h2 { font-size:18px; } .card-head p,.help { font-size:13px; margin-top:4px; }
     .grain { margin:0 16px 9px; background:#ebf4f5; border-left:3px solid #569a9f; padding:8px 10px; border-radius:6px; }
     .grain dt { font-size:12px; color:var(--accent); font-weight:700; } .grain dd { font-weight:700; }
     #schema-list { list-style:none; padding:0 16px; margin:0; max-height:320px; overflow:auto; }
     #schema-list li { border-top:1px solid var(--line); padding:7px 0; } #schema-list li p { color:var(--muted); font-size:13px; }
+    #schema-list .schema-match {background:#e7f3f2;box-shadow:inset 3px 0 #267978;padding-inline:8px;scroll-margin:8px}
     .field { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:3px 8px; } .field code { color:var(--accent); font-weight:700; } .field small { color:var(--muted); }
     .schema-actions { padding:9px 16px 12px; } .quiet { color:var(--accent); background:none; border:0; font-weight:700; padding:2px 0; } .quiet:hover { text-decoration:underline; }
     .filters { padding:0 16px 12px; display:flex; flex-wrap:wrap; align-items:end; gap:8px; }
@@ -46,6 +50,8 @@
     th[aria-sort="ascending"] button::after { content:" ▲"; } th[aria-sort="descending"] button::after { content:" ▼"; }
     tbody tr:nth-child(even) { background:#f7fafb; } tbody tr:hover { background:#ecf5f5; } .num { text-align:right; }
     .empty { text-align:center; color:var(--muted); padding:21px; }
+    .source-links { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 12px; padding:0 16px 12px; font-size:13px; color:var(--muted); }
+    .source-links a { color:var(--accent); overflow-wrap:anywhere; }
     footer { padding:8px 16px; font-size:13px; } .notes { margin-top:14px; } .notes article { border-top:1px solid var(--line); padding:10px 16px; }
     .notes h3 { font-size:15px; } .notes p { color:var(--muted); font-size:13px; margin-top:3px; }
     .chart { margin-bottom:14px; } .bars { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:6px 18px; padding:0 16px 14px; }
@@ -62,12 +68,14 @@
   <div>
     <header class="top"><div>데이터 탐색 / <strong id="section"></strong></div><span>세븐일레븐 · 2025 POS 실습</span></header>
     <main>
-      <header class="heading"><code id="source"></code><h1 id="title" tabindex="-1"></h1><p id="summary"></p></header>
+      <header class="heading"><code id="source"></code><h1 id="title" tabindex="-1"></h1><p id="summary"></p><a class="quiet" href="#overview" id="network-link" hidden>관계도에서 보기</a></header>
       <section id="metrics" class="metrics" aria-label="핵심 지표"></section>
+      <!-- overview-figure -->
+      <!-- overview-columns -->
       <section class="card chart" id="chart" aria-labelledby="chart-title" hidden><div class="card-head"><h2 id="chart-title"></h2><p id="chart-note"></p></div><div id="bars" class="bars"></div></section>
       <div class="panels">
-        <section class="card" aria-labelledby="schema-title"><div class="card-head"><h2 id="schema-title">데이터 명세</h2><p id="schema-note"></p></div><dl class="grain"><dt>한 행의 단위</dt><dd id="grain"></dd></dl><ul id="schema-list"></ul><div class="schema-actions"><button type="button" id="schema-toggle" class="quiet" aria-controls="schema-list" aria-expanded="false">전체 컬럼 보기</button></div></section>
-        <section class="card" aria-labelledby="table-title"><div class="card-head"><h2 id="table-title"></h2><p id="table-note"></p></div><div class="filters" id="filters"></div><div class="scroll" tabindex="0" role="region" aria-label="데이터 미리보기"><table aria-labelledby="table-title"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><footer id="row-count" aria-live="polite"></footer></section>
+        <section class="card" aria-labelledby="schema-title"><div class="card-head"><h2 id="schema-title">데이터 명세</h2><p id="schema-note"></p><button type="button" id="schema-categories" class="quiet" aria-controls="schema-list" aria-pressed="false" hidden>범주형만 보기</button></div><dl class="grain"><dt>한 행의 단위</dt><dd id="grain"></dd></dl><ul id="schema-list"></ul><div class="schema-actions"><button type="button" id="schema-toggle" class="quiet" aria-controls="schema-list" aria-expanded="false">전체 컬럼 보기</button></div></section>
+        <section class="card data-table-card" aria-labelledby="table-title"><div class="card-head"><h2 id="table-title"></h2><p id="table-note"></p></div><div class="filters" id="filters"></div><div class="scroll" tabindex="0" role="region" aria-label="데이터 미리보기"><table aria-labelledby="table-title"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><footer id="row-count" aria-live="polite"></footer><div class="source-links" id="source-files" hidden></div></section>
       </div>
       <section class="card notes" aria-labelledby="note-title"><div class="card-head"><h2 id="note-title">EDA에서 볼 것</h2></div><div id="checks"></div></section>
     </main>
@@ -89,7 +97,10 @@
     '4_pre_all4':'4. 사전 4주 양수 판매', '5_pre_mean10':'5. 사전 주평균 10개 이상', '6_layer_window':'6. 층별 관측 창'
   };
   const labels = {dataset:'데이터',source:'파일',rows:'행 수',grain:'한 행의 단위',month:'월',days:'관측일',items:'품목 수',units:'순판매수량',revenue:'순매출 (원)',arm:'행사 유형',layer:'분석 층',method:'대조 구성',treated:'처치',controls:'대조',step:'적격 조건',onsets:'개시 사건',sample:'사전 표본',e:'상대 주차',n:'관측 수',mean_log:'평균 로그 판매량',max_abs_smd:'최대 |SMD|',control_ess_items:'대조 품목 ESS',treated_original:'제한 전 처치',stable_items:'안정판매 품목',lrdv:'대분류',blocks:'행사 블록 수',median_days:'기간 중앙값 (일)',pure28_blocks:'첫 28일 단일 유형',W:'무행사 기준 (일)'};
-  let current, expanded, order, query, selected;
+  let current, view, expanded, order, query, selected, pendingNetworkTable;
+  $('network-link').onclick = event => {
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) pendingNetworkTable = current.key;
+  };
   function node(tag, value, className) {
     const element = document.createElement(tag);
     if (value !== undefined) element.textContent = value;
@@ -112,20 +123,45 @@
     button.onclick = () => { if (location.hash !== `#${entry.key}`) location.hash = entry.key; };
     nav.get(entry.group).append(button);
   }
+  let categoriesOnly = false, linkedColumn;
   function renderSchema() {
-    const visible = expanded ? current.schema : current.schema.slice(0, 8);
+    const categoricalFields = current.schema.filter(([name]) => current.categories?.[name]);
+    const visible = categoriesOnly ? categoricalFields : expanded ? current.schema : current.schema.slice(0, 8);
+    const filter = $('schema-categories');
+    filter.hidden = !categoricalFields.length;
+    filter.textContent = categoriesOnly ? '범주형 필터 해제' : `범주형만 보기 (${categoricalFields.length})`;
+    filter.setAttribute('aria-pressed', String(categoriesOnly));
     $('schema-list').replaceChildren(...visible.map(([name,type,description]) => {
       const item = node('li'); const field = node('div', undefined, 'field');
+      if (name === linkedColumn) {
+        item.classList.add('schema-match');
+        item.tabIndex = -1;
+        item.setAttribute('aria-label', name);
+      }
       field.append(node('code', name), node('small', type)); item.append(field);
+      if (current.categories?.[name]) {
+        field.dataset.categoryTable = current.key;
+        field.dataset.categoryField = name;
+        const open = node('button', '범주값', 'category-open');
+        open.type = 'button';
+        open.setAttribute('aria-haspopup','dialog');
+        open.setAttribute('aria-label', name + '의 범주값과 의미 보기');
+        field.append(open);
+      }
       if (description) item.append(node('p', description));
       return item;
     }));
-    $('schema-toggle').hidden = current.schema.length <= 8;
+    $('schema-toggle').hidden = categoriesOnly || current.schema.length <= 8;
     $('schema-toggle').textContent = expanded ? '주요 컬럼만 보기' : `전체 컬럼 보기 (${current.schema.length})`;
     $('schema-toggle').setAttribute('aria-expanded', String(expanded));
   }
   $('schema-toggle').onclick = () => { expanded = !expanded; renderSchema(); };
+  $('schema-categories').onclick = () => { categoriesOnly = !categoriesOnly; renderSchema(); };
   function renderChart() {
+    if (current.preview || (current.key === 'overview' && $('hs-column-catalog'))) {
+      $('chart').hidden = true;
+      return;
+    }
     const chart = current.chart || (current.trend && ['month','revenue','월별 POS 순매출']);
     $('chart').hidden = !chart;
     if (!chart) return;
@@ -133,7 +169,7 @@
     const rows = current.trend || current.rows;
     const maximum = Math.max(1, ...rows.map(row => row[metric]));
     $('chart-title').textContent = title;
-    $('chart-note').textContent = metric === 'revenue' ? '품목×일 판매 집계 기준 · 억 원' : '표와 같은 집계 기준';
+    $('chart-note').textContent = current.chart_note || (metric === 'revenue' ? '품목×일 판매 집계 기준 · 억 원' : '표와 같은 집계 기준');
     $('bars').replaceChildren(...rows.map(row => {
       const item = node('div', undefined, 'bar');
       const track = node('div', undefined, 'bar-track'); track.setAttribute('aria-hidden','true');
@@ -143,12 +179,13 @@
     }));
   }
   function renderFilters() {
-    const search = node('label', '표에서 검색'); const input = node('input'); input.type = 'search'; input.placeholder = '예: 2+1, 2025-05';
+    const search = node('label', current.preview ? '원본 예시 행에서 검색' : '표에서 검색'); const input = node('input'); input.type = 'search'; input.placeholder = '예: 2+1, 2025-05';
     input.oninput = () => { query = input.value.trim().toLocaleLowerCase('ko'); renderTable(); }; search.append(input);
-    const fields = current.filters.map(column => {
+    input.placeholder = current.search_hint || input.placeholder;
+    const fields = view.filters.map(column => {
       const label = node('label', labels[column] || column); const select = node('select');
       const all = node('option', '전체'); all.value = ''; select.append(all);
-      const values = [...new Set(current.rows.map(row => row[column]))].sort((a,b) => collator.compare(display(a,column),display(b,column)));
+      const values = [...new Set(view.rows.map(row => row[column]))].sort((a,b) => collator.compare(display(a,column),display(b,column)));
       values.forEach((value,index) => { const option = node('option', display(value,column)); option.value = String(index); select.append(option); });
       select.onchange = () => { if (select.value === '') selected.delete(column); else selected.set(column,values[Number(select.value)]); renderTable(); };
       label.append(select); return label;
@@ -157,18 +194,23 @@
     reset.onclick = () => { query = ''; selected.clear(); order = null; input.value = ''; fields.forEach(field => { field.lastElementChild.value = ''; }); renderTable(); };
     $('filters').replaceChildren(search, ...fields, reset);
   }
+  function cellText(value, column) {
+    if (!current.preview) return display(value, column);
+    if (value == null) return '—';
+    return value === '' ? '""' : String(value);
+  }
   function renderTable() {
     const header = node('tr');
-    for (const column of current.columns) {
+    for (const column of view.columns) {
       const th = node('th'); th.scope = 'col';
-      const button = node('button', labels[column] || column); button.type = 'button'; button.title = column;
+      const button = node('button', current.preview ? column : labels[column] || column); button.type = 'button'; button.title = column;
       if (order?.column === column) th.setAttribute('aria-sort', order.direction === 1 ? 'ascending' : 'descending');
       button.onclick = () => { order = {column, direction:order?.column === column ? -order.direction : 1}; renderTable(); [...$('thead').querySelectorAll('button')].find(control => control.title === column)?.focus(); };
       th.append(button); header.append(th);
     }
     $('thead').replaceChildren(header);
-    const matching = current.rows.filter(row => [...selected].every(([key,value]) => row[key] === value)
-      && (!query || current.columns.some(key => `${row[key] ?? ''} ${display(row[key],key)}`.toLocaleLowerCase('ko').includes(query))));
+    const matching = view.rows.filter(row => [...selected].every(([key,value]) => row[key] === value)
+      && (!query || view.columns.some(key => `${row[key] ?? ''} ${cellText(row[key],key)}`.toLocaleLowerCase('ko').includes(query))));
     if (order) matching.sort((a,b) => {
       const x = a[order.column], y = b[order.column];
       if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
@@ -176,33 +218,77 @@
     });
     const rows = matching.map(row => {
       const tr = node('tr');
-      current.columns.forEach(key => tr.append(node('td', display(row[key],key), typeof row[key] === 'number' ? 'num' : undefined)));
+      if (current.primary_key) tr.dataset.annoAnchor = JSON.stringify(current.primary_key.map(key => row[key]));
+      view.columns.forEach(key => {
+        const td = node('td', cellText(row[key],key), typeof row[key] === 'number' ? 'num' : undefined);
+        if (key === current.navigation_column && byKey.has(row[key])) {
+          const link = node('a', row[key]); link.href = '#' + row[key]; td.replaceChildren(link);
+        }
+        tr.append(td);
+      });
       return tr;
     });
-    if (!rows.length) { const tr = node('tr'); const td = node('td', '조건에 맞는 행이 없습니다.', 'empty'); td.colSpan = current.columns.length; tr.append(td); rows.push(tr); }
+    if (!rows.length) { const tr = node('tr'); const td = node('td', '조건에 맞는 행이 없습니다.', 'empty'); td.colSpan = view.columns.length; tr.append(td); rows.push(tr); }
     $('tbody').replaceChildren(...rows);
-    $('row-count').textContent = `${number.format(matching.length)} / ${number.format(current.rows.length)}행 표시 · 이 표 기준`;
+    $('row-count').textContent = current.preview
+      ? `예시 ${integer.format(view.rows.length)}행 중 ${integer.format(matching.length)}행 표시 · 원본 전체 ${integer.format(current.row_count)}행`
+      : `${number.format(matching.length)} / ${number.format(view.rows.length)}행 표시 · 이 표 기준`;
+  }
+  function showTable() {
+    view = current.preview || current;
+    order = null; query = ''; selected = new Map();
+    $('table-title').textContent = view.table_title;
+    $('table-note').textContent = view.table_note || (current.group === '원천 데이터' ? '실제 데이터 집계 · 원본 거래행은 포함하지 않습니다.' : '저장된 EDA 집계 및 진단 결과');
+    const files = current.source_files || [];
+    $('source-files').hidden = files.length === 0;
+    $('source-files').replaceChildren(node('span','원본 파일'), ...files.map(file => {
+      const link = node('a',file.label); link.href = file.href; return link;
+    }));
+    renderFilters(); renderTable();
   }
   function show(announce = false) {
-    current = byKey.get(location.hash.slice(1)) || entries[0]; expanded = false; order = null; query = ''; selected = new Map();
+    categoriesOnly = false;
+    const [tableKey, columnKey] = location.hash.slice(1).split('/');
+    current = byKey.get(tableKey) || entries[0];
+    const columnIndex = current.schema.findIndex(([name]) => name === columnKey);
+    linkedColumn = columnIndex < 0 ? undefined : columnKey;
+    expanded = columnIndex >= 8; order = null; query = ''; selected = new Map();
+    for (const figure of document.querySelectorAll('[data-overview-figure]')) figure.hidden = current.key !== 'overview';
+    const panels = document.querySelector('main > .panels');
+    panels.hidden = current.key === 'overview' && Boolean($('hs-column-catalog'));
+    panels.classList.toggle('raw-panels', Boolean(current.preview));
+    $('network-link').hidden = !current.preview || !$('hs-column-catalog');
     for (const button of $('navigation').querySelectorAll('button')) {
       if (button.dataset.key === current.key) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
     }
     $('section').textContent = current.group; $('source').textContent = current.source; $('title').textContent = current.title;
-    $('summary').textContent = current.key === 'overview' ? '거래·행사·상품 자료에서 개시 사건과 대조군 진단까지 살펴봅니다.' : current.grain;
+    $('summary').textContent = current.summary || (current.key === 'overview' ? '거래·행사·상품 자료에서 개시 사건과 대조군 진단까지 살펴봅니다.' : current.grain);
     $('grain').textContent = current.grain;
     $('schema-note').textContent = current.schema_note || (current.schema.length ? '파일에 저장된 컬럼명과 타입' : '왼쪽에서 파일을 선택하면 컬럼을 볼 수 있습니다.');
-    $('table-title').textContent = current.table_title;
-    $('table-note').textContent = current.group === '원천 데이터' ? '실제 데이터 집계 · 원본 거래행은 포함하지 않습니다.' : '저장된 EDA 집계 및 진단 결과';
     $('metrics').replaceChildren(...[[current.key === 'overview' ? '탐색 항목' : '기준 파일 행 수',current.row_count],...current.metrics].map(([label,value]) => {
       const box = node('div', undefined, 'metric'); box.append(node('span',label),node('strong',display(value))); return box;
     }));
     $('checks').replaceChildren(...current.checks.map(([label,text]) => { const item = node('article'); item.append(node('h3',label),node('p',text)); return item; }));
-    renderSchema(); renderChart(); renderFilters(); renderTable();
+    $('checks').closest('section').hidden = current.checks.length === 0;
+    renderSchema(); renderChart();
+    if (!panels.hidden) showTable();
     if (announce) { window.scrollTo(0,0); $('title').focus({preventScroll:true}); }
+    if (pendingNetworkTable && current.key === 'overview') {
+      window.dispatchEvent(new CustomEvent('hs-focus-table',{detail:pendingNetworkTable}));
+      document.querySelector('[data-overview-figure]')?.scrollIntoView({block:'start'});
+    }
+    pendingNetworkTable = undefined;
+    if (linkedColumn) requestAnimationFrame(() => {
+      const field = $('schema-list').querySelector('.schema-match');
+      if (!field) return;
+      field.focus({preventScroll:true});
+      field.scrollIntoView({block:'center', inline:'nearest'});
+    });
   }
   window.addEventListener('hashchange', () => show(true));
   show();
 </script>
+<!-- explorer-annotations -->
+<!-- category-dictionary -->
 </body>
 </html>

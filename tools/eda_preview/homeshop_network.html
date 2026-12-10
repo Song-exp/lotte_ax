@@ -1,0 +1,210 @@
+<section class="card chart" id="hs-network" data-overview-figure hidden aria-labelledby="net-title">
+  <div class="card-head">
+    <h2 id="net-title">원천 테이블 연결 구조</h2>
+    <p>테이블을 선택하면 연결된 테이블과 조인 키가 표시됩니다.</p>
+  </div>
+  <div class="net-tools">
+    <div class="net-legend"><span><i></i>키 연결</span><span><i class="conditional"></i>조건 적용·집계 후 연결</span></div>
+    <button class="secondary" type="button" id="net-reset" disabled>선택 해제</button>
+    <button class="secondary" type="button" id="net-save">PNG 저장</button>
+    <span id="net-save-error" role="status"></span>
+  </div>
+  <div class="net-pan" tabindex="0" role="region" aria-label="전체 테이블 관계 그래프">
+    <svg id="net-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 642" role="group" aria-labelledby="net-svg-title">
+      <title id="net-svg-title">홈쇼핑 원천 테이블 연결 구조</title>
+    </svg>
+  </div>
+  <div id="net-detail" hidden>
+    <div class="net-selected"><h3 id="net-selected-name"></h3><a id="net-open">원본 행 보기</a></div>
+    <ul id="net-joins"></ul>
+  </div>
+</section>
+<style>
+  #hs-network .net-tools {padding:0 16px 12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  #hs-network .net-legend {display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;margin-right:auto;font-size:13px;color:#4a606a}
+  #hs-network .net-legend span {display:flex;gap:7px;align-items:center}
+  #hs-network .net-legend i {width:24px;border-top:2px solid #5d787f}
+  #hs-network .net-legend i.conditional {border-top-style:dashed}
+  #hs-network .net-pan {width:100%;overflow-x:auto;background:#fafcfb;border-top:1px solid #dce5eb}
+  #hs-network svg {width:100%;min-width:860px;display:block;height:auto}
+  #hs-network #net-detail {border-top:1px solid #dce5eb;padding:14px 16px}
+  #hs-network .net-selected {display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+  #hs-network h3 {font-size:16px}
+  #hs-network a {color:#135f64;font-weight:650}
+  #hs-network ul {padding:0;list-style:none;margin:8px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:5px 18px}
+  #hs-network li {padding:5px 0;border-top:1px solid #e6eded;overflow-wrap:anywhere;font-size:13px}
+  #hs-network li code {display:block;margin-top:2px;color:#38515a;font-size:12px;white-space:normal}
+  #hs-network .secondary:disabled {opacity:.46;cursor:default}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const root = document.getElementById('hs-network');
+  const svg = root.querySelector('#net-map');
+  const entries = new Map(JSON.parse(document.getElementById('data').textContent).map(e => [e.key, e]));
+  const orderLine = 'ORD_NO + ORD_GOODS_SEQ + ORD_GOODS_DTL_SEQ + ORD_GOODS_DELY_SEQ';
+  const campaignType = 'PROMO_CODE + PROMO_TYPE_CODE';
+  const eligible = 'PROMO_CODE → ELIGIBLE_PROMO_CODE';
+  const theme = {
+    tv: ['#126660','#e2f2ef'], commerce: ['#264f87','#e6effa'],
+    campaign: ['#714a7d','#f2eaf4'], product: ['#6e5a35','#f7f1e4']
+  };
+  // Centers are arranged around three hubs; each physical table occurs once.
+  const placement = {
+    supplier_settlement_totals:[125,50,225,'product'],supplier_settlements_by_product:[405,50,252,'product'],
+    products:[400,166,145,'product'],broadcast_products:[157,149,179,'tv'],
+    broadcast_contracts:[112,260,190,'tv'],broadcasts:[303,330,167,'tv'],broadcast_results:[113,421,178,'tv'],
+    customers:[641,50,140,'commerce'],orders:[639,189,174,'commerce'],order_payments:[860,58,174,'commerce'],
+    order_gifts:[1083,130,162,'commerce'],order_promotions:[930,233,175,'commerce'],online_daily_traffic:[809,330,184,'commerce'],
+    gifts:[1171,316,137,'campaign'],promotion_gifts:[1107,465,178,'campaign'],promotion_benefits:[839,465,183,'campaign'],
+    promotion_types:[908,595,172,'campaign'],promotions:[589,432,170,'campaign'],promotion_targets:[306,507,176,'campaign'],
+    promotion_channels:[532,581,186,'campaign']
+  };
+  // Rows map the two tables to their join condition. Secondary references appear
+  // upon selection so the initial diagram can be read from the principal paths.
+  const edges = [
+    ['broadcast_contracts','broadcasts','BD_CONT_NO'],
+    ['broadcasts','broadcast_results','BD_PRGM_ID'],
+    ['broadcasts','broadcast_products','BD_PRGM_ID'],
+    ['products','broadcast_products','GOODS_CODE'],
+    ['products','supplier_settlements_by_product','GOODS_CODE + ENTP_CODE → GOODS_CODE + CLCO_CODE'],
+    ['supplier_settlements_by_product','supplier_settlement_totals','상품 정산을 월말·협력사·하위벤더·매입·과세·소싱매체별 합계로 맞춤',true],
+    ['customers','orders','CUST_NO'],
+    ['products','orders','GOODS_CODE'],
+    ['orders','order_payments','ORD_NO'],
+    ['orders','order_promotions',orderLine],
+    ['orders','order_gifts',orderLine],
+    ['broadcasts','orders','LIVE·ONETV의 BD_PRGM_ID / ETV의 SOURCE_BD_PRGM_ID는 참조 방송',true],
+    ['promotions','broadcasts',eligible],
+    ['promotions','orders',eligible],
+    ['orders','online_daily_traffic','EC·ETV 주문일·CHANNEL·상품 MGROUP → DATE·CHANNEL·MGROUP',true],
+    ['promotions','online_daily_traffic',eligible],
+    ['promotions','promotion_targets','PROMO_CODE'],
+    ['promotions','promotion_channels','PROMO_CODE'],
+    ['promotions','promotion_benefits','PROMO_CODE'],
+    ['promotion_types','promotion_benefits','PROMO_TYPE_CODE'],
+    ['promotion_benefits','order_promotions',campaignType+' · 할인 쿠폰은 COUPON_NO로도 조회',false,[[947,395]]],
+    ['promotion_benefits','promotion_gifts',campaignType],
+    ['gifts','promotion_gifts','PROL_GIFT_CODE → GIFT_CODE'],
+    ['gifts','order_gifts','PROL_GIFT_CODE → GIFT_CODE'],
+    ['products','promotion_targets','SK는 GOODS_CODE, MG는 MGROUP → TRG_CODE_VAL',true,[[454,298],[444,424]]],
+    ['broadcasts','promotion_targets','BD_PRGM_ID → BD_PRGM_ID 또는 OTV_PRGM_ID',true,[],true],
+    ['customers','order_payments','CUST_NO',false,[],true],
+    ['customers','order_promotions','CUST_NO',false,[[777,127]],true],
+    ['products','order_gifts','GOODS_CODE',false,[[536,111],[754,104],[977,102]],true],
+    ['promotions','order_promotions','PROMO_CODE',false,[[751,398],[924,365],[944,292]],true],
+    ['promotions','promotion_gifts','PROMO_CODE',false,[[712,536],[988,542]],true],
+    ['promotion_types','order_promotions','PROMO_TYPE_CODE',false,[[998,542],[988,338]],true],
+    ['promotion_types','promotion_gifts','PROMO_TYPE_CODE',false,[],true]
+  ];
+  const hubs = new Set(['orders','promotions','broadcasts']);
+  const nodes = new Map(), paths = [];
+  const svgNS = 'http://www.w3.org/2000/svg';
+  function add(parent, tag, attrs, text) {
+    const el = document.createElementNS(svgNS,tag);
+    for (const [name,value] of Object.entries(attrs)) el.setAttribute(name,value);
+    if (text !== undefined) el.textContent = text;
+    parent.append(el);
+    return el;
+  }
+  // Draw smooth bends between the centers. Opaque node backgrounds cover line ends.
+  function pathThrough(points) {
+    let d='M '+points[0].join(' ');
+    for(let i=1;i<points.length-1;i++){
+      const [x,y]=points[i], previous=points[i-1], next=points[i+1];
+      d+=' L '+[(3*x+previous[0])/4,(3*y+previous[1])/4].join(' ');
+      d+=' Q '+[x,y].join(' ')+' '+[(3*x+next[0])/4,(3*y+next[1])/4].join(' ');
+    }
+    return d+' L '+points[points.length-1].join(' ');
+  }
+  svg.setAttribute('font-family','Malgun Gothic, Apple SD Gothic Neo, sans-serif');
+  add(svg,'rect',{width:1280,height:642,fill:'#fafcfb'});
+  const lineLayer=add(svg,'g',{'aria-hidden':'true',fill:'none','stroke-linecap':'round'});
+  for(const [a,b,key,conditional,via=[],secondary=false] of edges){
+    const points=[placement[a].slice(0,2),...via,placement[b].slice(0,2)];
+    const path=add(lineLayer,'path',{d:pathThrough(points),stroke:'#8ca0a7','stroke-width':1.6,
+      ...(conditional?{'stroke-dasharray':'6 5'}:{}),display:secondary?'none':'inline'});
+    add(path,'title',{},entries.get(a).title+' ↔ '+entries.get(b).title+' · '+key);
+    paths.push(path);
+  }
+  for(const [name,[x,y,w,group]] of Object.entries(placement)){
+    const hub=hubs.has(name), height=hub?74:53, [ink,wash]=theme[group];
+    const node=add(svg,'g',{'data-table':name,role:'button',tabindex:0,cursor:'pointer','aria-pressed':'false','aria-label':entries.get(name).title+' 연결 보기',transform:'translate('+x+' '+y+')'});
+    add(node,'title',{},entries.get(name).title+' · '+name);
+    const outline=hub?add(node,'ellipse',{rx:w/2,ry:height/2}):
+      add(node,'rect',{x:-w/2,y:-height/2,width:w,height,rx:17});
+    outline.setAttribute('fill',hub?ink:wash);outline.setAttribute('stroke',ink);outline.setAttribute('stroke-width',hub?2:1);
+    add(node,'text',{'text-anchor':'middle',y:-2,'font-size':hub?21:17,'font-weight':700,fill:hub?'white':ink},entries.get(name).title);
+    add(node,'text',{'text-anchor':'middle',y:17,'font-family':'Consolas,monospace','font-size':13,fill:hub?'white':'#3c5059'},name);
+    node.addEventListener('click',()=>choose(active===name?null:name));
+    node.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();node.dispatchEvent(new Event('click'));}
+    });
+    nodes.set(name,{node,outline});
+  }
+  let active=null;
+  function choose(name){
+    active=name;
+    const connected=new Set([name]);
+    const list=root.querySelector('#net-joins');list.replaceChildren();
+    edges.forEach(([a,b,key,, ,secondary=false],index)=>{
+      const relevant=a===name||b===name;
+      const path=paths[index];
+      path.setAttribute('display',secondary&&!relevant?'none':'inline');
+      path.setAttribute('stroke',relevant?theme[placement[name][3]][0]:'#8ca0a7');
+      path.setAttribute('opacity',name && !relevant ? .17 : 1);
+      path.setAttribute('stroke-width',relevant?2.8:1.6);
+      if(relevant){
+        const other=a===name?b:a;connected.add(other);
+        const li=document.createElement('li'), strong=document.createElement('strong'), code=document.createElement('code');
+        strong.textContent=entries.get(other).title;code.textContent=key;
+        li.append(strong,code);list.append(li);
+      }
+    });
+    for(const [k,{node,outline}] of nodes){
+      node.setAttribute('opacity',name && !connected.has(k) ? .38 : 1);
+      node.setAttribute('aria-pressed',String(k===name));
+      outline.setAttribute('stroke-width',k===name?3:hubs.has(k)?2:1);
+    }
+    root.querySelector('#net-detail').hidden=!name;
+    root.querySelector('#net-reset').disabled=!name;
+    if(name){
+      root.querySelector('#net-selected-name').textContent=entries.get(name).title+'의 연결';
+      root.querySelector('#net-open').href='#'+name;
+    }
+  }
+  root.querySelector('#net-reset').onclick=()=>choose(null);
+  window.addEventListener('hs-focus-table', event=>{
+    if(nodes.has(event.detail)) choose(event.detail);
+  });
+  const saveButton=root.querySelector('#net-save');
+  saveButton.onclick=async ()=>{
+    saveButton.disabled=true;
+    const status=root.querySelector('#net-save-error');
+    status.textContent='';
+    try {
+      const filename='홈쇼핑_테이블_연결도'+(active?'_'+active:'')+'.png';
+      const canvas=document.createElement('canvas');
+      canvas.width=svg.viewBox.baseVal.width*2;
+      canvas.height=svg.viewBox.baseVal.height*2;
+      const copy=svg.cloneNode(true);
+      copy.setAttribute('width',canvas.width);
+      copy.setAttribute('height',canvas.height);
+      const img=new Image();
+      img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(copy));
+      await img.decode();
+      canvas.getContext('2d').drawImage(img,0,0);
+      const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      const url=URL.createObjectURL(png);
+      const link=document.createElement('a');
+      link.href=url;
+      link.download=filename;
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    } catch {
+      status.textContent='PNG를 만들 수 없습니다. 다시 시도해 주세요.';
+    } finally {
+      saveButton.disabled=false;
+    }
+  };
+});
+</script>

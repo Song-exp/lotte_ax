@@ -37,7 +37,7 @@ def load_cached_context(root):
     for r in blocks.iter_rows(named=True):
         a, b = max(0, (r["start"] - START).days), min(nday, (r["end"] - START).days + 1)
         promo[lookup[r["item"]], a:b] = True
-    a7 = pl.read_csv(root / "data/raw/A7_NP_ITEM_INFO.csv", infer_schema_length=0).select(
+    a7 = pl.read_csv(root / "data/raw_convenience/A7_NP_ITEM_INFO.csv", infer_schema_length=0).select(
         item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6), ST_YMD=pl.col("ST_YMD"),
         price=pl.col("ST_SLEM_AMT").str.replace_all(",", "").cast(pl.Float64, strict=False))
     ctx = dict(root=root, out=out, master=master, activity=activity, blocks=blocks, codes=codes, lookup=lookup,

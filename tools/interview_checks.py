@@ -100,7 +100,7 @@ def build_return_panel():
     paths = [OUT / f"returns_q{q}.parquet" for q in range(1, 5)]
     if all(p.exists() for p in paths):      # ponytail: no input stamp; delete the folder after the POS file changes
         return paths
-    path, = (ROOT / "data/raw").glob("pos_data*.parquet")
+    path, = (ROOT / "data/raw_convenience").glob("pos_data*.parquet")
     src = pl.scan_parquet(path).select(
         day=pl.col("영업일자"), item=pl.col("상품코드").str.strip_chars().str.zfill(6),
         receipt=pl.col("거래_고유키"), units=pl.col("매출수량").cast(pl.Float64), revenue=pl.col("매출금액").cast(pl.Float64))

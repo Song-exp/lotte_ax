@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
+<title id="title">롯데홈쇼핑 프로모션 에이전트 구성도</title>
+<desc id="desc">Python 대시보드 서버와 TV 예측 모델, SQLite 데이터베이스, 외부 LLM이 주고받는 요청과 응답. 예측 모델과 DB는 네이버 클라우드 서버 내부에 있고 외부 LLM은 선택적으로 연결한다.</desc>
+<rect x="0" y="0" width="1920" height="1080" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+<rect x="64" y="46" width="30" height="4" rx="2" fill="#B7173B" stroke="none" stroke-width="1"/>
+<text x="108" y="56" fill="#B7173B" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="690" font-size="23">롯데홈쇼핑  /  프로모션 시뮬레이터</text>
+<text x="61" y="143" fill="#182E3D" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="750" font-size="63">프로모션 에이전트 구성도</text>
+<polyline points="64,175 1856,175" fill="none" stroke="#CED9DC" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="1317,103 1358.0,103.0" fill="none" stroke="#526673" stroke-width="2.8" stroke-linejoin="round"/>
+<polygon points="1371,103 1358.0,109.0 1358.0,97.0" fill="#526673"/>
+<text x="1383" y="111" fill="#526673" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="550" font-size="21">내부 호출</text>
+<polyline points="1535,103 1576.0,103.0" fill="none" stroke="#705386" stroke-width="2.8" stroke-linejoin="round" stroke-dasharray="9 7"/>
+<polygon points="1589,103 1576.0,109.0 1576.0,97.0" fill="#705386"/>
+<text x="1600" y="111" fill="#705386" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="550" font-size="21">외부 API · 선택 연결</text>
+<rect x="694" y="202" width="1162" height="722" rx="23" fill="#F6F9FA" stroke="#C9D7DB" stroke-width="1.8"/>
+<text x="720" y="244" fill="#193543" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="720" font-size="23">네이버 클라우드</text>
+<text x="891" y="244" fill="#526673" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="460" font-size="21">시연 서버 · Docker Compose</text>
+<rect x="64" y="407" width="335" height="297" rx="16" fill="#F9F6FC" stroke="#B3A1C1" stroke-width="1.8"/>
+<rect x="720" y="370" width="380" height="381" rx="18" fill="#193543" stroke="none" stroke-width="1"/>
+<rect x="1464" y="270" width="362" height="273" rx="16" fill="#FFF6F7" stroke="#E6A7B5" stroke-width="1.8"/>
+<rect x="1464" y="604" width="362" height="273" rx="16" fill="#F1F9F7" stroke="#98C6BF" stroke-width="1.8"/>
+<polyline points="1100,448 1138,448 1138,352 1450.0,352.0" fill="none" stroke="#B7173B" stroke-width="2.8" stroke-linejoin="round"/>
+<polygon points="1463,352 1450.0,358.0 1450.0,346.0" fill="#B7173B"/>
+<polyline points="1464,460 1180,460 1180,512 1114.0,512.0" fill="none" stroke="#B7173B" stroke-width="2.8" stroke-linejoin="round"/>
+<polygon points="1101,512 1114.0,506.0 1114.0,518.0" fill="#B7173B"/>
+<polyline points="1100,631 1180,631 1180,694 1450.0,694.0" fill="none" stroke="#096962" stroke-width="2.8" stroke-linejoin="round"/>
+<polygon points="1463,694 1450.0,700.0 1450.0,688.0" fill="#096962"/>
+<polyline points="1464,812 1138,812 1138,697 1114.0,697.0" fill="none" stroke="#096962" stroke-width="2.8" stroke-linejoin="round"/>
+<polygon points="1101,697 1114.0,691.0 1114.0,703.0" fill="#096962"/>
+<polyline points="720,510 413.0,510.0" fill="none" stroke="#705386" stroke-width="2.8" stroke-linejoin="round" stroke-dasharray="9 7"/>
+<polygon points="400,510 413.0,504.0 413.0,516.0" fill="#705386"/>
+<polyline points="399,636 706.0,636.0" fill="none" stroke="#705386" stroke-width="2.8" stroke-linejoin="round" stroke-dasharray="9 7"/>
+<polygon points="719,636 706.0,642.0 706.0,630.0" fill="#705386"/>
+<text x="559" y="463" fill="#705386" text-anchor="middle" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="600" font-size="22">질문 · 화면 설정</text>
+<text x="559" y="492" fill="#705386" text-anchor="middle" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="520" font-size="21">대화 이력 · 기획안 후보 목록</text>
+<text x="559" y="589" fill="#705386" text-anchor="middle" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="600" font-size="22">요청 유형 · 설명할 항목</text>
+<text x="559" y="618" fill="#705386" text-anchor="middle" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="520" font-size="21">후보 방송 ID</text>
+<text x="1300" y="334" fill="#B7173B" text-anchor="middle" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="620" font-size="23">방송 ID · 혜택 조건</text>
+<text x="1315" y="411" fill="#B7173B" text-anchor="middle" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="610" font-size="21">적용안·미적용안 각각의</text>
+<text x="1315" y="442" fill="#B7173B" text-anchor="middle" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="510" font-size="20">예상 수량·공헌이익과 증분</text>
+<text x="1320" y="648" fill="#096962" text-anchor="middle" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="600" font-size="22">방송·시나리오 조건으로</text>
+<text x="1320" y="677" fill="#096962" text-anchor="middle" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="650" font-size="19">SQL 조회</text>
+<text x="1303" y="766" fill="#096962" text-anchor="middle" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="600" font-size="21">기획안 · 집행 및 대조 실적</text>
+<text x="1303" y="795" fill="#096962" text-anchor="middle" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="510" font-size="20">타사 프로모션 사례</text>
+<polyline points="94,439 115,439 115,454 104,454 98,460 98,454 94,454 94,439" fill="none" stroke="#705386" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="100" cy="446" r="1.2" fill="#705386"/>
+<circle cx="104" cy="446" r="1.2" fill="#705386"/>
+<circle cx="108" cy="446" r="1.2" fill="#705386"/>
+<text x="128" y="458" fill="#705386" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="660" font-size="19">외부 서비스 · 선택 연결</text>
+<text x="90" y="527" fill="#182E3D" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="740" font-size="49">LLM</text>
+<text x="92" y="570" fill="#526673" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="510" font-size="22">Pydantic AI Gateway 경유</text>
+<polyline points="92,595 371,595" fill="none" stroke="#D9CEDF" stroke-width="1.4" stroke-linejoin="round"/>
+<text x="92" y="639" fill="#182E3D" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="550" font-size="22">질문 의도와 설명 주제 분류</text>
+<text x="92" y="674" fill="#182E3D" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="550" font-size="22">기획안 후보 선택</text>
+<rect x="750" y="406" width="24" height="9" rx="2" fill="none" stroke="#B9D1DD" stroke-width="1.6"/>
+<circle cx="755" cy="410.5" r="1.4" fill="#B9D1DD"/>
+<rect x="750" y="419" width="24" height="9" rx="2" fill="none" stroke="#B9D1DD" stroke-width="1.6"/>
+<circle cx="755" cy="423.5" r="1.4" fill="#B9D1DD"/>
+<text x="789" y="426" fill="#D3E2E8" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="640" font-size="21">Python API</text>
+<text x="748" y="499" fill="#FFFFFF" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="730" font-size="45">대시보드 서버</text>
+<text x="750" y="547" fill="#FFFFFF" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="600" font-size="25">요청 검증 · 기능 선택</text>
+<polyline points="750,575 1070,575" fill="none" stroke="#53717F" stroke-width="1.4" stroke-linejoin="round"/>
+<text x="750" y="619" fill="#E0EBEF" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="470" font-size="22">예측값과 실측 자료를 조합해</text>
+<text x="750" y="655" fill="#E0EBEF" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="470" font-size="22">화면 수치와 채팅 답변을 생성</text>
+<text x="750" y="713" fill="#BBD1DB" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="530" font-size="20">MD 화면 → Vercel → 서버 API</text>
+<polyline points="1506,298 1506,305" fill="none" stroke="#B7173B" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1497,317 1497,306 1515,306 1515,317" fill="none" stroke="#B7173B" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="1506" cy="298" r="3.2" fill="#B7173B"/>
+<circle cx="1497" cy="317" r="3.2" fill="#B7173B"/>
+<circle cx="1515" cy="317" r="3.2" fill="#B7173B"/>
+<text x="1531" y="316" fill="#B7173B" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="650" font-size="19">서버 내부 · 함수 호출</text>
+<text x="1492" y="382" fill="#182E3D" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="740" font-size="40">TV 예측 모델</text>
+<text x="1494" y="425" fill="#526673" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="540" font-size="21">히스토그램 그래디언트 부스팅</text>
+<polyline points="1494,446 1796,446" fill="none" stroke="#EAC7CF" stroke-width="1.4" stroke-linejoin="round"/>
+<text x="1494" y="485" fill="#182E3D" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="520" font-size="21">같은 방송에서 혜택 조건만 바꿔</text>
+<text x="1494" y="518" fill="#182E3D" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="520" font-size="21">주문수량과 공헌이익을 예측</text>
+<polyline points="1495,635 1495,649" fill="none" stroke="#096962" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1515,635 1515,649" fill="none" stroke="#096962" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1515.0,635.0 1514.8078528040323,635.6437980626532 1514.238795325113,636.2628553268048 1513.3146961230254,636.8333817689647 1512.0710678118655,637.3334523779156 1510.555702330196,637.7438497205984 1508.826834323651,638.0488024572873 1506.9509032201613,638.2365914253306 1505.0,638.3 1503.0490967798387,638.2365914253306 1501.173165676349,638.0488024572873 1499.444297669804,637.7438497205984 1497.9289321881345,637.3334523779156 1496.6853038769746,636.8333817689647 1495.761204674887,636.2628553268048 1495.1921471959677,635.6437980626532 1495.0,635.0" fill="none" stroke="#096962" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1515.0,642.0 1514.8078528040323,642.6437980626532 1514.238795325113,643.2628553268048 1513.3146961230254,643.8333817689647 1512.0710678118655,644.3334523779156 1510.555702330196,644.7438497205984 1508.826834323651,645.0488024572873 1506.9509032201613,645.2365914253306 1505.0,645.3 1503.0490967798387,645.2365914253306 1501.173165676349,645.0488024572873 1499.444297669804,644.7438497205984 1497.9289321881345,644.3334523779156 1496.6853038769746,643.8333817689647 1495.761204674887,643.2628553268048 1495.1921471959677,642.6437980626532 1495.0,642.0" fill="none" stroke="#096962" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1515.0,649.0 1514.8078528040323,649.6437980626532 1514.238795325113,650.2628553268048 1513.3146961230254,650.8333817689647 1512.0710678118655,651.3334523779156 1510.555702330196,651.7438497205984 1508.826834323651,652.0488024572873 1506.9509032201613,652.2365914253306 1505.0,652.3 1503.0490967798387,652.2365914253306 1501.173165676349,652.0488024572873 1499.444297669804,651.7438497205984 1497.9289321881345,651.3334523779156 1496.6853038769746,650.8333817689647 1495.761204674887,650.2628553268048 1495.1921471959677,649.6437980626532 1495.0,649.0" fill="none" stroke="#096962" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="1495.0,635.0 1495.1921471959677,634.3562019373468 1495.761204674887,633.7371446731952 1496.6853038769746,633.1666182310353 1497.9289321881345,632.6665476220844 1499.444297669804,632.2561502794016 1501.173165676349,631.9511975427127 1503.0490967798387,631.7634085746694 1505.0,631.7 1506.9509032201613,631.7634085746694 1508.826834323651,631.9511975427127 1510.555702330196,632.2561502794016 1512.0710678118655,632.6665476220844 1513.3146961230254,633.1666182310353 1514.238795325113,633.7371446731952 1514.8078528040323,634.3562019373468 1515.0,635.0" fill="none" stroke="#096962" stroke-width="2" stroke-linejoin="round"/>
+<text x="1531" y="652" fill="#096962" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="650" font-size="19">서버 내부 · 읽기 전용</text>
+<text x="1492" y="715" fill="#182E3D" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="730" font-size="40">SQLite DB</text>
+<text x="1494" y="758" fill="#526673" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="510" font-size="22">demo_pairs.sqlite</text>
+<polyline points="1494,781 1796,781" fill="none" stroke="#B8D8D2" stroke-width="1.4" stroke-linejoin="round"/>
+<text x="1494" y="821" fill="#182E3D" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="550" font-size="21">기획 방송 10건 · 대조 방송 10건</text>
+<text x="1494" y="854" fill="#182E3D" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="550" font-size="21">타사 공개 편성 296건</text>
+<polyline points="64,958 1856,958" fill="none" stroke="#CED9DC" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="64" y="1014" fill="#705386" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="700" font-size="22">LLM 연결 설정</text>
+<text x="245" y="1014" fill="#182E3D" text-anchor="start" font-family="Noto Sans KR, Malgun Gothic, sans-serif" font-weight="490" font-size="22">게이트웨이가 연결되지 않은 시연 환경에서는 서버가 규칙으로 자유 질문을 분류합니다.</text>
+</svg>

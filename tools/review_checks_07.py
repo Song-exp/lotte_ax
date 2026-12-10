@@ -157,7 +157,7 @@ def main():
     paths, _ = build_pos_panel(ROOT)
     config = json.loads((ROOT / "config/promo_control_categories.json").read_text(encoding="utf-8"))
     items, promo, design, _ = build_design(ROOT, paths, config)
-    names = dict(pl.read_csv(ROOT / "data/raw/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
+    names = dict(pl.read_csv(ROOT / "data/raw_convenience/B4_ITEM_DV_INFO.csv", infer_schema_length=0)
                  .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6), name=pl.col("ITEM_NM"))
                  .group_by("item").agg(pl.col("name").drop_nulls().sort().first()).iter_rows())
     matches, _ = design.matches(arm_set=PROXY_ARMS, **RULE)

@@ -31,3 +31,13 @@ Thumbs.db
 
 # Agent conversation record (questions and answers)
 agent/chat_log.sqlite*
+
+# 공개 정리: 로컬 도구·발표 원본·데이터 산출물
+.claude/
+docs/발표자료/*.pptx
+docs/발표자료/*.pdf
+docs/발표자료/*.html
+homeshop_runtime/artifacts/
+dashboard/md-promo-site/dist/*-data.js
+~$*
+skills-lock.json

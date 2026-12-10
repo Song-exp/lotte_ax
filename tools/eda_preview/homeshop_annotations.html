@@ -1,0 +1,244 @@
+<div id="reader-tools" role="toolbar" aria-label="읽기 표시">
+  <button type="button" id="reader-highlight" title="선택한 글에 형광펜 표시"><span aria-hidden="true">▰</span> 형광펜</button>
+  <button type="button" id="reader-note" title="선택한 글이나 현재 페이지에 메모">메모 쓰기</button>
+  <button type="button" id="reader-list">내 표시 <b id="reader-count">0</b></button>
+</div>
+<div id="reader-status" role="status" aria-live="polite"></div>
+<dialog id="reader-dialog" aria-labelledby="reader-heading">
+  <header><h2 id="reader-heading"></h2><form method="dialog"><button type="submit">닫기</button></form></header>
+  <div id="reader-content"></div>
+  <p class="reader-local">이 브라우저에 저장됩니다.</p>
+</dialog>
+<style>
+  ::highlight(homeshop-marker) {background:#ffe472;color:#21251e}
+  body {padding-bottom:60px}
+  #reader-tools {position:fixed;z-index:8;right:18px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:3px;padding:4px;border:1px solid #c4d4d9;border-radius:11px;background:#fff;box-shadow:0 2px 14px #1626382b}
+  #reader-tools button,#reader-dialog button {border:1px solid transparent;border-radius:7px;background:#edf3f4;color:#194650;padding:6px 10px;font:inherit;cursor:pointer}
+  #reader-tools button {background:white;font-size:14px}#reader-tools button:hover,#reader-dialog button:hover {background:#e2eeee}
+  #reader-tools button span {color:#705b16;background:#ffe472;padding:0 3px;border-radius:3px}
+  #reader-count {font-size:12px;color:#315e64}
+  #reader-status:not(:empty) {position:fixed;right:18px;bottom:70px;z-index:9;max-width:min(360px,90vw);background:#1e3643;color:white;padding:8px 12px;border-radius:7px;font-size:14px}
+  #reader-dialog {width:min(510px,94vw);max-height:82vh;overflow:auto;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:18px}
+  #reader-dialog::backdrop {background:#14293666}#reader-dialog header {display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #reader-dialog h2 {font-size:19px}#reader-dialog form {margin:0}#reader-dialog button {font-size:14px}
+  #reader-dialog blockquote {padding:6px 10px;background:#fff7cd;border-left:3px solid #dbb13b;margin:8px 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:9em;overflow:auto}
+  #reader-dialog label {display:block;margin-top:10px}#reader-dialog textarea {width:100%;min-height:92px;margin-top:4px;padding:8px;resize:vertical;border:1px solid #b7cbd0;border-radius:6px;font:inherit}
+  #reader-dialog article {border-top:1px solid var(--line);padding:10px 0}
+  #reader-dialog .reader-actions {display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  #reader-dialog .reader-memo {white-space:pre-wrap;overflow-wrap:anywhere}
+  #reader-dialog .reader-local {margin-top:12px;color:var(--muted);font-size:12px}
+  #reader-dialog .reader-primary {background:#1a6268;color:white}
+  @media(max-width:620px){#reader-tools {right:8px}#reader-dialog {padding:14px}}
+  @media print {#reader-tools,#reader-status,#reader-dialog {display:none!important}}
+</style>
+<script>
+(() => {
+  const main = document.querySelector('main');
+  const readingAreas = [main, ...document.querySelectorAll('[data-reader-content]')];
+  const dialog = document.getElementById('reader-dialog');
+  const content = document.getElementById('reader-content');
+  const status = document.getElementById('reader-status');
+  const storagePrefix = 'homeshop-reader-v1:' + location.pathname + ':';
+  const page = () => document.querySelector('.nav-button[aria-current="page"]')?.dataset.key || 'report';
+  const pageTitle = () => document.querySelector('h1')?.textContent.trim() || document.title;
+  const registry = window.CSS?.highlights;
+  const paintName = 'homeshop-marker';
+  let saved = new Map(), painted = new Map(), selectionBeforeClick, frame, statusTimer;
+
+  function notify(text) {
+    status.textContent = text;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { status.textContent = ''; }, 4500);
+  }
+  function element(tag, text, cls) {
+    const el = document.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    if (cls) el.className = cls;
+    return el;
+  }
+  function button(label, action, cls) {
+    const el = element('button', label, cls);
+    el.type = 'button'; el.onclick = action;
+    return el;
+  }
+  function load() {
+    const records = new Map();
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith(storagePrefix)) continue;
+        const record = JSON.parse(localStorage.getItem(key));
+        if (record && Array.isArray(record.parts) && key === storagePrefix + record.id)
+          records.set(record.id, record);
+      }
+      saved = records;
+    } catch {
+      notify('브라우저의 메모 저장소를 열 수 없습니다.');
+    }
+  }
+  function write(record, remove = false) {
+    try {
+      if (remove) localStorage.removeItem(storagePrefix + record.id);
+      else localStorage.setItem(storagePrefix + record.id, JSON.stringify(record));
+    } catch {
+      const msg = '저장하지 못했습니다. 브라우저의 로컬 저장 공간을 확인해 주세요.';
+      if (dialog.open) {
+        let error = content.querySelector('[role="alert"]');
+        if (!error) { error = element('p'); error.setAttribute('role','alert'); content.append(error); }
+        error.textContent = msg;
+      } else notify(msg);
+      return false;
+    }
+    if (remove) saved.delete(record.id); else saved.set(record.id, record);
+    paint();
+    return true;
+  }
+  // Use row keys for sortable data and element-relative positions elsewhere.
+  // Verify the source text before reapplying a stored range after a rebuild.
+  function anchor(text) {
+    const owner = text.parentElement.closest('[data-anno-anchor],[id],[data-reader-content]') || main;
+    const path = [];
+    for (let n = text; n !== owner; n = n.parentNode)
+      path.unshift(Array.prototype.indexOf.call(n.parentNode.childNodes, n));
+    // Retain saved positions for subtrees moved when the EDA stages were split.
+    if (owner.hasAttribute('data-anno-child')) path.unshift(Number(owner.dataset.annoChild));
+    let key = owner.dataset.annoAnchor || owner.id || owner.dataset.readerContent || 'main';
+    if (owner.id === 'net-joins') key += '/' + document.getElementById('net-selected-name').textContent;
+    return JSON.stringify([key, path]);
+  }
+  function readable(text, includeCollapsed) {
+    const parent = text.parentElement;
+    if (!text.data.trim() || parent.closest('script,style,svg,[hidden],input,select,textarea')) return false;
+    if (includeCollapsed) return true;
+    for (let details = parent.closest('details:not([open])'); details; details = details.parentElement.closest('details:not([open])')) {
+      if (!details.querySelector(':scope > summary')?.contains(text)) return false;
+    }
+    return parent.getClientRects().length > 0;
+  }
+  function walkText(root, visit, includeCollapsed = false) {
+    if (root.nodeType === Node.TEXT_NODE) { if (readable(root, includeCollapsed)) visit(root); return; }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) if (readable(text, includeCollapsed)) visit(text);
+  }
+  function walkReadingAreas(visit, includeCollapsed = false) {
+    for (const area of readingAreas) walkText(area, visit, includeCollapsed);
+  }
+  function capture() {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || sel.isCollapsed) return null;
+    const r = sel.getRangeAt(0);
+    if (!readingAreas.some(area => area.contains(r.commonAncestorContainer))) return null;
+    const parts = [];
+    walkText(r.commonAncestorContainer, text => {
+      if (!r.intersectsNode(text)) return;
+      const start = r.startContainer === text ? r.startOffset : 0;
+      const end = r.endContainer === text ? r.endOffset : text.length;
+      if (end > start) parts.push({key:anchor(text), text:text.data, start, end});
+    });
+    return parts.length ? {page:page(), quote:sel.toString().trim(), parts} : null;
+  }
+  function pageRecords() {
+    return [...saved.values()].filter(record => record.page === page()).sort((a,b) => b.created - a.created);
+  }
+  function paint() {
+    cancelAnimationFrame(frame);
+    const records = pageRecords();
+    document.getElementById('reader-count').textContent = records.length;
+    painted = new Map();
+    if (!registry) return;
+    const mark = new Highlight();
+    if (records.some(r => r.parts.length)) {
+      const nodes = new Map();
+      walkReadingAreas(text => nodes.set(anchor(text), text));
+      for (const record of records) {
+        const ranges = [];
+        for (const part of record.parts) {
+          const text = nodes.get(part.key);
+          if (!text || text.data !== part.text || part.start < 0 || part.end > text.length || part.end <= part.start) continue;
+          const range = new Range();
+          range.setStart(text, part.start); range.setEnd(text, part.end);
+          mark.add(range); ranges.push(range);
+        }
+        painted.set(record.id, ranges);
+      }
+    }
+    registry.set(paintName, mark);
+  }
+  function fresh(passage) {
+    return {id:crypto.randomUUID(), created:Date.now(), page:page(), parts:[], quote:'', memo:'', ...passage};
+  }
+  function showDialog(title) {
+    document.getElementById('reader-heading').textContent = title;
+    content.replaceChildren();
+    if (!dialog.open) dialog.showModal();
+  }
+  function editor(record) {
+    showDialog('메모 쓰기');
+    content.append(element('blockquote', record.quote || pageTitle()));
+    const label = element('label','메모'), area = element('textarea');
+    area.value = record.memo; label.append(area); content.append(label);
+    const actions = element('div',undefined,'reader-actions');
+    actions.append(button('저장', () => {
+      if (!area.value.trim()) { area.setCustomValidity('메모를 입력해 주세요.'); area.reportValidity(); return; }
+      if (write({...record, memo:area.value.trim()})) { dialog.close(); notify('메모를 저장했습니다.'); }
+    },'reader-primary'));
+    area.oninput = () => area.setCustomValidity('');
+    content.append(actions); area.focus();
+  }
+  function jumpTo(record) {
+    dialog.close();
+    let target = painted.get(record.id)?.[0]?.startContainer.parentElement;
+    if (!target) {
+      const parts = new Map(record.parts.map(part => [part.key, part.text]));
+      walkReadingAreas(text => {
+        if (!target && parts.get(anchor(text)) === text.data) target = text.parentElement;
+      }, true);
+      for (let details = target?.closest('details'); details; details = details.parentElement.closest('details'))
+        details.open = true;
+    }
+    if (target?.getClientRects().length) {
+      paint();
+      target.scrollIntoView({block:'center',inline:'nearest'});
+    } else {
+      notify('선택한 문구가 현재 화면에 없습니다. 검색 조건이나 접힌 컬럼을 확인하세요.');
+    }
+  }
+  function list() {
+    showDialog(pageTitle() + ' · 내 표시');
+    const records = pageRecords();
+    if (!records.length) content.append(element('p','본문을 드래그한 뒤 형광펜이나 메모 쓰기를 누르세요.'));
+    for (const record of records) {
+      const card = element('article');
+      if (record.quote) card.append(element('blockquote', record.quote));
+      if (record.memo) card.append(element('p', record.memo, 'reader-memo'));
+      const actions = element('div',undefined,'reader-actions');
+      if (record.parts.length) actions.append(button('위치 보기', () => jumpTo(record)));
+      actions.append(button(record.memo ? '메모 수정' : '메모 추가', () => editor(record)),
+        button('삭제', () => { if (write(record,true)) list(); }));
+      card.append(actions); content.append(card);
+    }
+  }
+  const tools = document.getElementById('reader-tools');
+  tools.onpointerdown = () => { selectionBeforeClick = capture(); };
+  function takeSelection() {
+    const selection = selectionBeforeClick || capture();
+    selectionBeforeClick = null;
+    return selection?.page === page() ? selection : null;
+  }
+  document.getElementById('reader-highlight').onclick = () => {
+    const selection = takeSelection();
+    if (!selection) { notify('형광펜으로 표시할 글을 먼저 드래그하세요.'); return; }
+    if (!registry) { notify('이 브라우저는 형광펜 표시를 지원하지 않습니다.'); return; }
+    if (write(fresh(selection))) { window.getSelection().removeAllRanges(); notify('형광펜 표시를 저장했습니다.'); }
+  };
+  document.getElementById('reader-note').onclick = () => editor(fresh(takeSelection()));
+  document.getElementById('reader-list').onclick = () => { selectionBeforeClick = null; list(); };
+  new MutationObserver(() => {
+    cancelAnimationFrame(frame); frame = requestAnimationFrame(paint);
+  }).observe(main,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open']});
+  window.addEventListener('hashchange', () => { selectionBeforeClick = null; if (dialog.open) dialog.close(); paint(); });
+  window.addEventListener('storage', e => {
+    if (e.key === null || e.key.startsWith(storagePrefix)) {load(); paint();}
+  });
+  load(); paint();
+})();
+</script>

@@ -1,4 +1,4 @@
-"""Run the analysis from data/raw only: 06 → 07 → 08 notebooks, then the checks and the dashboard export.
+"""Run the analysis from data/raw_convenience only: 06 → 07 → 08 notebooks, then the checks and the dashboard export.
 
 Each step reuses its cache when the inputs did not change, so a rerun is fast. 05 (EDA notebook) is not part of
 the pipeline: it documents the design decisions and needs EDA-only caches.
@@ -33,9 +33,9 @@ def main():
     parser.add_argument("--from", dest="start", default="06", choices=[s for s, _ in STEPS])
     parser.add_argument("--with-optional", action="store_true", help="also rerun the one-off experiment scripts")
     args = parser.parse_args()
-    missing = [p for p in RAW if not list((ROOT / "data/raw").glob(p))]
+    missing = [p for p in RAW if not list((ROOT / "data/raw_convenience").glob(p))]
     if missing:
-        sys.exit(f"data/raw 에 없는 원천 파일: {missing}")
+        sys.exit(f"data/raw_convenience 에 없는 원천 파일: {missing}")
     names = [s for s, _ in STEPS]
     steps = STEPS[names.index(args.start):] + ([(n, [f"tools/{n}.py"]) for n in OPTIONAL] if args.with_optional else [])
     for name, cmd in steps:

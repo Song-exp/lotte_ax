@@ -1,0 +1,242 @@
+<section data-overview-figure id="hs-erd" class="card chart" aria-labelledby="erd-heading" hidden>
+  <div class="card-head"><h2 id="erd-heading">원천 데이터 관계도 <small>ERD</small></h2>
+    <p>테이블을 누르면 전체 컬럼과 연결 키를 볼 수 있습니다. 실선은 키로 연결하는 관계, 점선은 조건을 적용하거나 집계한 뒤 연결하는 관계입니다.</p></div>
+  <div class="erd-tools">
+    <label>관계 선택<select id="erd-scope"><option value="">전체 관계</option></select></label>
+    <label class="erd-choice"><input id="erd-full" type="checkbox">그림에 전체 컬럼 표시</label>
+    <button id="erd-save" class="secondary" type="button">SVG 그림 저장</button>
+  </div>
+  <div id="erd-canvas" tabindex="0" role="region" aria-label="테이블 관계도, 가로·세로 스크롤"></div>
+  <dialog id="erd-detail" aria-labelledby="erd-detail-title"><div class="erd-dialog-head"><div>
+    <code id="erd-detail-name"></code><h2 id="erd-detail-title"></h2></div>
+    <form method="dialog"><button class="secondary" autofocus>닫기</button></form></div>
+    <p id="erd-grain"></p><h3>연결 키와 조건</h3><ul id="erd-relations"></ul>
+    <h3>컬럼 사전</h3><div class="erd-fields"><table><thead><tr><th>컬럼</th><th>자료형</th><th>의미 · 연결 대상</th></tr></thead><tbody id="erd-columns"></tbody></table></div>
+    <a id="erd-open">데이터 탐색에서 열기</a>
+  </dialog>
+</section>
+<style>
+  #erd-heading small {font:600 12px Consolas,monospace;color:#577079;margin-left:5px}
+  .erd-tools {display:flex;flex-wrap:wrap;align-items:end;gap:8px 20px;padding:0 16px 12px}
+  .erd-tools label {flex:0 1 auto}.erd-tools select {min-width:165px}
+  .erd-tools .erd-choice {display:flex;align-items:center;gap:7px;min-height:36px;font-weight:500}
+  .erd-choice input {min-height:0;accent-color:#16676b}
+  #erd-canvas {overflow:auto;max-height:650px;background:#f4f7f8;border-top:1px solid var(--line);scrollbar-gutter:stable}
+  #erd-canvas svg {display:block;width:100%;min-width:960px}
+  #erd-canvas g[role=button] {cursor:pointer}
+  #erd-canvas g[role=button]:is(:hover,:focus-visible) .erd-box {stroke:#147577;stroke-width:2.5}
+  #erd-detail {width:min(800px,94vw);max-height:83vh;box-sizing:border-box;overflow:auto;border:1px solid var(--line);border-radius:14px;padding:20px;color:var(--ink)}
+  #erd-detail::backdrop {background:#182b3d70}.erd-dialog-head {display:flex;justify-content:space-between;gap:12px;align-items:center}
+  #erd-detail h3 {margin:16px 0 5px;font-size:16px}#erd-grain,#erd-relations {font-size:14px}
+  #erd-relations {padding-left:20px;overflow-wrap:anywhere}#erd-relations li {margin:4px 0}
+  .erd-fields {overflow:auto;max-height:35vh}.erd-fields td {white-space:normal;vertical-align:top}
+  #erd-open {display:inline-block;color:var(--accent);margin-top:14px}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const root = document.querySelector('#hs-erd');
+  const get = id => root.querySelector('#erd-' + id);
+  const data = new Map(JSON.parse(document.getElementById('data').textContent).slice(1).map(d => [d.key, d]));
+  const orderKey = 'ORD_NO + ORD_GOODS_SEQ + ORD_GOODS_DTL_SEQ + ORD_GOODS_DELY_SEQ';
+  // Each row gives the visual layout. Repeated cards identify the same physical table.
+  // The arrows read left table → right table in the accompanying join list.
+  const groups = [
+    {title:'방송 편성과 전체 실적', color:'#216569', rows:[
+      ['broadcast_contracts','broadcasts','broadcast_results'],
+      ['products','broadcast_products',null]
+    ], links:[
+      ['broadcast_contracts','broadcasts','BD_CONT_NO','계약 1건에 여러 방송을 편성할 수 있다.'],
+      ['broadcasts','broadcast_results','BD_PRGM_ID','편성 1회당 실적 0~1행. 주문 기간 전 참조 편성은 실적이 없다.'],
+      ['broadcasts','broadcast_products','BD_PRGM_ID','수령 자료에서 편성 1회당 대표상품 1행.'],
+      ['products','broadcast_products','GOODS_CODE','상품 1종을 여러 회차에 편성할 수 있다.']
+    ]},
+    {title:'표본 주문과 결제·사용 혜택', color:'#305983', rows:[
+      ['customers','orders','order_payments'],
+      ['products','order_gifts','order_promotions']
+    ], links:[
+      ['customers','orders','CUST_NO','주문한 회원을 조회한다.'],
+      ['products','orders','GOODS_CODE','주문한 상품을 조회한다.'],
+      ['orders','order_payments','ORD_NO','수령 표본에서는 주문 1건당 결제 1건.'],
+      ['orders','order_gifts',orderKey,'주문행 키 4개로 지급 기록을 찾는다. 취소 주문은 지급 기록에서 제외된다.'],
+      ['orders','order_promotions',orderKey,'주문행 키 4개로 실제 사용 혜택을 찾는다. 혜택 테이블의 기본키에는 PROMO_APLC_SEQ가 추가된다.']
+    ]},
+    {title:'등록 행사와 적용 조건', color:'#685486', rows:[
+      ['promotion_channels','promotions','promotion_targets'],
+      ['promotion_types','promotion_benefits','products']
+    ], links:[
+      ['promotions','promotion_channels','PROMO_CODE','행사를 적용할 판매매체.'],
+      ['promotions','promotion_targets','PROMO_CODE','상품 또는 중분류 단위의 적용 대상.'],
+      ['promotions','promotion_benefits','PROMO_CODE','수령 자료에서 캠페인마다 등록 혜택 유형 1개.'],
+      ['promotion_types','promotion_benefits','PROMO_TYPE_CODE','즉시 할인·구매 적립·구매 사은품의 유형명.'],
+      ['promotion_targets','products','TRG_CODE_VAL → GOODS_CODE 또는 MGROUP','SK는 상품코드, MG는 중분류코드. MG는 여러 상품에 해당한다.',true]
+    ]},
+    {title:'행사 지정·실제 사용·사은품 지급', color:'#86603b', rows:[
+      ['broadcasts','promotions','orders'],
+      ['order_promotions','promotion_benefits','promotion_gifts'],
+      [null,'order_gifts','gifts']
+    ], links:[
+      ['promotions','broadcasts','PROMO_CODE → ELIGIBLE_PROMO_CODE','방송에 지정된 행사. 코드가 비면 등록 행사가 없다.'],
+      ['promotions','orders','PROMO_CODE → ELIGIBLE_PROMO_CODE','표본 주문에 적용 가능했던 행사. 실제 사용은 order_promotions에서 확인한다.'],
+      ['promotions','promotion_benefits','PROMO_CODE','등록 캠페인과 혜택 조건을 연결한다.'],
+      ['promotion_benefits','order_promotions','PROMO_CODE + PROMO_TYPE_CODE','같은 행사와 유형의 실제 사용 기록을 연결한다.'],
+      ['promotion_benefits','promotion_gifts','PROMO_CODE + PROMO_TYPE_CODE','사은품 행사에 지정된 지급 조건.'],
+      ['gifts','promotion_gifts','PROL_GIFT_CODE → GIFT_CODE','행사에 지정한 사은품의 기준 정보.'],
+      ['gifts','order_gifts','PROL_GIFT_CODE → GIFT_CODE','주문에 지급한 사은품의 기준 정보.']
+    ]},
+    {title:'채널별 주문 귀속과 온라인 노출', color:'#27657d', rows:[
+      ['broadcasts','orders','online_daily_traffic'],
+      [null,'products','promotions']
+    ], links:[
+      ['broadcasts','orders','BD_PRGM_ID / SOURCE_BD_PRGM_ID','LIVE·ONETV는 BD_PRGM_ID로 방송에 귀속한다. ETV의 SOURCE_BD_PRGM_ID는 참조 방송이며 매출은 온라인에 귀속된다.',true],
+      ['products','orders','GOODS_CODE','온라인 주문의 상품 중분류 MGROUP을 가져온다.'],
+      ['orders','online_daily_traffic','주문일 + CHANNEL + 상품 MGROUP → DATE + CHANNEL + MGROUP','EC·ETV 주문만 해당한다. 주문별로 반복 연결된 세션 수를 합산하면 중복된다.',true],
+      ['promotions','online_daily_traffic','PROMO_CODE → ELIGIBLE_PROMO_CODE','온라인 노출 단위에서 적용 가능했던 캠페인.']
+    ]},
+    {title:'상품별 정산과 협력사 월 합계', color:'#526f4c', rows:[
+      ['products','supplier_settlements_by_product','supplier_settlement_totals']
+    ], links:[
+      ['products','supplier_settlements_by_product','GOODS_CODE + ENTP_CODE → GOODS_CODE + CLCO_CODE','상품과 협력사를 함께 확인한다.'],
+      ['supplier_settlements_by_product','supplier_settlement_totals','월말 · 협력사 · 하위벤더 · 매입 · 과세 · 소싱매체','상품 정보에서 매입·소싱 구분을 구해 합계 단위로 먼저 집계한다. 제공 자료의 과세 구분은 T 단일값이다.',true]
+    ]}
+  ];
+  const featured = {
+    broadcasts:'BD_PRGM_ID VIEWER_CNT', broadcast_results:'BD_PRGM_ID NET_SALE_AMT',
+    broadcast_products:'BD_PRGM_ID GOODS_CODE', broadcast_contracts:'BD_CONT_NO ENTP_CODE',
+    online_daily_traffic:'DATE SESSION_CNT', orders:'ORD_NO NET_SALE_AMT', customers:'CUST_NO AGEB_CODE',
+    products:'GOODS_CODE MGROUP', order_payments:'ORD_NO CARD_DC_AMT', order_promotions:'PROMO_CODE PROMO_TYPE_CODE',
+    order_gifts:'ORD_NO GIFT_CODE', promotions:'PROMO_CODE PROMO_START_DT', promotion_types:'PROMO_TYPE_CODE PROMO_TYPE_NM',
+    promotion_channels:'PROMO_CODE SALE_MEDIA_CODE', promotion_targets:'TRG_SEL_LEVEL_CODE TRG_CODE_VAL',
+    promotion_benefits:'PROMO_CODE DC_SAVU_RATE', promotion_gifts:'PROMO_CODE GIFT_CODE', gifts:'PROL_GIFT_CODE MODEL_NM',
+    supplier_settlements_by_product:'EXCT_DATE GOODS_CODE', supplier_settlement_totals:'EXCT_DATE FEE_PSAL_AMT'
+  };
+  const canvas = get('canvas'), scope = get('scope'), full = get('full'), dialog = get('detail');
+  const allLinks = [...new Map(groups.flatMap(g => g.links).map(r => [r.slice(0,3).join('|'), r])).values()];
+  const svgNS = 'http://www.w3.org/2000/svg';
+  function el(parent, tag, attrs, value) {
+    const n = document.createElementNS(svgNS, tag);
+    for(const [k,v] of Object.entries(attrs)) n.setAttribute(k,v);
+    if(value !== undefined) n.textContent=value;
+    parent.append(n); return n;
+  }
+  function textAt(parent,x,y,value,attrs={}) {return el(parent,'text',{x,y,...attrs},value);}
+  const mono = { 'font-family':'Consolas,monospace','font-size':14 };
+  const keyText = s => s.split(' · 기본키 ')[0].split(' · 연결 ')[0];
+  const measure = document.createElement('canvas').getContext('2d');
+  measure.font = '14px "Malgun Gothic",sans-serif';
+  function lines(text,width) {
+    const out=[]; let line='';
+    for(const word of text.split(' ')) {
+      if(line && measure.measureText(line+' '+word).width>width) {out.push(line); line='';}
+      line += (line?' ':'')+word;
+    }
+    if(line) out.push(line);
+    return out;
+  }
+  function inspect(key) {
+    const d=data.get(key);
+    get('detail-title').textContent=d.title; get('detail-name').textContent=key;
+    get('grain').textContent=d.grain+' · 기본키 '+d.checks.find(c=>c[0]==='기본키')[1];
+    get('relations').replaceChildren(...allLinks.filter(r=>r[0]===key || r[1]===key).map(([a,b,k,note])=>{
+      const li=document.createElement('li'); li.textContent=a+' → '+b+' · '+k+' — '+note; return li;
+    }));
+    get('columns').replaceChildren(...d.schema.map(field=>{
+      const tr=document.createElement('tr');
+      for(const value of field) {const td=document.createElement('td'); td.textContent=value; tr.append(td);}
+      return tr;
+    }));
+    get('open').href='#'+key; dialog.showModal();
+  }
+  get('open').addEventListener('click',()=>dialog.close());
+  window.addEventListener('hashchange',()=>{if(dialog.open) dialog.close();});
+  const cardWidth=345, gap=56, left=22, width=1191;
+  function draw() {
+    const svg=document.createElementNS(svgNS,'svg');
+    svg.setAttribute('xmlns',svgNS); svg.setAttribute('role','group'); svg.setAttribute('aria-label','홈쇼핑 원천 데이터 ERD');
+    svg.setAttribute('font-family','Malgun Gothic,Apple SD Gothic Neo,sans-serif'); svg.setAttribute('fill','#1d3643');
+    el(svg,'title',{},'홈쇼핑 원천 데이터 ERD');
+    const defs=el(svg,'defs',{}), arrow=el(defs,'marker',{id:'hs-erd-arrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto'});
+    el(arrow,'path',{d:'M0 0 L10 5 L0 10 z',fill:'#48686d'});
+    let y=34;
+    textAt(svg,left,y,'홈쇼핑 원천 데이터 관계도',{'font-weight':700,'font-size':21});
+    y+=25;
+    textAt(svg,left,y,'실선  키 연결     ·     점선  조건부 연결 또는 선집계     ·     PK  기본키 구성 컬럼',{'font-size':14,fill:'#506672'});
+    y+=26;
+    for(const [idx,group] of groups.entries()) {
+      if(scope.value!=='' && Number(scope.value)!==idx) continue;
+      const band=el(svg,'g',{}); const positions=new Map();
+      el(band,'rect',{x:0,y,width,height:38,fill:group.color});
+      textAt(band,left,y+25,group.title,{'font-size':17,'font-weight':700,fill:'white'}); y+=56;
+      for(const row of group.rows) {
+        let maxHeight=0;
+        row.forEach((key,col)=>{
+          if(!key) return;
+          const entry=data.get(key), names=featured[key].split(' ');
+          const fields=(full.checked?entry.schema:names.map(n=>entry.schema.find(s=>s[0]===n))).map(([name,,description])=>({
+            name, pk:description.includes(' · 기본키 '), meaning:lines(keyText(description),cardWidth-34)
+          }));
+          const height=54+fields.reduce((total,f)=>total+24+f.meaning.length*18,0)+6;
+          positions.set(key,{x:left+col*(cardWidth+gap),y,height,fields,key});maxHeight=Math.max(maxHeight,height);
+        });
+        y+=maxHeight+32;
+      }
+      const paths=el(band,'g',{}); const markers=[];
+      group.links.forEach(([a,b,k,note,conditional],i)=>{
+        const s=positions.get(a),t=positions.get(b); let points,mx,my;
+        if(s.y===t.y) {
+          const sign=Math.sign(t.x-s.x), x1=s.x+(sign>0?cardWidth:0),x2=t.x+(sign>0?0:cardWidth);
+          const yy=s.y+30; points=[[x1,yy],[x2,yy]];mx=(x1+x2)/2;my=yy;
+        } else {
+          const down=t.y>s.y, top=down?s:t,bottom=down?t:s;
+          const dx=Math.sign(bottom.x-top.x);
+          const x1=top.x+cardWidth*(0.5+dx*0.28),x2=bottom.x+cardWidth*(0.5-dx*0.28);
+          const y1=top.y+top.height,y2=bottom.y, bend=y2-16;
+          points=[[x1,y1],[x1,bend],[x2,bend],[x2,y2]];
+          if(!down) points.reverse();
+          mx=(x1+x2)/2;my=bend;
+        }
+        const path=el(paths,'polyline',{points:points.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#48686d','stroke-width':2,'marker-end':'url(#hs-erd-arrow)',...(conditional?{'stroke-dasharray':'5 4'}:{})});
+        el(path,'title',{},a+' → '+b+' · '+k+' · '+note);
+        markers.push([mx,my,i+1]);
+      });
+      for(const [x,cy,n] of markers) {
+        el(band,'circle',{cx:x,cy,r:9,fill:'#fff',stroke:'#58757a'});
+        textAt(band,x,cy+4,String(n),{'text-anchor':'middle','font-size':11,'font-weight':700});
+      }
+      for(const p of positions.values()) {
+        const g=el(band,'g',{transform:'translate('+p.x+' '+p.y+')',role:'button',tabindex:0,'data-table':p.key,'aria-label':data.get(p.key).title+' 컬럼과 연결 보기'});
+        g.onclick=()=>inspect(p.key);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(p.key);}};
+        el(g,'rect',{class:'erd-box',width:cardWidth,height:p.height,rx:8,fill:'white',stroke:'#b5c7cb'});
+        el(g,'rect',{x:0,y:9,width:4,height:32,fill:group.color});
+        textAt(g,14,23,data.get(p.key).title,{'font-weight':700,'font-size':17});
+        textAt(g,14,43,p.key,{...mono,fill:group.color});
+        let fy=54;
+        for(const f of p.fields) {
+          el(g,'line',{x1:12,x2:cardWidth-12,y1:fy,y2:fy,stroke:'#e0e8e9'});
+          textAt(g,14,fy+17,f.name,mono);
+          if(f.pk) textAt(g,cardWidth-14,fy+17,'PK',{'text-anchor':'end','font-size':12,fill:group.color,'font-weight':700});
+          for(const [i,line] of f.meaning.entries()) textAt(g,14,fy+35+i*18,line,{'font-size':14,fill:'#485e68'});
+          fy+=24+f.meaning.length*18;
+        }
+      }
+      for(const [i,[a,b,k,,conditional]] of group.links.entries()) {
+        const caption=(i+1)+'.  '+data.get(a).title+' → '+data.get(b).title+'     '+k+(conditional?'   (조건부)':'');
+        for(const line of lines(caption,width-2*left)) {textAt(band,left,y,line,{'font-size':14});y+=21;}
+      }
+      y+=18;
+    }
+    svg.setAttribute('viewBox','0 0 '+width+' '+y);svg.setAttribute('width',width);svg.setAttribute('height',y);
+    svg.style.height='auto';
+    canvas.replaceChildren(svg);canvas.scrollTop=0;canvas.scrollLeft=0;
+  }
+  groups.forEach((g,i)=>scope.add(new Option(g.title,String(i))));
+  scope.onchange=draw;full.onchange=draw;
+  get('save').onclick=()=>{
+    const svg=canvas.firstElementChild.cloneNode(true);svg.removeAttribute('style');
+    const file=new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'});
+    const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;
+    a.download='홈쇼핑_ERD_'+(scope.selectedIndex?scope.selectedOptions[0].text:'전체')+'_'+(full.checked?'전체컬럼':'주요컬럼')+'.svg';
+    a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  };
+  draw();
+});
+</script>

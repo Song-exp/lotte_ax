@@ -90,7 +90,7 @@
 저장소 루트에서 실행한다.
 
 ```powershell
-.venv/Scripts/python.exe -m src.eda_integrity --contract config/eda_integrity_contract.json --data-root data/raw --output data/processed/eda-integrity.json
+.venv/Scripts/python.exe -m src.eda_integrity --contract config/eda_integrity_contract.json --data-root data/raw_convenience --output data/processed/eda-integrity.json
 ```
 
 보고서에는 파일별 기준값·관측값·대상과 예외 수·판정·영향받는 EDA, 후보 키의 고유·중복·공란 수, 조인의 매칭 건수 및 수량·금액 변화가 들어간다. 수량·금액 조인 대조는 파싱 가능한 값 기준으로 계산한다. 파싱 실패·필수 공란은 파일 단계 결과와 함께 읽는다. 하나라도 분석 보류이면 실행은 보고서를 남기고 종료 코드 1을 반환한다. `--skip-hash`는 동일 입력의 빠른 재점검에만 사용한다.

@@ -1,0 +1,9 @@
+{$API_DOMAIN} {
+	@api path /healthz /api/demo/plans /api/demo/plans/* /api/demo/search /api/demo/chat /api/demo/predict
+	handle @api {
+		reverse_proxy dashboard:8000
+	}
+	handle {
+		respond 404
+	}
+}

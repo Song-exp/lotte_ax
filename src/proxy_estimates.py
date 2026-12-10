@@ -315,7 +315,7 @@ def item_first_last(root):
 def new_item_experiment(design, root, codes):
     """P1: first-28-day units of A7-registered new items launched Feb–Oct; train Feb–Aug, test Sep–Oct."""
     num = lambda c: pl.col(c).str.replace_all(",", "").cast(pl.Float64, strict=False)  # noqa: E731
-    a7 = (pl.read_csv(root / "data/raw/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
+    a7 = (pl.read_csv(root / "data/raw_convenience/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
           .with_columns(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6)).sort("ST_YMD").unique("item", keep="first")
           .select("item", price=num("ST_SLEM_AMT"), margin=num("PRF_RT"), goal=num("GOAL_INTRO_RT"),
                   expiry=num("ITEM_EXPD_TTM_VAL"),

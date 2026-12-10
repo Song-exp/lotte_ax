@@ -86,7 +86,7 @@ baseline = Baseline(design, decision)
 effect = Effect(final_events)
 num = lambda c: pl.col(c).cast(pl.Float64, strict=False)
 b5_cost = dict(promo.filter(num("promo_cost") > 0).group_by("item").agg(num("promo_cost").median()).iter_rows())
-a7_cost = dict(pl.read_csv(root / "data/raw/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
+a7_cost = dict(pl.read_csv(root / "data/raw_convenience/A7_NP_ITEM_INFO.csv", infer_schema_length=0)
                .select(item=pl.col("ITEM_CD").str.strip_chars().str.zfill(6),
                        cost=pl.col("ST_CPM_AMT").str.replace_all(",", "").cast(pl.Float64, strict=False))
                .filter(pl.col("cost") > 0).group_by("item").agg(pl.col("cost").median()).iter_rows())

@@ -92,7 +92,7 @@ def test_regular_cost_fills_items_that_only_have_pre_settled_costs():
     from src.profit import FILLED, regular_costs
     items = [f"{k:06d}" for k in range(1, 8)]
     with tempfile.TemporaryDirectory() as tmp:
-        raw = Path(tmp) / "data/raw"
+        raw = Path(tmp) / "data/raw_convenience"
         raw.mkdir(parents=True)
         (raw / "A7_NP_ITEM_INFO.csv").write_text("ITEM_CD,ST_CPM_AMT\n", encoding="utf-8")
         (raw / "B4_ITEM_DV_INFO.csv").write_text(
@@ -118,7 +118,7 @@ def test_paid_units_split_the_free_units_by_settlement():
         return (START + timedelta(days=d)).strftime("%Y%m%d")
 
     with tempfile.TemporaryDirectory() as tmp:
-        raw = Path(tmp) / "data/raw"
+        raw = Path(tmp) / "data/raw_convenience"
         raw.mkdir(parents=True)
         rows = [("000001", day(40), "r1", "2"), ("000001", day(40), "r2", "3"), ("000001", day(41), "r3", "1"),
                 ("000002", day(40), "r4", "2"), ("000002", day(40), "r5", "5"),

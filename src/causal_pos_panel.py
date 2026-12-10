@@ -27,7 +27,7 @@ def _pos_scan(path):
 
 def build_pos_panel(root, *, refresh=False):
     root = Path(root)
-    path, = (root / "data/raw").glob("pos_data*.parquet")
+    path, = (root / "data/raw_convenience").glob("pos_data*.parquet")
     cache = root / "data/processed/causal_experiment"
     cache.mkdir(parents=True, exist_ok=True)
     stamp = input_stamp(path)
